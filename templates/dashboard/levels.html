@@ -1,0 +1,574 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #3d2a1d; border-radius: 24px; transition: .3s; border: 1px solid rgba(255,255,255,0.05); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: #a89684; border-radius: 50%; transition: .3s; }
+  input:checked + .slider { background-color: var(--primary); border-color: var(--primary); }
+  input:checked + .slider:before { transform: translateX(20px); background-color: #fff; }
+
+  /* Layout estilo profile_editor_server */
+  .profile-wrapper { max-width: 1200px; margin: 30px auto; padding: 0 20px 60px 20px; }
+  .profile-layout-server { display: flex; flex-direction: column; gap: 30px; align-items: center; width: 100%; max-width: 1000px; margin: 0 auto; }
+  
+  .profile-col-left { position: static; width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+  .profile-col-right { width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 50px; }
+
+  /* Cards de Controle */
+  .control-card { background: var(--bg-1, #1a110c); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .control-header { background: var(--bg-2, #221710); padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .control-header h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: bold; }
+  .control-body { padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+
+  /* Inputs */
+  .form-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block; }
+  .input-dark { width: 100%; background-color: var(--bg-2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; box-sizing: border-box; outline: none; position: relative; z-index: 10; }
+  .input-dark:focus { border-color: var(--primary) !important; }
+
+  .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; min-width: 0; }
+  .form-grid-2 > div { min-width: 0; }
+  @media (max-width: 640px) { .form-grid-2 { grid-template-columns: 1fr; } }
+
+  /* Preview do Discord */
+  .discord-preview-box { background: #313338; border-radius: 8px; padding: 16px; border: 1px solid #1e1f22; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.3); font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; margin: 0 auto; }
+  .discord-message-header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+  .discord-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+  .discord-username { font-weight: 500; color: #f2f3f5; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+  .discord-bot-tag { background: #5865F2; color: white; font-size: 0.65rem; padding: 1px 4px; border-radius: 3px; font-weight: 500; margin-top: 2px; }
+  .discord-timestamp { font-size: 0.75rem; color: #949ba4; margin-left: 4px; }
+
+  .embed-container { border-left: 4px solid #F08742; background: #2b2d31; padding: 12px 16px 16px 12px; border-radius: 4px; width: 100%; max-width: 520px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+  .embed-top-area { display: flex; gap: 16px; align-items: flex-start; }
+  .embed-main-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .embed-thumbnail { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+  .embed-author { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: #f2f3f5; }
+  .embed-author-icon { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+  .embed-title { font-weight: 600; color: #f2f3f5; font-size: 1rem; word-wrap: break-word; }
+  .embed-description { color: #dbdee1; font-size: 0.95rem; line-height: 1.375; white-space: pre-wrap; word-wrap: break-word; }
+  .embed-fields { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .embed-field { flex: 1; min-width: 100%; }
+  .embed-field.inline { min-width: calc(33.333% - 8px); flex: 1 1 auto; }
+  .embed-field-name { font-weight: 600; color: #f2f3f5; font-size: 0.9rem; margin-bottom: 2px; }
+  .embed-field-value { color: #dbdee1; font-size: 0.9rem; line-height: 1.375; white-space: pre-wrap; }
+  .embed-image { width: 100%; max-height: 300px; border-radius: 4px; object-fit: contain; margin-top: 8px; }
+  .embed-footer { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.75rem; color: #949ba4; font-weight: 500; }
+  .embed-footer-icon { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+  .mention { color: #c9cdfb; background: rgba(88, 101, 242, 0.3); padding: 0 2px; border-radius: 3px; font-weight: 500; }
+
+  /* Componentes extras */
+  .var-code { background: var(--bg-2); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; font-family: monospace; color: var(--primary); font-weight: bold; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; user-select: none; position: relative; z-index: 20; }
+  .var-code:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--text); transform: translateY(-1px); }
+  
+  .color-picker-wrapper { display: flex; align-items: center; gap: 10px; background: var(--bg-2); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; width: fit-content; }
+  .color-picker-wrapper input[type="color"] { -webkit-appearance: none; appearance: none; border: none; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; padding: 0; background: transparent; }
+  .color-picker-wrapper input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-picker-wrapper input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
+
+  .field-row { display: flex; gap: 10px; align-items: flex-start; background: var(--bg-2); padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; flex-wrap: wrap; }
+  .field-row input[type="text"] { flex: 1; min-width: 150px; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px; }
+  .btn-remove { background: transparent; border: none; color: #f87171; cursor: pointer; padding: 8px; border-radius: 6px; transition: 0.2s; position: relative; z-index: 10; }
+  .btn-remove:hover { background: rgba(248, 113, 113, 0.1); }
+  .char-counter { font-size: 0.7rem; color: var(--muted); float: right; margin-top: 4px; font-weight: 600; }
+  
+  .reward-row { display: flex; align-items: center; gap: 12px; background: var(--bg-2); padding: 10px 15px; border-radius: 8px; border: 1px solid var(--border); flex-wrap: wrap; }
+</style>
+
+<div class="profile-wrapper">
+  <div style="margin-bottom: 25px; text-align: center;">
+    <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px;">
+      <i data-lucide="bar-chart-2" style="color: var(--primary);"></i> XP & Níveis
+    </h1>
+    <p style="color: var(--muted); margin: 0;">Configure o sistema de progressão e os anúncios de level up.</p>
+  </div>
+
+  <form method="POST" onsubmit="return validateForm();">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="form_type" value="general">
+
+    <div class="profile-layout-server">
+      
+      <!-- COLUNA 1: PREVIEW -->
+      <div class="profile-col-left">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <h2 style="font-size: 0.9rem; font-weight: bold; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; margin: 0;">
+            <i data-lucide="eye" style="width: 16px; height: 16px; color: var(--primary);"></i> Pré-visualização
+          </h2>
+        </div>
+
+        <div class="discord-preview-box">
+          <div class="discord-message-header">
+            <img src="{{ bot_avatar_url }}" class="discord-avatar" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+            <div style="display: flex; align-items: baseline;">
+              <div class="discord-username">PoinBot <span class="discord-bot-tag">APP</span></div>
+              <div class="discord-timestamp">Hoje às 14:30</div>
+            </div>
+          </div>
+
+          <div id="discord-embed-preview">
+            <div class="embed-container" id="preview-embed-box">
+              <div class="embed-top-area">
+                <div class="embed-main-content">
+                  <div class="embed-author" id="preview-author-box" style="display: none;">
+                    <img id="preview-author-icon" class="embed-author-icon" src="">
+                    <span id="preview-author-name"></span>
+                  </div>
+                  <div class="embed-title" id="preview-embed-title">🎉 Level Up!</div>
+                  <div class="embed-description" id="preview-embed-msg"></div>
+                  <div class="embed-fields" id="preview-fields-container"></div>
+                </div>
+                <img id="preview-thumbnail" class="embed-thumbnail" src="" style="display: none;">
+              </div>
+              <img id="preview-image" class="embed-image" src="" style="display: none;">
+              <div class="embed-footer">
+                <img id="preview-footer-icon" class="embed-footer-icon" src="" style="display: none;">
+                <span id="preview-footer-text">PoinBot • Sistema de Níveis</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="discord-text-preview" style="display: none;">
+            <div class="text-message" id="preview-text-msg" style="color: #dbdee1; font-size: 0.95rem; line-height: 1.375; white-space: pre-wrap; margin-top: 8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUNA 2: CONFIGURAÇÕES -->
+      <div class="profile-col-right">
+
+        <!-- CARD: GANHO DE XP BASE -->
+        <div class="control-card">
+          <div class="control-header">
+            <h3><i data-lucide="zap"></i> Ganho de XP Base</h3>
+          </div>
+          <div class="control-body">
+            <div class="form-grid-2">
+              <div>
+                <span class="form-label">XP Mínimo</span>
+                <input type="number" id="min_xp" name="min_xp" value="{{ settings.get('min_xp') or 15 }}" min="1" class="input-dark">
+              </div>
+              <div>
+                <span class="form-label">XP Máximo</span>
+                <input type="number" id="max_xp" name="max_xp" value="{{ settings.get('max_xp') or 25 }}" min="1" class="input-dark">
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <span class="form-label">Cooldown (segundos)</span>
+                <input type="number" name="cooldown" value="{{ settings.get('cooldown') or 60 }}" min="4" class="input-dark">
+              </div>
+              <div>
+                <span class="form-label">Cargo Autorole</span>
+                <select name="join_role_id" class="input-dark">
+                  <option value="">Nenhum</option>
+                  {% for r in roles %}
+                    <option value="{{ r.id }}" {% if settings.get('join_role_id') == r.id|string %}selected{% endif %}>@{{ r.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD: ANÚNCIO DE LEVEL UP -->
+        <div class="control-card">
+          <div class="control-header">
+            <h3><i data-lucide="message-square"></i> Anúncio de Level Up</h3>
+          </div>
+          <div class="control-body">
+            
+            <div class="form-grid-2">
+              <div>
+                <span class="form-label">Modelo</span>
+                <select name="announce_type" id="preview-style-input" onchange="updatePreview()" class="input-dark">
+                  <option value="embed" {% if settings.get('announce_type') == 'embed' %}selected{% endif %}>Embed Normal</option>
+                  <option value="text" {% if settings.get('announce_type') == 'text' %}selected{% endif %}>Texto Puro</option>
+                </select>
+              </div>
+              <div>
+                <span class="form-label">Canal de Envio</span>
+                <select name="announce_channel" class="input-dark">
+                  <option value="">Canal Atual</option>
+                  {% for c in text_channels %}
+                    <option value="{{ c.id }}" {% if settings.get('announce_channel') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <!-- TUDO QUE É DO EMBED FICA AQUI DENTRO -->
+            <div id="embed-form-container">
+              <div class="form-grid-2" style="margin-bottom: 15px;">
+                <div>
+                  <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 5px;">
+                    <span class="form-label" style="margin-bottom: 0;">Título</span>
+                    <span class="char-counter" id="title-counter">0/256</span>
+                  </div>
+                  <input type="text" name="announce_title" id="preview-title-input" value="{{ settings.get('announce_title') or '🎉 Level Up!' }}" maxlength="256" class="input-dark" onkeyup="updatePreview()">
+                </div>
+                <div>
+                  <span class="form-label">Cor da Borda</span>
+                  <div class="color-picker-wrapper" style="width: 100%; box-sizing: border-box;">
+                    <input type="color" name="announce_color" id="preview-color-input" value="{{ settings.get('announce_color') or '#F08742' }}" onchange="updatePreview()">
+                    <span id="preview-color-hex" style="font-size: 0.85rem; font-family: monospace; font-weight: bold; color: var(--text); text-transform: uppercase;">{{ (settings.get('announce_color') or '#F08742') | upper }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="width: 100%;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 5px;">
+                  <span class="form-label" style="margin-bottom: 0;">Descrição</span>
+                  <span class="char-counter" id="desc-counter">0/4000</span>
+                </div>
+                <textarea name="announce_message" id="preview-msg-input" rows="3" maxlength="4000" class="input-dark" style="resize: vertical; line-height: 1.5;" onkeyup="updatePreview()">{{ settings.get('announce_message') or 'Parabéns {mention}, você chegou ao nível {level}!' }}</textarea>
+              </div>
+
+              <!-- Opções Avançadas (Movido para dentro do container do embed) -->
+              <div style="margin-top: 15px; border-top: 1px solid var(--border); padding-top: 15px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 15px;" onclick="document.getElementById('advanced-body').style.display = document.getElementById('advanced-body').style.display === 'none' ? 'block' : 'none';">
+                  <h4 style="margin:0; font-size:0.85rem; color:var(--primary); font-weight: bold;"><i data-lucide="settings-2" style="width:14px; display:inline; margin-right:5px;"></i> Opções Avançadas</h4>
+                  <i data-lucide="chevron-down" style="width: 16px; color: var(--primary);"></i>
+                </div>
+
+                <div id="advanced-body" style="display: none;">
+                  <div class="form-grid-2" style="margin-bottom: 15px;">
+                    <div>
+                      <span class="form-label">Nome do Autor (Topo)</span>
+                      <input type="text" name="announce_author_name" id="preview-author-name-input" value="{{ settings.get('announce_author_name') or '' }}" placeholder="Ex: Sistema de Níveis" class="input-dark" onkeyup="updatePreview()">
+                    </div>
+                    <div>
+                      <span class="form-label">URL do Ícone do Autor</span>
+                      <input type="url" name="announce_author_icon" id="preview-author-icon-input" value="{{ settings.get('announce_author_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                    </div>
+                  </div>
+                  <div class="form-grid-2" style="margin-bottom: 15px;">
+                    <div>
+                      <span class="form-label">URL da Thumbnail (Direita)</span>
+                      <input type="url" name="announce_thumbnail" id="preview-thumbnail-input" value="{{ settings.get('announce_thumbnail') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                    </div>
+                    <div>
+                      <span class="form-label">URL da Imagem Grande (Baixo)</span>
+                      <input type="url" name="announce_image" id="preview-image-input" value="{{ settings.get('announce_image') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                    </div>
+                  </div>
+                  <div class="form-grid-2" style="margin-bottom: 15px;">
+                    <div>
+                      <span class="form-label">Texto do Rodapé (Footer)</span>
+                      <input type="text" name="announce_footer_text" id="preview-footer-text-input" value="{{ settings.get('announce_footer_text') or '' }}" placeholder="PoinBot • Sistema de Níveis" maxlength="2048" class="input-dark" onkeyup="updatePreview()">
+                    </div>
+                    <div>
+                      <span class="form-label">URL do Ícone do Rodapé</span>
+                      <input type="url" name="announce_footer_icon" id="preview-footer-icon-input" value="{{ settings.get('announce_footer_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                    </div>
+                  </div>
+                  <hr style="border-color: var(--border); margin: 15px 0;">
+                  <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                      <span style="font-size: 0.85rem; font-weight: bold; color: var(--text);">Campos Customizados (Fields)</span>
+                      <button type="button" class="btn btn-ghost" style="font-size: 0.75rem; padding: 4px 10px; border-color: var(--primary); color: var(--primary);" onclick="addField()"><i data-lucide="plus" style="width:12px;"></i> Adicionar Campo</button>
+                    </div>
+                    <div id="fields-container">
+                      {% for field in settings.get('announce_fields') or [] %}
+                      <div class="field-row">
+                        <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" value="{{ field.name or '' }}" onkeyup="updatePreview()">
+                        <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" value="{{ field.value or '' }}" onkeyup="updatePreview()">
+                        <div style="display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted); cursor: pointer; padding-top: 8px;">
+                          <input type="checkbox" name="field_inline[]" value="true" {% if field.inline %}checked{% endif %} onchange="updatePreview()"> Inline
+                        </div>
+                        <button type="button" class="btn-remove" onclick="this.parentElement.remove(); updatePreview();"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+                      </div>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CAMPO DE TEXTO PURO -->
+            <div id="text-form-container" style="display: none;">
+              <span class="form-label">Mensagem de Texto</span>
+              <textarea id="preview-text-input" rows="3" class="input-dark" style="resize: vertical; line-height: 1.5;" onkeyup="updatePreview()">{{ settings.get('announce_message') or 'Parabéns {mention}, você chegou ao nível {level}!' }}</textarea>
+            </div>
+
+            <!-- VARIÁVEIS (Ficam fora de tudo, sempre visíveis) -->
+            <div style="margin-top: 15px; background: var(--bg-2); border: 1px solid var(--border); padding: 15px; border-radius: 8px; position: relative; z-index: 20;">
+              <span class="form-label" style="display: block; margin-bottom: 10px;">VARIÁVEIS DISPONÍVEIS</span>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <span class="var-code" onclick="insertVar('{mention}')" title="Menciona o usuário">{mention}</span>
+                <span class="var-code" onclick="insertVar('{level}')" title="Nível alcançado">{level}</span>
+                <span class="var-code" onclick="insertVar('{username}')" title="Nome do usuário">{username}</span>
+                <span class="var-code" onclick="insertVar('{server}')" title="Nome do servidor">{server}</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- CARD: RECOMPENSAS POR NÍVEL -->
+        <div class="control-card">
+          <div class="control-header">
+            <h3><i data-lucide="gift"></i> Recompensas por Nível</h3>
+          </div>
+          <div class="control-body">
+            <div style="background: var(--bg-1); border: 1px dashed var(--border); border-radius: 8px; padding: 15px;">
+              <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+                <div style="width: 80px;">
+                  <span class="form-label">Nível</span>
+                  <input type="number" name="reward_level" form="reward-form" value="10" min="1" class="input-dark">
+                </div>
+                <div style="flex: 1; min-width: 150px;">
+                  <span class="form-label">Cargo</span>
+                  <select name="reward_role" form="reward-form" class="input-dark">
+                    {% for r in roles %}<option value="{{ r.id }}">@{{ r.name }}</option>{% endfor %}
+                  </select>
+                </div>
+                <button type="submit" form="reward-form" class="btn btn-primary" style="height: 42px; padding: 0 16px; position: relative; z-index: 10;"><i data-lucide="plus" style="width: 18px;"></i> Adicionar</button>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
+              {% for r in rewards %}
+                <div class="reward-row">
+                  <div style="background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary); font-weight: 800; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem;">Nv {{ r.level_required }}</div>
+                  <div style="flex: 1; min-width: 100px; font-weight: 600; color: var(--text);">
+                    {% if r.role_exists %}
+                      <span style="--role-color: {{ r.role_color }}; color: var(--role-color);">@{{ r.role_name }}</span>
+                    {% else %}
+                      <span style="color: #ed4245; text-decoration: line-through;">Cargo Deletado</span>
+                    {% endif %}
+                  </div>
+                  <form method="POST" style="margin: 0; position: relative; z-index: 10;" onsubmit="return confirm('Remover?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="form_type" value="reward_delete">
+                    <input type="hidden" name="level_required" value="{{ r.level_required }}">
+                    <button type="submit" class="btn btn-ghost" style="color: #f87171; padding: 6px;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+                  </form>
+                </div>
+              {% else %}
+                <p style="color: var(--muted); text-align: center; font-size: 0.85rem; padding: 10px;">Nenhuma recompensa configurada.</p>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; padding-top: 10px;">
+          <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem; border-radius: 8px; cursor: pointer; width: 100%;">
+            <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Alterações
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </form>
+
+  <form id="reward-form" method="POST" style="display: none;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="form_type" value="reward_create">
+  </form>
+</div>
+
+<script>
+  function clean(value) {
+    if (value === null || value === undefined) return '';
+    const s = String(value).trim();
+    if (s === '' || s === 'None' || s === 'null' || s === 'undefined') return '';
+    return s;
+  }
+
+  function formatMessage(msg) {
+    return clean(msg)
+      .replace(/{mention}/g, '<span class="mention">@Usuário</span>')
+      .replace(/{level}/g, '<strong>10</strong>')
+      .replace(/{name}/g, 'Usuário')
+      .replace(/{username}/g, 'Usuário')
+      .replace(/{server}/g, 'Meu Servidor')
+      .replace(/{user}/g, '@Usuário')
+      .replace(/\n/g, '<br>');
+  }
+
+  function syncMessages() {
+    const style = document.getElementById('preview-style-input').value;
+    const embedMsg = document.getElementById('preview-msg-input');
+    const textMsg = document.getElementById('preview-text-input');
+    if(!embedMsg || !textMsg) return;
+
+    if (style === 'text') {
+      embedMsg.value = textMsg.value; 
+    } else {
+      textMsg.value = embedMsg.value; 
+    }
+  }
+
+  function insertVar(varName) {
+    const style = document.getElementById('preview-style-input').value;
+    const activeInput = style === 'embed'
+      ? document.getElementById('preview-msg-input')
+      : document.getElementById('preview-text-input');
+
+    if (!activeInput) return;
+
+    const start = activeInput.selectionStart || 0;
+    const end = activeInput.selectionEnd || 0;
+    const text = activeInput.value;
+
+    activeInput.value = text.substring(0, start) + varName + text.substring(end);
+    
+    activeInput.focus();
+    activeInput.setSelectionRange(start + varName.length, start + varName.length);
+    
+    updatePreview();
+  }
+
+  function addField() {
+    const container = document.getElementById('fields-container');
+    const row = document.createElement('div');
+    row.className = 'field-row';
+    row.innerHTML = `
+      <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" onkeyup="updatePreview()">
+      <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" onkeyup="updatePreview()">
+      <div style="display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted); cursor: pointer; padding-top: 8px;">
+        <input type="checkbox" name="field_inline[]" value="true" onchange="updatePreview()"> Inline
+      </div>
+      <button type="button" class="btn-remove" onclick="this.parentElement.remove(); updatePreview();"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+    `;
+    container.appendChild(row);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function validateForm() {
+    const minXp = parseInt(document.getElementById('min_xp').value, 10);
+    const maxXp = parseInt(document.getElementById('max_xp').value, 10);
+
+    if (minXp > maxXp) {
+      alert('O XP Mínimo não pode ser maior que o XP Máximo!');
+      return false;
+    }
+    syncMessages();
+    return true;
+  }
+
+  function updatePreview() {
+    const style = document.getElementById('preview-style-input').value;
+    const embedForm = document.getElementById('embed-form-container');
+    const textForm = document.getElementById('text-form-container');
+    const embedPreview = document.getElementById('discord-embed-preview');
+    const textPreview = document.getElementById('discord-text-preview');
+    const colorInput = clean(document.getElementById('preview-color-input').value) || '#F08742';
+
+    const titleVal = clean(document.getElementById('preview-title-input').value);
+    const descVal = clean(document.getElementById('preview-msg-input').value);
+    
+    document.getElementById('title-counter').innerText = `${titleVal.length}/256`;
+    document.getElementById('desc-counter').innerText = `${descVal.length}/4000`;
+    document.getElementById('preview-color-hex').innerText = colorInput.toUpperCase();
+
+    syncMessages();
+
+    embedForm.style.display = style === 'embed' ? 'block' : 'none';
+    textForm.style.display = style === 'text' ? 'block' : 'none';
+
+    if (style === 'text') {
+      embedPreview.style.display = 'none';
+      textPreview.style.display = 'block';
+      const msgInput = clean(document.getElementById('preview-text-input').value);
+      document.getElementById('preview-text-msg').innerHTML = formatMessage(msgInput) || '<span style="color:#949ba4;font-style:italic;">Mensagem vazia...</span>';
+      return;
+    }
+
+    embedPreview.style.display = 'block';
+    textPreview.style.display = 'none';
+
+    const embedBox = document.getElementById('preview-embed-box');
+    embedBox.style.borderLeftColor = colorInput;
+
+    const authorName = clean(document.getElementById('preview-author-name-input').value);
+    const authorIcon = clean(document.getElementById('preview-author-icon-input').value);
+    const authorBox = document.getElementById('preview-author-box');
+
+    if (authorName) {
+      authorBox.style.display = 'flex';
+      document.getElementById('preview-author-name').innerText = authorName;
+      if (authorIcon) {
+        document.getElementById('preview-author-icon').src = authorIcon;
+        document.getElementById('preview-author-icon').style.display = 'block';
+      } else {
+        document.getElementById('preview-author-icon').style.display = 'none';
+      }
+    } else {
+      authorBox.style.display = 'none';
+    }
+
+    const thumbUrl = clean(document.getElementById('preview-thumbnail-input').value);
+    const imgUrl = clean(document.getElementById('preview-image-input').value);
+
+    if (thumbUrl) {
+      document.getElementById('preview-thumbnail').src = thumbUrl;
+      document.getElementById('preview-thumbnail').style.display = 'block';
+    } else {
+      document.getElementById('preview-thumbnail').style.display = 'none';
+      document.getElementById('preview-thumbnail').removeAttribute('src');
+    }
+
+    if (imgUrl) {
+      document.getElementById('preview-image').src = imgUrl;
+      document.getElementById('preview-image').style.display = 'block';
+    } else {
+      document.getElementById('preview-image').style.display = 'none';
+      document.getElementById('preview-image').removeAttribute('src');
+    }
+
+    const footerText = clean(document.getElementById('preview-footer-text-input').value);
+    const footerIcon = clean(document.getElementById('preview-footer-icon-input').value);
+    document.getElementById('preview-footer-text').innerText = footerText || '';
+    if (footerIcon) {
+      document.getElementById('preview-footer-icon').src = footerIcon;
+      document.getElementById('preview-footer-icon').style.display = 'block';
+    } else {
+      document.getElementById('preview-footer-icon').style.display = 'none';
+      document.getElementById('preview-footer-icon').removeAttribute('src');
+    }
+    document.querySelector('.embed-footer').style.display = (footerText || footerIcon) ? 'flex' : 'none';
+
+    document.getElementById('preview-embed-title').innerText = titleVal || 'Sem título';
+    document.getElementById('preview-embed-msg').innerHTML = formatMessage(document.getElementById('preview-msg-input').value) || '<span style="color:#949ba4;font-style:italic;">Mensagem vazia...</span>';
+
+    const fieldsContainer = document.getElementById('preview-fields-container');
+    fieldsContainer.innerHTML = '';
+
+    const names = document.getElementsByName('field_name[]');
+    const values = document.getElementsByName('field_value[]');
+
+    let inlineStatus = [];
+    document.querySelectorAll('#fields-container .field-row').forEach(row => {
+        const cb = row.querySelector('input[type="checkbox"]');
+        inlineStatus.push(cb ? cb.checked : false);
+    });
+
+    for (let i = 0; i < names.length; i++) {
+        const nameVal = clean(names[i].value);
+        if (nameVal) {
+            const fieldDiv = document.createElement('div');
+            fieldDiv.className = 'embed-field' + (inlineStatus[i] ? ' inline' : '');
+
+            const fName = document.createElement('div');
+            fName.className = 'embed-field-name';
+            fName.innerText = nameVal;
+
+            const fValue = document.createElement('div');
+            fValue.className = 'embed-field-value';
+            fValue.innerHTML = formatMessage(values[i].value);
+
+            fieldDiv.appendChild(fName);
+            fieldDiv.appendChild(fValue);
+            fieldsContainer.appendChild(fieldDiv);
+        }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    updatePreview();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  });
+</script>
+{% endblock %}

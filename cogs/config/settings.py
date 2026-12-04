@@ -1,0 +1,1715 @@
+"""Painel /painel — configuração visual avançada com suporte a paginação, modais dinâmicos e validações robustas."""
+import logging
+import re
+
+import discord
+from discord import app_commands
+from discord.app_commands import locale_str
+from discord.ext import commands
+
+from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
+from utils import embeds
+
+logger = logging.getLogger(__name__)
+
+# ─── Validação estrita de cor HEX (evita "#GGGGGG" passar pelo len check) ───
+_HEX_RE = re.compile(r"^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")
+
+
+# ═════════════════════════════════════════════════════════
+# Helpers internos
+# ═════════════════════════════════════════════════════════
+def _normalize_stack(raw) -> str:
+    """Normaliza stack_roles pra 'acumular' ou 'substituir'."""
+    if isinstance(raw, bool):
+        return "acumular" if raw else "substituir"
+    txt = str(raw or "substituir").strip().lower()
+    return "acumular" if txt in ("acumular", "acum", "true", "1") else "substituir"
+
+
+def _truncate(text: str, limit: int = 1000) -> str:
+    """Trunca texto pra caber no limite de campo do Discord (1024)."""
+    if len(text) <= limit:
+        return text
+    return text[: limit - 20] + f"... (+{len(text) - limit + 20} mais)"
+
+
+async def _ensure_guild(interaction: discord.Interaction) -> bool:
+    """Garante que a interação é em servidor. Se não for, responde erro e retorna False."""
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            embed=embeds.error("Este recurso só funciona em servidores."),
+            ephemeral=True,
+        )
+        return False
+    return True
+
+
+async def _avisar_premium(interaction: discord.Interaction) -> None:
+    texto = "💎 Este recurso requer um servidor **PoinBot Premium** ativo."
+    if interaction.response.is_done():
+        await interaction.followup.send(embed=embeds.error(texto), ephemeral=True)
+    else:
+        await interaction.response.send_message(embed=embeds.error(texto), ephemeral=True)
+
+
+async def _tem_premium(interaction: discord.Interaction) -> bool:
+    if not interaction.guild:
+        return False
+    try:
+        return await interaction.client.db.is_premium(str(interaction.guild.id))
+    except Exception as e:
+        logger.exception(
+            "[settings] _tem_premium falhou guild=%s: %s",
+            interaction.guild.id, e,
+        )
+        return False
+
+
+# ═════════════════════════════════════════════════════════
+# Modais
+# ═════════════════════════════════════════════════════════
+class LevelUpTextModal(discord.ui.Modal):
+    def __init__(self, cog, guild_id: str, current_title: str, current_msg: str):
+        super().__init__(title="Editar Textos de Level Up")
+        self.cog = cog
+        self.guild_id = guild_id
+
+        self.titulo = discord.ui.TextInput(
+            label="Título do Anúncio",
+            placeholder="🎉 Level Up!",
+            default=current_title or "🎉 Level Up!",
+            max_length=100,
+            required=True,
+        )
+        self.mensagem = discord.ui.TextInput(
+            label="Mensagem do Anúncio",
+            style=discord.TextStyle.paragraph,
+            placeholder="Parabéns {mention}, nível {level}!",
+            default=current_msg or "Parabéns {mention}, nível {level}!",
+            max_length=500,
+            required=True,
+        )
+        self.add_item(self.titulo)
+        self.add_item(self.mensagem)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            await self.cog.db.upsert_guild_settings(self.guild_id, {
+                "announce_title": self.titulo.value.strip(),
+                "announce_message": self.mensagem.value.strip(),
+            })
+            await interaction.response.send_message(
+                embed=embeds.success("**Textos de anúncio atualizados com sucesso!**"),
+                ephemeral=True,
+            )
+        except Exception as e:
+            logger.exception(
+                "LevelUpTextModal.on_submit falhou guild=%s: %s",
+                self.guild_id, e,
+            )
+            await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+
+
+class LevelUpVisualModal(discord.ui.Modal):
+    def __init__(self, cog, guild_id: str, current_color: str, current_image: str):
+        super().__init__(title="Editar Visual de Level Up")
+        self.cog = cog
+        self.guild_id = guild_id
+
+        self.cor = discord.ui.TextInput(
+            label="Cor do Embed (HEX)",
+            placeholder="#F08742",
+            default=current_color or "#F08742",
+            max_length=7,
+            required=True,
+        )
+        self.imagem = discord.ui.TextInput(
+            label="URL da Imagem / Banner (Opcional)",
+            placeholder="https://exemplo.com/imagem.png",
+            default=current_image or "",
+            required=False,
+        )
+        self.add_item(self.cor)
+        self.add_item(self.imagem)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        cor = self.cor.value.strip()
+        # ─── FIX: regex estrita (antes, "#GGGGGG" passava no len check) ───
+        if not _HEX_RE.match(cor):
+            return await interaction.response.send_message(
+                embed=embeds.error("Formato de cor HEX inválido (ex: `#5865F2` ou `#5CF`)."),
+                ephemeral=True,
+            )
+
+        imagem = self.imagem.value.strip() or None
+        if imagem and not (imagem.startswith("http://") or imagem.startswith("https://")):
+            return await interaction.response.send_message(
+                embed=embeds.error("A URL da imagem deve começar com http:// ou https://"),
+                ephemeral=True,
+            )
+
+        try:
+            await self.cog.db.upsert_guild_settings(self.guild_id, {
+                "announce_color": cor.upper(),
+                "announce_image": imagem,
+            })
+        except Exception as e:
+            logger.exception(
+                "LevelUpVisualModal.on_submit falhou guild=%s: %s",
+                self.guild_id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+
+        await interaction.response.send_message(
+            embed=embeds.success("**Visual de anúncio atualizado com sucesso!**"),
+            ephemeral=True,
+        )
+
+
+class LevelRewardModal(discord.ui.Modal):
+    def __init__(self, role: discord.Role):
+        super().__init__(title="Adicionar Recompensa por Nível")
+        self.role = role
+        self.nivel = discord.ui.TextInput(
+            label="Nível necessário para o cargo",
+            max_length=4, required=True, placeholder="10",
+        )
+        self.add_item(self.nivel)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+
+        try:
+            lvl = int(self.nivel.value)
+            if lvl < 1 or lvl > 1000:
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Por favor, insira um nível válido entre 1 e 1000."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("LevelRewardModal | SettingsSlash não carregado")
+            return await interaction.response.send_message(
+                embed=embeds.error("Erro interno."), ephemeral=True,
+            )
+
+        try:
+            await cog.db.upsert_level_reward(
+                str(interaction.guild.id), lvl, str(self.role.id),
+            )
+            await interaction.response.send_message(
+                embed=embeds.success(
+                    f"Recompensa configurada: o cargo {self.role.mention} "
+                    f"será concedido ao atingir o nível **{lvl}**."
+                ),
+                ephemeral=True,
+            )
+        except Exception as e:
+            logger.exception(
+                "LevelRewardModal.on_submit falhou guild=%s role=%s level=%s: %s",
+                interaction.guild.id, self.role.id, lvl, e,
+            )
+            await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+
+
+class XPRangeModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Configurar Intervalo de XP")
+        self.minimo = discord.ui.TextInput(
+            label="XP Mínimo por mensagem (1-200)",
+            max_length=3, required=True, placeholder="15",
+        )
+        self.maximo = discord.ui.TextInput(
+            label="XP Máximo por mensagem (1-200)",
+            max_length=3, required=True, placeholder="25",
+        )
+        self.add_item(self.minimo)
+        self.add_item(self.maximo)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+
+        try:
+            mn = int(self.minimo.value)
+            mx = int(self.maximo.value)
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Insira apenas números inteiros válidos."),
+                ephemeral=True,
+            )
+
+        if not (1 <= mn <= 200) or not (1 <= mx <= 200):
+            return await interaction.response.send_message(
+                embed=embeds.error("Os valores de XP devem estar entre 1 e 200."),
+                ephemeral=True,
+            )
+        if mn > mx:
+            return await interaction.response.send_message(
+                embed=embeds.error("O XP mínimo não pode ser maior que o máximo."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("XPRangeModal | SettingsSlash não carregado")
+            return
+        try:
+            await cog.db.upsert_guild_settings(
+                str(interaction.guild.id), {"min_xp": mn, "max_xp": mx},
+            )
+        except Exception as e:
+            logger.exception(
+                "XPRangeModal.on_submit falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Intervalo de XP por mensagem atualizado para **{mn} - {mx}**."),
+            ephemeral=True,
+        )
+
+
+class CooldownModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Configurar Cooldown de XP")
+        self.segundos = discord.ui.TextInput(
+            label="Segundos entre mensagens (2-3600)",
+            max_length=4, required=True, placeholder="60",
+        )
+        self.add_item(self.segundos)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+
+        try:
+            s = int(self.segundos.value)
+            if not (2 <= s <= 3600):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("O cooldown deve estar entre 2 e 3600 segundos."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("CooldownModal | SettingsSlash não carregado")
+            return
+        try:
+            await cog.db.upsert_guild_settings(
+                str(interaction.guild.id), {"cooldown": s},
+            )
+        except Exception as e:
+            logger.exception(
+                "CooldownModal.on_submit falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Cooldown configurado para **{s} segundos**."),
+            ephemeral=True,
+        )
+
+
+class GlobalMultiplierModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Multiplicador Global de XP")
+        self.valor = discord.ui.TextInput(
+            label="Multiplicador (ex: 1.5)",
+            max_length=6, required=True, placeholder="1.5",
+        )
+        self.add_item(self.valor)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+        if not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        try:
+            v = float(self.valor.value.replace(",", "."))
+            if not (0.1 <= v <= 10.0):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Valor inválido. Insira um número entre 0.1 e 10.0."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("GlobalMultiplierModal | SettingsSlash não carregado")
+            return
+        try:
+            await cog.db.upsert_guild_settings(
+                str(interaction.guild.id), {"xp_multiplier": v},
+            )
+        except Exception as e:
+            logger.exception(
+                "GlobalMultiplierModal.on_submit falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Multiplicador global ajustado para **{v}x**."),
+            ephemeral=True,
+        )
+
+
+class VoiceMultiplierModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Multiplicador de Voz")
+        self.valor = discord.ui.TextInput(
+            label="XP por minuto em call (0.1-100.0)",
+            max_length=6, required=True, placeholder="5.0",
+        )
+        self.add_item(self.valor)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+        if not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        try:
+            v = float(self.valor.value.replace(",", "."))
+            if not (0.1 <= v <= 100.0):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Valor inválido. Insira um número entre 0.1 e 100.0."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("VoiceMultiplierModal | SettingsSlash não carregado")
+            return
+        try:
+            await cog.db.upsert_guild_settings(
+                str(interaction.guild.id), {"voice_multiplier": v},
+            )
+        except Exception as e:
+            logger.exception(
+                "VoiceMultiplierModal.on_submit falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Multiplicador de voz ajustado para **{v} XP/min**."),
+            ephemeral=True,
+        )
+
+
+class VoiceCooldownModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Cooldown de Voz")
+        self.val = discord.ui.TextInput(
+            label="Segundos entre ticks de voz (10-3600)",
+            max_length=5, required=True, placeholder="60",
+        )
+        self.add_item(self.val)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+        if not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        try:
+            s = int(self.val.value)
+            if not (10 <= s <= 3600):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Insira um valor entre 10 e 3600 segundos."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("VoiceCooldownModal | SettingsSlash não carregado")
+            return
+        try:
+            await cog.db.upsert_guild_settings(
+                str(interaction.guild.id), {"voice_cooldown": s},
+            )
+        except Exception as e:
+            logger.exception(
+                "VoiceCooldownModal.on_submit falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Cooldown de voz atualizado para **{s} segundos**."),
+            ephemeral=True,
+        )
+
+
+class MinUsersModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Mínimo de Usuários na Call")
+        self.qtd = discord.ui.TextInput(
+            label="Quantidade mínima (1-99)",
+            max_length=2, required=True, placeholder="2",
+        )
+        self.add_item(self.qtd)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+        if not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        try:
+            q = int(self.qtd.value)
+            if not (1 <= q <= 99):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Insira um número válido entre 1 e 99."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MinUsersModal | SettingsSlash não carregado")
+            return
+        try:
+            await cog.db.upsert_guild_settings(
+                str(interaction.guild.id), {"voice_min_users": q},
+            )
+        except Exception as e:
+            logger.exception(
+                "MinUsersModal.on_submit falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Mínimo de usuários em call definido para **{q}**."),
+            ephemeral=True,
+        )
+
+
+class RoleMultModal(discord.ui.Modal):
+    def __init__(self, role_ids: list[str]):
+        super().__init__(title="Boost de Cargo em XP")
+        self.role_ids = role_ids
+        self.valor = discord.ui.TextInput(
+            label="Multiplicador do cargo (0.1-10.0)",
+            max_length=6, required=True, placeholder="1.5",
+        )
+        self.add_item(self.valor)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+        if not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        try:
+            v = float(self.valor.value.replace(",", "."))
+            if not (0.1 <= v <= 10.0):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Multiplicador inválido (use entre 0.1 e 10.0)."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("RoleMultModal | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        try:
+            cfg = await cog.db.get_guild_settings(gid)
+            boosters = list(cfg.get("role_boosters") or [])
+
+            for rid in self.role_ids:
+                existente = next((b for b in boosters if str(b.get("role_id")) == rid), None)
+                if existente:
+                    existente["multiplier"] = v
+                else:
+                    boosters.append({"role_id": rid, "multiplier": v})
+
+            await cog.db.upsert_guild_settings(gid, {"role_boosters": boosters})
+        except Exception as e:
+            logger.exception(
+                "RoleMultModal.on_submit falhou guild=%s roles=%s: %s",
+                gid, self.role_ids, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Multiplicador de **{v}x** aplicado a {len(self.role_ids)} cargo(s)."),
+            ephemeral=True,
+        )
+
+
+class ChanMultModal(discord.ui.Modal):
+    def __init__(self, channel_ids: list[str]):
+        super().__init__(title="Boost de Canal em XP")
+        self.channel_ids = channel_ids
+        self.valor = discord.ui.TextInput(
+            label="Multiplicador do canal (0.1-10.0)",
+            max_length=6, required=True, placeholder="1.5",
+        )
+        self.add_item(self.valor)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not await _ensure_guild(interaction):
+            return
+        if not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        try:
+            v = float(self.valor.value.replace(",", "."))
+            if not (0.1 <= v <= 10.0):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message(
+                embed=embeds.error("Multiplicador inválido (use entre 0.1 e 10.0)."),
+                ephemeral=True,
+            )
+
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("ChanMultModal | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        try:
+            cfg = await cog.db.get_guild_settings(gid)
+            boosters = list(cfg.get("channel_boosters") or [])
+
+            for cid in self.channel_ids:
+                existente = next((b for b in boosters if str(b.get("channel_id")) == cid), None)
+                if existente:
+                    existente["multiplier"] = v
+                else:
+                    boosters.append({"channel_id": cid, "multiplier": v})
+
+            await cog.db.upsert_guild_settings(gid, {"channel_boosters": boosters})
+        except Exception as e:
+            logger.exception(
+                "ChanMultModal.on_submit falhou guild=%s channels=%s: %s",
+                gid, self.channel_ids, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Multiplicador de **{v}x** aplicado a {len(self.channel_ids)} canal(is)."),
+            ephemeral=True,
+        )
+
+
+# ═════════════════════════════════════════════════════════
+# Views e Navegação
+# ═════════════════════════════════════════════════════════
+class ResetConfirmView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=60)
+        self.author_id = author_id
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.author_id:
+            return True
+        await interaction.response.send_message(
+            embed=embeds.error("Esta ação não é para você."), ephemeral=True,
+        )
+        return False
+
+    @discord.ui.button(label="Confirmar Reset", style=discord.ButtonStyle.danger, emoji="✔️")
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("ResetConfirmView.confirm | SettingsSlash não carregado")
+            return await interaction.response.send_message(
+                embed=embeds.error("Erro interno."), ephemeral=True,
+            )
+        try:
+            await cog.db.delete_guild_settings(str(interaction.guild.id))
+        except Exception as e:
+            logger.exception(
+                "ResetConfirmView.confirm | delete_guild_settings falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.edit_message(
+            embed=embeds.success("Todas as configurações do servidor foram resetadas para o padrão."),
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="✖️")
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            embed=embeds.info("Operação cancelada."), view=None,
+        )
+
+
+class BackButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(
+            style=discord.ButtonStyle.secondary, row=4,
+            emoji="◀️", label="Voltar ao Menu Principal",
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("BackButton | SettingsSlash não carregado")
+            return
+        embed = await cog.create_main_embed(interaction.guild)
+        await interaction.response.edit_message(
+            embed=embed, view=MainPanelView(interaction.user.id),
+        )
+
+
+class MainPanelSelect(discord.ui.Select):
+    def __init__(self):
+        super().__init__(placeholder="📂 Selecione uma categoria de configuração...", options=[
+            discord.SelectOption(label="Níveis e Cargos", emoji="📈", value="levels", description="Recompensas, autorole, stack."),
+            discord.SelectOption(label="XP por Mensagem", emoji="⚡", value="xp", description="Intervalos e cooldowns."),
+            discord.SelectOption(label="Mensagens de Anúncio", emoji="💬", value="messages", description="Títulos, visuais, canais."),
+            discord.SelectOption(label="Multiplicadores [Premium]", emoji="🌟", value="multipliers", description="Global, cargo, canal."),
+            discord.SelectOption(label="Sistema de Voz [Premium]", emoji="🎙️", value="voice", description="XP passivo em call."),
+            discord.SelectOption(label="Blacklists", emoji="🚫", value="blacklists", description="Cargos/canais sem XP."),
+        ])
+
+    async def callback(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MainPanelSelect | SettingsSlash não carregado")
+            return
+        cat = self.values[0]
+
+        if cat in ("multipliers", "voice") and not await _tem_premium(interaction):
+            return await _avisar_premium(interaction)
+
+        if cat == "levels":
+            embed = await cog.create_levels_embed(interaction.guild)
+            view = LevelsConfigView(interaction.user.id)
+        elif cat == "xp":
+            embed = await cog.create_xp_embed(interaction.guild)
+            view = XPConfigView(interaction.user.id)
+        elif cat == "messages":
+            embed = await cog.create_messages_embed(interaction.guild)
+            view = MessagesConfigView(interaction.user.id)
+        elif cat == "multipliers":
+            embed = await cog.create_multipliers_embed(interaction.guild)
+            view = MultipliersConfigView(interaction.user.id)
+        elif cat == "voice":
+            embed = await cog.create_voice_embed(interaction.guild)
+            view = VoiceConfigView(interaction.user.id)
+        else:
+            embed = await cog.create_blacklists_embed(interaction.guild)
+            view = BlacklistsConfigView(interaction.user.id)
+
+        await interaction.response.edit_message(embed=embed, view=view)
+
+
+class MainPanelView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+        self.add_item(MainPanelSelect())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.author_id:
+            return True
+        await interaction.response.send_message(
+            embed=embeds.error("Este painel pertence a outro usuário. Execute `/painel` para abrir o seu."),
+            ephemeral=True,
+        )
+        return False
+
+    @discord.ui.button(label="Resetar Configurações", style=discord.ButtonStyle.danger, emoji="⚠️", row=1)
+    async def reset(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message(
+            embed=embeds.warn("**Atenção:** Deseja realmente restaurar todas as configurações originais?"),
+            view=ResetConfirmView(self.author_id),
+            ephemeral=True,
+        )
+
+
+class XPConfigView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+
+        menu = discord.ui.Select(placeholder="Selecione o parâmetro de XP...", options=[
+            discord.SelectOption(label="Intervalo de XP por Mensagem", emoji="📊", value="xp_range"),
+            discord.SelectOption(label="Cooldown entre Mensagens", emoji="⏱️", value="cooldown"),
+        ])
+        menu.callback = self._callback
+        self.add_item(menu)
+        self.add_item(BackButton())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.author_id
+
+    async def _callback(self, interaction: discord.Interaction):
+        v = interaction.data["values"][0]
+        if v == "xp_range":
+            return await interaction.response.send_modal(XPRangeModal())
+        if v == "cooldown":
+            return await interaction.response.send_modal(CooldownModal())
+
+
+class LevelsConfigView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+
+        menu = discord.ui.Select(placeholder="Selecione a opção de níveis...", options=[
+            discord.SelectOption(label="Modo de Cargos (Stack)", description="Acumular ou substituir", emoji="👥", value="stack"),
+            discord.SelectOption(label="Adicionar Recompensa", emoji="🎁", value="add_reward"),
+            discord.SelectOption(label="Remover Recompensa", emoji="🗑️", value="rm_reward"),
+            discord.SelectOption(label="Definir Cargo Automático (Autorole)", emoji="🤖", value="add_autorole"),
+            discord.SelectOption(label="Desativar Cargo Automático", emoji="🗑️", value="rm_autorole"),
+            discord.SelectOption(label="Alternar Sistema Semanal", emoji="📊", value="weekly"),
+            discord.SelectOption(label="Alternar Perda de XP ao Sair", emoji="🚪", value="coleave"),
+        ])
+        menu.callback = self._callback
+        self.add_item(menu)
+        self.add_item(BackButton())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.author_id
+
+    async def _callback(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("LevelsConfigView | SettingsSlash não carregado")
+            return
+        v = interaction.data["values"][0]
+        gid = str(interaction.guild.id)
+
+        if v == "stack":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.Select(placeholder="Escolha o comportamento...", options=[
+                discord.SelectOption(label="Substituir cargos anteriores", value="substituir"),
+                discord.SelectOption(label="Acumular todos os cargos", value="acumular"),
+            ])
+
+            async def cb(i):
+                escolha = i.data["values"][0]
+                try:
+                    await cog.db.upsert_guild_settings(gid, {"stack_roles": escolha})
+                except Exception as e:
+                    logger.exception(
+                        "LevelsConfigView.stack falhou guild=%s: %s", gid, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+                await i.response.send_message(
+                    embed=embeds.success(f"Modo de acúmulo alterado para: **{escolha.title()}**"),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Como os cargos de nível devem se comportar?"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "add_reward":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.RoleSelect(placeholder="Selecione o cargo de recompensa...")
+
+            async def cb(i):
+                if erro := validar_cargo_automatico(i, sel.values[0]):
+                    return await i.response.send_message(embed=embeds.error(erro), ephemeral=True)
+                await i.response.send_modal(LevelRewardModal(sel.values[0]))
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione o cargo que será dado como recompensa:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "rm_reward":
+            try:
+                rewards = await cog.db.get_level_rewards(gid)
+            except Exception as e:
+                logger.exception(
+                    "LevelsConfigView.rm_reward | get_level_rewards falhou guild=%s: %s",
+                    gid, e,
+                )
+                return await interaction.response.send_message(
+                    embed=embeds.error("Erro ao buscar recompensas. Tente novamente em instantes."),
+                    ephemeral=True,
+                )
+            if not rewards:
+                return await interaction.response.send_message(
+                    embed=embeds.info("Não há recompensas de nível configuradas neste servidor."),
+                    ephemeral=True,
+                )
+            view = discord.ui.View(timeout=120)
+            options = []
+            for r in rewards[:25]:
+                role = interaction.guild.get_role(int(r["role_id"]))
+                role_name = role.name if role else "Cargo Deletado"
+                options.append(discord.SelectOption(
+                    label=f"Nível {r['level_required']} → @{role_name}"[:100],
+                    value=str(r["level_required"]), emoji="🎁",
+                ))
+            sel = discord.ui.Select(placeholder="Selecione o nível para remover...", options=options)
+
+            async def cb(i):
+                lvl = int(sel.values[0])
+                try:
+                    await cog.db.delete_level_reward(gid, lvl)
+                except Exception as e:
+                    logger.exception(
+                        "LevelsConfigView.rm_reward | delete falhou guild=%s level=%s: %s",
+                        gid, lvl, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+                await i.response.send_message(
+                    embed=embeds.success(f"Recompensa do nível {lvl} removida com sucesso."),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione qual recompensa deseja remover:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "add_autorole":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.RoleSelect(placeholder="Selecione o cargo automático...")
+
+            async def cb(i):
+                role = sel.values[0]
+                if erro := validar_cargo_automatico(i, role):
+                    return await i.response.send_message(embed=embeds.error(erro), ephemeral=True)
+                try:
+                    await cog.db.upsert_guild_settings(gid, {"join_role_id": str(role.id)})
+                except Exception as e:
+                    logger.exception(
+                        "LevelsConfigView.add_autorole falhou guild=%s role=%s: %s",
+                        gid, role.id, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+                await i.response.send_message(
+                    embed=embeds.success(f"Autorole configurado com sucesso para {role.mention}."),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione o cargo que novos membros receberão ao entrar:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "rm_autorole":
+            try:
+                await cog.db.upsert_guild_settings(gid, {"join_role_id": "Nenhum"})
+            except Exception as e:
+                logger.exception(
+                    "LevelsConfigView.rm_autorole falhou guild=%s: %s", gid, e,
+                )
+                return await interaction.response.send_message(
+                    embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                )
+            return await interaction.response.send_message(
+                embed=embeds.success("Sistema de Autorole desativado."),
+                ephemeral=True,
+            )
+
+        if v == "weekly":
+            try:
+                cfg = await cog.db.get_guild_settings(gid)
+                novo = not cfg.get("weekly_system", False)
+                await cog.db.upsert_guild_settings(gid, {"weekly_system": novo})
+            except Exception as e:
+                logger.exception(
+                    "LevelsConfigView.weekly falhou guild=%s: %s", gid, e,
+                )
+                return await interaction.response.send_message(
+                    embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                )
+            state = "Ativado" if novo else "Desativado"
+            return await interaction.response.send_message(
+                embed=embeds.success(f"Sistema de XP Semanal agora está: **{state}**"),
+                ephemeral=True,
+            )
+
+        if v == "coleave":
+            try:
+                cfg = await cog.db.get_guild_settings(gid)
+                novo = not cfg.get("coleave", False)
+                await cog.db.upsert_guild_settings(gid, {"coleave": novo})
+            except Exception as e:
+                logger.exception(
+                    "LevelsConfigView.coleave falhou guild=%s: %s", gid, e,
+                )
+                return await interaction.response.send_message(
+                    embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                )
+            state = "Ativado" if novo else "Desativado"
+            return await interaction.response.send_message(
+                embed=embeds.success(f"Perda de XP ao sair do servidor agora está: **{state}**"),
+                ephemeral=True,
+            )
+
+
+class MessagesConfigView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+
+        menu_estilo = discord.ui.Select(placeholder="Selecione o estilo visual...", options=[
+            discord.SelectOption(label="✨ Moderno (Components V2)", value="modern"),
+            discord.SelectOption(label="🖼️ Embed Clássico", value="embed"),
+            discord.SelectOption(label="📝 Texto Puro", value="text"),
+        ], row=0)
+        menu_estilo.callback = self._on_style
+        self.add_item(menu_estilo)
+
+        btn_texto = discord.ui.Button(label="Editar Textos", emoji="✏️", style=discord.ButtonStyle.primary, row=1)
+        btn_texto.callback = self._on_text
+        self.add_item(btn_texto)
+
+        btn_visual = discord.ui.Button(label="Editar Visual", emoji="🎨", style=discord.ButtonStyle.secondary, row=1)
+        btn_visual.callback = self._on_visual
+        self.add_item(btn_visual)
+
+        btn_channel = discord.ui.Button(label="Canal Específico", emoji="📢", style=discord.ButtonStyle.secondary, row=1)
+        btn_channel.callback = self._on_channel
+        self.add_item(btn_channel)
+
+        btn_current = discord.ui.Button(label="Canal Atual", emoji="💬", style=discord.ButtonStyle.success, row=2)
+        btn_current.callback = self._on_set_current
+        self.add_item(btn_current)
+
+        btn_disable = discord.ui.Button(label="Desativar Anúncios", emoji="❌", style=discord.ButtonStyle.danger, row=2)
+        btn_disable.callback = self._on_disable
+        self.add_item(btn_disable)
+
+        self.add_item(BackButton())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.author_id
+
+    async def _on_style(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_style | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        escolha = interaction.data["values"][0]
+        try:
+            await cog.db.upsert_guild_settings(gid, {"announce_type": escolha})
+        except Exception as e:
+            logger.exception(
+                "MessagesConfigView._on_style falhou guild=%s: %s", gid, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        embed = await cog.create_messages_embed(interaction.guild)
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    async def _on_text(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_text | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        try:
+            cfg = await cog.db.get_guild_settings(gid)
+        except Exception as e:
+            logger.exception(
+                "MessagesConfigView._on_text | get_settings falhou guild=%s: %s",
+                gid, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_modal(
+            LevelUpTextModal(cog, gid, cfg.get("announce_title"), cfg.get("announce_message")),
+        )
+
+    async def _on_visual(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_visual | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        try:
+            cfg = await cog.db.get_guild_settings(gid)
+        except Exception as e:
+            logger.exception(
+                "MessagesConfigView._on_visual | get_settings falhou guild=%s: %s",
+                gid, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        await interaction.response.send_modal(
+            LevelUpVisualModal(cog, gid, cfg.get("announce_color"), cfg.get("announce_image")),
+        )
+
+    async def _on_channel(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_channel | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+
+        view = discord.ui.View(timeout=120)
+        sel = discord.ui.ChannelSelect(
+            placeholder="Selecione o canal...",
+            channel_types=[discord.ChannelType.text],
+        )
+
+        async def cb(i):
+            canal = sel.values[0]
+            try:
+                await cog.db.upsert_guild_settings(gid, {
+                    "announce_channel": str(canal.id),
+                    "announce_mode": "canal",
+                })
+            except Exception as e:
+                logger.exception(
+                    "MessagesConfigView._on_channel cb falhou guild=%s: %s", gid, e,
+                )
+                return await i.response.send_message(
+                    embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                )
+            embed = await cog.create_messages_embed(i.guild)
+            await i.response.edit_message(embed=embed, view=self)
+
+        sel.callback = cb
+        view.add_item(sel)
+        await interaction.response.send_message(
+            embed=embeds.info("Selecione o canal onde os avisos de level up serão enviados:"),
+            view=view,
+            ephemeral=True,
+        )
+
+    async def _on_set_current(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_set_current | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        try:
+            await cog.db.upsert_guild_settings(gid, {
+                "announce_mode": "atual", "announce_channel": None,
+            })
+        except Exception as e:
+            logger.exception(
+                "MessagesConfigView._on_set_current falhou guild=%s: %s", gid, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        embed = await cog.create_messages_embed(interaction.guild)
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    async def _on_disable(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_disable | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        try:
+            await cog.db.upsert_guild_settings(gid, {"announce_mode": "off"})
+        except Exception as e:
+            logger.exception(
+                "MessagesConfigView._on_disable falhou guild=%s: %s", gid, e,
+            )
+            return await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+        embed = await cog.create_messages_embed(interaction.guild)
+        await interaction.response.edit_message(embed=embed, view=self)
+
+
+class MultipliersConfigView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+
+        menu = discord.ui.Select(placeholder="Selecione uma opção de multiplicador...", options=[
+            discord.SelectOption(label="Multiplicador Global de XP", emoji="🌐", value="global"),
+            discord.SelectOption(label="Multiplicador de Voz", emoji="🔊", value="voice"),
+            discord.SelectOption(label="Adicionar Boost de Cargo", emoji="🛡️", value="role_add"),
+            discord.SelectOption(label="Remover Boost de Cargo", emoji="🗑️", value="role_rm"),
+            discord.SelectOption(label="Adicionar Boost de Canal", emoji="📝", value="chan_add"),
+            discord.SelectOption(label="Remover Boost de Canal", emoji="🗑️", value="chan_rm"),
+        ])
+        menu.callback = self._callback
+        self.add_item(menu)
+        self.add_item(BackButton())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                embed=embeds.error("Este painel pertence a outro usuário."),
+                ephemeral=True,
+            )
+            return False
+        if not await _tem_premium(interaction):
+            await _avisar_premium(interaction)
+            return False
+        return True
+
+    async def _callback(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MultipliersConfigView | SettingsSlash não carregado")
+            return
+        v = interaction.data["values"][0]
+        gid = str(interaction.guild.id)
+
+        if v == "global":
+            return await interaction.response.send_modal(GlobalMultiplierModal())
+        if v == "voice":
+            return await interaction.response.send_modal(VoiceMultiplierModal())
+
+        if v == "role_add":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.RoleSelect(placeholder="Selecione os cargos...", min_values=1, max_values=10)
+
+            async def cb(i):
+                await i.response.send_modal(RoleMultModal([str(r.id) for r in sel.values]))
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione os cargos para configurar o multiplicador:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "role_rm":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.RoleSelect(placeholder="Selecione os cargos...", min_values=1, max_values=10)
+
+            async def cb(i):
+                try:
+                    cfg = await cog.db.get_guild_settings(gid)
+                    boosters = cfg.get("role_boosters") or []
+                    ids = {str(r.id) for r in sel.values}
+                    boosters = [b for b in boosters if str(b.get("role_id")) not in ids]
+                    await cog.db.upsert_guild_settings(gid, {"role_boosters": boosters})
+                except Exception as e:
+                    logger.exception(
+                        "MultipliersConfigView.role_rm falhou guild=%s: %s", gid, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+                await i.response.send_message(
+                    embed=embeds.success("Boosts de cargo selecionados foram removidos."),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione os cargos para remover o boost:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "chan_add":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.ChannelSelect(placeholder="Selecione os canais...", min_values=1, max_values=10)
+
+            async def cb(i):
+                await i.response.send_modal(ChanMultModal([str(c.id) for c in sel.values]))
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione os canais para configurar o multiplicador:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "chan_rm":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.ChannelSelect(placeholder="Selecione os canais...", min_values=1, max_values=10)
+
+            async def cb(i):
+                try:
+                    cfg = await cog.db.get_guild_settings(gid)
+                    boosters = cfg.get("channel_boosters") or []
+                    ids = {str(c.id) for c in sel.values}
+                    boosters = [b for b in boosters if str(b.get("channel_id")) not in ids]
+                    await cog.db.upsert_guild_settings(gid, {"channel_boosters": boosters})
+                except Exception as e:
+                    logger.exception(
+                        "MultipliersConfigView.chan_rm falhou guild=%s: %s", gid, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+                await i.response.send_message(
+                    embed=embeds.success("Boosts de canal selecionados foram removidos."),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione os canais para remover o boost:"),
+                view=view,
+                ephemeral=True,
+            )
+
+
+class VoiceConfigView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+
+        menu = discord.ui.Select(placeholder="Selecione uma opção de voz...", options=[
+            discord.SelectOption(label="Ativar / Desativar XP de Voz", emoji="🎙️", value="toggle"),
+            discord.SelectOption(label="Configurar Cooldown de Voz", emoji="⏱️", value="cd"),
+            discord.SelectOption(label="Mínimo de Usuários na Call", emoji="👥", value="min"),
+        ])
+        menu.callback = self._callback
+        self.add_item(menu)
+        self.add_item(BackButton())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                embed=embeds.error("Este painel pertence a outro usuário."),
+                ephemeral=True,
+            )
+            return False
+        if not await _tem_premium(interaction):
+            await _avisar_premium(interaction)
+            return False
+        return True
+
+    async def _callback(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("VoiceConfigView | SettingsSlash não carregado")
+            return
+        v = interaction.data["values"][0]
+        gid = str(interaction.guild.id)
+
+        if v == "toggle":
+            try:
+                cfg = await cog.db.get_guild_settings(gid)
+                novo = not cfg.get("voice_enabled", False)
+                await cog.db.upsert_guild_settings(gid, {"voice_enabled": novo})
+            except Exception as e:
+                logger.exception(
+                    "VoiceConfigView.toggle falhou guild=%s: %s", gid, e,
+                )
+                return await interaction.response.send_message(
+                    embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                )
+            state = "Ativado" if novo else "Desativado"
+            return await interaction.response.send_message(
+                embed=embeds.success(f"Sistema de XP por voz agora está: **{state}**"),
+                ephemeral=True,
+            )
+        elif v == "cd":
+            return await interaction.response.send_modal(VoiceCooldownModal())
+        elif v == "min":
+            return await interaction.response.send_modal(MinUsersModal())
+
+
+class BlacklistsConfigView(discord.ui.View):
+    def __init__(self, author_id: int):
+        super().__init__(timeout=180)
+        self.author_id = author_id
+
+        menu = discord.ui.Select(placeholder="Selecione o tipo de blacklist...", options=[
+            discord.SelectOption(label="Bloquear / Desbloquear Cargos", emoji="🚫", value="roles"),
+            discord.SelectOption(label="Bloquear / Desbloquear Canais", emoji="📝", value="channels"),
+        ])
+        menu.callback = self._callback
+        self.add_item(menu)
+        self.add_item(BackButton())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.author_id
+
+    async def _callback(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("BlacklistsConfigView | SettingsSlash não carregado")
+            return
+        v = interaction.data["values"][0]
+        gid = str(interaction.guild.id)
+
+        if v == "roles":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.RoleSelect(placeholder="Selecione os cargos...", min_values=1, max_values=10)
+
+            async def cb(i):
+                try:
+                    cfg = await cog.db.get_guild_settings(gid)
+                    bl = set(map(str, cfg.get("blacklisted_roles") or []))
+                    ids = {str(r.id) for r in sel.values}
+                    bl = bl ^ ids  # Toggle
+                    await cog.db.upsert_guild_settings(gid, {"blacklisted_roles": list(bl)})
+                except Exception as e:
+                    logger.exception(
+                        "BlacklistsConfigView.roles falhou guild=%s: %s", gid, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+                await i.response.send_message(
+                    embed=embeds.success("Blacklist de cargos atualizada com sucesso."),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione os cargos para alternar na blacklist:"),
+                view=view,
+                ephemeral=True,
+            )
+
+        if v == "channels":
+            view = discord.ui.View(timeout=120)
+            sel = discord.ui.ChannelSelect(
+                placeholder="Selecione os canais...", min_values=1, max_values=10,
+                channel_types=[discord.ChannelType.text, discord.ChannelType.voice],
+            )
+
+            async def cb(i):
+                try:
+                    cfg = await cog.db.get_guild_settings(gid)
+                    text_ids = {str(c.id) for c in sel.values if c.type == discord.ChannelType.text}
+                    voice_ids = {str(c.id) for c in sel.values if c.type == discord.ChannelType.voice}
+
+                    if text_ids:
+                        bl_text = set(map(str, cfg.get("blacklisted_text_channels") or []))
+                        bl_text = bl_text ^ text_ids
+                        await cog.db.upsert_guild_settings(gid, {"blacklisted_text_channels": list(bl_text)})
+
+                    if voice_ids:
+                        bl_voice = set(map(str, cfg.get("blacklisted_voice_channels") or []))
+                        bl_voice = bl_voice ^ voice_ids
+                        await cog.db.upsert_guild_settings(gid, {"blacklisted_voice_channels": list(bl_voice)})
+                except Exception as e:
+                    logger.exception(
+                        "BlacklistsConfigView.channels falhou guild=%s: %s", gid, e,
+                    )
+                    return await i.response.send_message(
+                        embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+                    )
+
+                await i.response.send_message(
+                    embed=embeds.success("Blacklist de canais atualizada com sucesso."),
+                    ephemeral=True,
+                )
+
+            sel.callback = cb
+            view.add_item(sel)
+            return await interaction.response.send_message(
+                embed=embeds.info("Selecione os canais para alternar na blacklist:"),
+                view=view,
+                ephemeral=True,
+            )
+
+
+# ═════════════════════════════════════════════════════════
+# Cog Principal
+# ═════════════════════════════════════════════════════════
+class SettingsSlash(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.db = bot.db
+
+    def _fmt_boosters(self, items: list, key: str) -> str:
+        none = "`Nenhum`"
+        if not items:
+            return none
+        partes = []
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            kid = it.get(key)
+            mult = it.get("multiplier", 1.0)
+            if not kid:
+                continue
+            prefixo = "<@&" if key == "role_id" else "<#"
+            partes.append(f"{prefixo}{kid}> (`{mult}x`)")
+        if not partes:
+            return none
+        return _truncate(", ".join(partes))
+
+    def _fmt_blacklist(self, items: list, is_role: bool) -> str:
+        none = "`Nenhum`"
+        if not items:
+            return none
+        prefixo = "<@&" if is_role else "<#"
+        return _truncate(", ".join(f"{prefixo}{i}>" for i in items))
+
+    async def create_main_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        premium = await self.db.is_premium(str(guild.id))
+
+        emb = discord.Embed(
+            title="⚙️ Painel de Configurações do Servidor",
+            description="Utilize o menu abaixo para navegar pelas categorias de configuração do bot.",
+            color=embeds.PRIMARY,
+        )
+        if guild.icon:
+            emb.set_thumbnail(url=guild.icon.url)
+
+        active, inactive = "🟢 Ativado", "🔴 Desativado"
+        stack_txt = "Acumular" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Substituir"
+
+        emb.add_field(name="💎 Status Premium", value=active if premium else inactive, inline=True)
+        emb.add_field(name="🌐 Multiplicador Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
+        emb.add_field(name="⏱️ Cooldown de Texto", value=f"`{cfg.get('cooldown', 60)}s`", inline=True)
+        emb.add_field(name="⚡ Intervalo de XP", value=f"`{cfg.get('min_xp', 15)} - {cfg.get('max_xp', 25)}`", inline=True)
+        emb.add_field(name="👥 Cargos de Nível", value=f"`{stack_txt}`", inline=True)
+        emb.add_field(name="📊 Sistema Semanal", value=active if cfg.get("weekly_system") else inactive, inline=True)
+        emb.add_field(name="🎙️ Sistema de Voz", value=active if cfg.get("voice_enabled") else inactive, inline=True)
+        emb.add_field(name="🛡️ Boosters de Cargo", value=self._fmt_boosters(cfg.get("role_boosters"), "role_id"), inline=False)
+        emb.add_field(name="📝 Boosters de Canal", value=self._fmt_boosters(cfg.get("channel_boosters"), "channel_id"), inline=False)
+        emb.set_footer(text=f"PoinBot · Servidor: {guild.name}")
+        return emb
+
+    async def create_levels_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        rewards = await self.db.get_level_rewards(str(guild.id))
+        active, inactive = "🟢 Ativado", "🔴 Desativado"
+        none = "`Nenhum`"
+
+        emb = discord.Embed(title="📈 Configurações de Níveis e Cargos", color=embeds.PRIMARY)
+        stack_txt = "Acumular" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Substituir"
+
+        emb.add_field(name="👥 Cargos de Nível", value=f"`{stack_txt}`", inline=True)
+        jr = cfg.get("join_role_id")
+        autorole = f"<@&{jr}>" if jr and jr != "Nenhum" else none
+        emb.add_field(name="🤖 Cargo ao Entrar (Autorole)", value=autorole, inline=True)
+        emb.add_field(name="📊 Sistema Semanal", value=active if cfg.get("weekly_system") else inactive, inline=True)
+        emb.add_field(name="🚪 Perda de XP ao Sair", value=active if cfg.get("coleave") else inactive, inline=True)
+
+        if rewards:
+            txt_rewards = ", ".join(f"Nv {r['level_required']}" for r in rewards[:10])
+            if len(rewards) > 10:
+                txt_rewards += f" (+{len(rewards) - 10} outros)"
+            emb.add_field(name="🎁 Recompensas de Nível", value=_truncate(txt_rewards, 1024), inline=False)
+        else:
+            emb.add_field(name="🎁 Recompensas de Nível", value=none, inline=False)
+
+        return emb
+
+    async def create_xp_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        emb = discord.Embed(title="⚡ Configurações de XP por Mensagem", color=embeds.WARN)
+        emb.add_field(name="📉 XP Mínimo", value=f"`{cfg.get('min_xp', 15)}`", inline=True)
+        emb.add_field(name="📈 XP Máximo", value=f"`{cfg.get('max_xp', 25)}`", inline=True)
+        emb.add_field(name="⏱️ Cooldown de Mensagens", value=f"`{cfg.get('cooldown', 60)}s`", inline=True)
+        return emb
+
+    async def create_messages_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        emb = discord.Embed(title="💬 Configurações de Anúncios de Nível", color=embeds.SUCCESS)
+
+        modo_raw = cfg.get("announce_mode", "atual")
+        if modo_raw == "canal":
+            modo_txt = "Canal Específico"
+            ch = cfg.get("announce_channel")
+            canal_str = f"<#{ch}>" if ch and str(ch).isdigit() else "`Não definido`"
+        elif modo_raw == "off":
+            modo_txt = "Desativado"
+            canal_str = "—"
+        elif modo_raw == "dm":
+            modo_txt = "Mensagem Direta (DM)"
+            canal_str = "—"
+        else:
+            modo_txt = "Canal Atual da Mensagem"
+            canal_str = "—"
+
+        estilo_raw = cfg.get("announce_type", "embed")
+        if estilo_raw == "modern":
+            estilo = "✨ Moderno (V2)"
+        elif estilo_raw == "text":
+            estilo = "📝 Texto Puro"
+        else:
+            estilo = "🖼️ Embed Clássico"
+
+        cor = cfg.get("announce_color", "#F08742")
+        titulo = cfg.get("announce_title", "🎉 Level Up!")
+        msg = cfg.get("announce_message", "Parabéns {mention}, nível {level}!")
+
+        emb.add_field(name="Estilo Visual", value=f"`{estilo}`", inline=True)
+        emb.add_field(name="Cor do Embed", value=f"`{cor}`", inline=True)
+        emb.add_field(name="Modo de Envio", value=f"`{modo_txt}`", inline=True)
+        emb.add_field(name="Canal Alvo", value=canal_str, inline=True)
+
+        emb.add_field(name="📌 Título", value=f"```{_truncate(titulo, 200)}```", inline=False)
+        emb.add_field(name="📄 Mensagem", value=f"```{_truncate(msg, 200)}```", inline=False)
+
+        if cfg.get("announce_image"):
+            try:
+                emb.set_thumbnail(url=cfg["announce_image"])
+            except Exception:
+                pass
+
+        return emb
+
+    async def create_multipliers_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        emb = discord.Embed(title="🌟 Multiplicadores [Premium]", color=embeds.PREMIUM)
+        emb.add_field(name="🌐 Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
+        emb.add_field(name="🎙️ Voz", value=f"`{cfg.get('voice_multiplier', 1.0)}x`", inline=True)
+        emb.add_field(name="🛡️ Boosters de Cargo", value=self._fmt_boosters(cfg.get("role_boosters"), "role_id"), inline=False)
+        emb.add_field(name="📝 Boosters de Canal", value=self._fmt_boosters(cfg.get("channel_boosters"), "channel_id"), inline=False)
+        return emb
+
+    async def create_voice_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        active, inactive = "🟢 Ativado", "🔴 Desativado"
+        emb = discord.Embed(title="🎙️ Configurações de Voz [Premium]", color=embeds.PREMIUM)
+        emb.add_field(name="Status", value=active if cfg.get("voice_enabled") else inactive, inline=True)
+        emb.add_field(name="⏱️ Cooldown de Voz", value=f"`{cfg.get('voice_cooldown', 60)}s`", inline=True)
+        emb.add_field(name="👥 Mínimo de Usuários", value=f"`{cfg.get('voice_min_users', 1)}`", inline=True)
+        return emb
+
+    async def create_blacklists_embed(self, guild: discord.Guild) -> discord.Embed:
+        cfg = await self.db.get_guild_settings(str(guild.id))
+        emb = discord.Embed(title="🚫 Blacklists (Cargos e Canais Ignorados)", color=embeds.ERROR)
+        emb.add_field(name="🛡️ Cargos Bloqueados", value=self._fmt_blacklist(cfg.get("blacklisted_roles"), True), inline=False)
+        emb.add_field(name="💬 Canais de Texto Bloqueados", value=self._fmt_blacklist(cfg.get("blacklisted_text_channels"), False), inline=False)
+        emb.add_field(name="🔊 Canais de Voz Bloqueados", value=self._fmt_blacklist(cfg.get("blacklisted_voice_channels"), False), inline=False)
+        return emb
+
+    @app_commands.command(
+        name="painel",
+        description=locale_str(
+            "[Admin] Abre o painel interativo de configurações do bot.",
+            en="[Admin] Opens the interactive bot settings panel.",
+        ),
+    )
+    @app_commands.check(is_admin_or_poinmod)
+    async def painel(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return await interaction.response.send_message(
+                embed=embeds.error("Este comando só pode ser utilizado em servidores."),
+                ephemeral=True,
+            )
+        embed = await self.create_main_embed(interaction.guild)
+        await interaction.response.send_message(
+            embed=embed, view=MainPanelView(interaction.user.id), ephemeral=True,
+        )
+
+    async def cog_app_command_error(
+        self, interaction: discord.Interaction, error: app_commands.AppCommandError,
+    ):
+        original = getattr(error, "original", error)
+
+        async def _avisar(embed: discord.Embed):
+            try:
+                if interaction.response.is_done():
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+                else:
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except discord.HTTPException:
+                pass
+
+        if isinstance(original, (app_commands.CheckFailure, app_commands.MissingPermissions)):
+            return await _avisar(embeds.error(
+                "Você não possui permissão para executar este comando "
+                "(Requer cargo de moderador/administrador)."
+            ))
+
+        if isinstance(original, app_commands.CommandOnCooldown):
+            return await _avisar(embeds.warn(
+                f"Comando em cooldown. Tente em {original.retry_after:.1f}s."
+            ))
+
+        await _avisar(embeds.error("Ocorreu um erro interno ao processar sua solicitação."))
+        cmd = interaction.command.name if interaction.command else "?"
+        logger.exception(
+            "Cog: SettingsSlash | Cmd: /%s | User: %s | Guild: %s | %s",
+            cmd,
+            interaction.user.id,
+            interaction.guild.id if interaction.guild else "DM",
+            original,
+        )
+
+
+async def setup(bot):
+    await bot.add_cog(SettingsSlash(bot))

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Gerenciar Redatores — PoinBot{% endblock %}
+{% block content %}
+<section class="section" style="max-width: 800px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h1><i data-lucide="users"></i> Gerenciar Redatores</h1>
+    <a href="/admin/blog" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Voltar pros Posts</a>
+  </div>
+
+  <div class="card" style="margin-bottom: 30px; border-color: var(--primary-border);">
+    <h3 style="margin-top: 0; color: var(--primary);">Adicionar Novo Redator</h3>
+    <form method="POST" action="/admin/blog/redatores/add" style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      
+      <div style="flex: 1; min-width: 200px;">
+        <label style="display: block; margin-bottom: 5px; font-size: 0.9rem; font-weight: 600;">ID do Discord</label>
+        <input type="text" name="user_id" class="input-dark" placeholder="Ex: 418195992605884427" required>
+      </div>
+      
+      <div style="flex: 1; min-width: 200px;">
+        <label style="display: block; margin-bottom: 5px; font-size: 0.9rem; font-weight: 600;">Tag (Cargo)</label>
+        <input type="text" name="tag" class="input-dark" placeholder="Ex: Redator, Desenvolvedor" value="Redator" required>
+      </div>
+      
+      <button type="submit" class="btn btn-primary" style="height: 48px;"><i data-lucide="plus"></i> Adicionar</button>
+    </form>
+  </div>
+
+  <div class="grid" style="gap: 15px;">
+    {% for e in editors %}
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-direction: row; flex-wrap: wrap; gap: 15px;">
+      
+      <div style="display: flex; align-items: center; gap: 15px;">
+        <img src="{{ e.avatar_url }}" alt="Avatar" style="width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--border);">
+        
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+            <h3 style="margin: 0; font-size: 1rem; color: var(--text);">{{ e.username }}</h3>
+            <span style="font-size: 0.75rem; color: var(--muted);">· ID: {{ e.user_id }}</span>
+          </div>
+          
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            {% for tag in e.tag.split(',') %}
+              <span class="author-badge" style="font-size: 0.7rem; margin-bottom: 0; padding: 2px 8px;">
+                {{ tag.strip() }}
+              </span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      
+      <form method="POST" action="/admin/blog/redatores/remover/{{ e.user_id }}" style="margin: 0;" onsubmit="return confirm('Remover o acesso deste redator?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-ghost" style="color: #f87171;"><i data-lucide="trash-2"></i> Remover</button>
+      </form>
+      
+    </div>
+    {% else %}
+    <div class="card center" style="padding: 30px;">
+      <p class="muted" style="margin: 0;">Nenhum redator adicionado ainda. Apenas você (dono) pode postar.</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

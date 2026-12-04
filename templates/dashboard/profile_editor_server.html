@@ -1,0 +1,508 @@
+{% extends "base.html" %}
+
+{% block title %}Perfil do Servidor — PoinBot{% endblock %}
+
+{% block content %}
+<style>
+  .profile-wrapper { max-width: 1200px; margin: 30px auto; padding: 0 20px 60px 20px; }
+  .profile-layout-server { display: flex; flex-direction: column; gap: 30px; align-items: center; width: 100%; max-width: 1000px; margin: 0 auto; }
+  .profile-col-left { position: static; width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+  .profile-col-right { width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 50px; }
+
+  .input-dark, input[type="text"], input[type="url"], select {
+    background-color: var(--bg-2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; 
+    border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; width: 100%; box-sizing: border-box; outline: none;
+  }
+  .input-dark:focus { border-color: var(--primary) !important; }
+
+  .rank-card-container { container-type: inline-size; aspect-ratio: 930 / 280; width: 100%; position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.1); background-color: #19191e; }
+  .card-bg-layer { position: absolute; inset: 0; background-size: cover; background-repeat: no-repeat; background-position: center; z-index: 1; transition: opacity 0.3s ease, filter 0.3s ease, background-image 0.3s ease; }
+  .card-bg-overlay { position: absolute; inset: 0; background: rgba(15, 15, 22, 0.47); z-index: 2; }
+  .rank-card-content { position: relative; z-index: 3; display: flex; width: 100%; height: 100%; padding: 2.15cqw 2.68cqw; box-sizing: border-box; gap: 2.15cqw; }
+  
+  .rc-panel-left { flex: 1; background: rgba(25, 25, 30, 0.85); border-radius: 1.7cqw; padding: 2.1cqw 2.6cqw; display: flex; gap: 4cqw; position: relative; overflow: hidden; }
+  
+  .rank-avatar-wrapper { position: relative; width: 11.83cqw; height: 11.83cqw; align-self: center; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .rank-avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #36393f; border: 0.4cqw solid #3498DB; transition: border-color 0.2s; box-sizing: border-box; }
+  .rank-avatar-frame { position: absolute; width: 140%; height: 140%; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; display: none; object-fit: contain; }
+  
+  .rc-info { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  
+  .rc-name-row { display: flex; align-items: center; gap: 1.5cqw; margin-bottom: 0.5cqw; width: 100%; }
+  .rc-name { font-size: 2.2cqw; font-weight: 700; color: #ffffff; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .rc-badges { display: flex; gap: 0.8cqw; align-items: center; flex-shrink: 0; margin-left: auto; }
+  
+  .rc-badge-img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+
+  .rc-bio { font-size: 1.4cqw; color: #CCCCCC; margin-bottom: 1.5cqw; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; word-break: break-word; }
+  
+  .rc-stats { display: flex; gap: 2.5cqw; align-items: flex-end; width: 100%; }
+  .rc-stat { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .rc-stat-label { font-size: 1.2cqw; color: #AAAAAA; font-weight: 600; margin-bottom: 0.3cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rc-stat-value { font-size: 1.8cqw; font-weight: 700; color: #ffffff; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  
+  .rc-panel-right { width: 22.58cqw; background: rgba(25, 25, 30, 0.85); border-radius: 1.7cqw; padding: 2.1cqw 1.8cqw; display: flex; flex-direction: column; gap: 1.8cqw; flex-shrink: 0; }
+  .rc-box { background: rgba(15, 15, 22, 0.6); border-radius: 0.8cqw; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0.5cqw 1cqw; overflow: hidden; min-width: 0; }
+  .rc-box-label { font-size: 1.2cqw; color: #AAAAAA; font-weight: 600; margin-bottom: 0.3cqw; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+  .rc-box-value { font-size: 1.4cqw; font-weight: 700; color: #ffffff; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; width: 100%; }
+  .rc-box-value-large { font-size: 2.2cqw; font-weight: 700; line-height: 1; }
+  
+  .rc-progress-bar { position: absolute; bottom: 0; left: 0; width: 100%; height: 1cqw; background: rgba(0,0,0,0.5); z-index: 10; }
+  .rc-progress-fill { height: 100%; background: #3498DB; width: 0%; max-width: 100%; transition: background 0.3s ease, width 0.3s ease; }
+
+  .control-card { background: var(--bg-1, #1a110c); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .control-header { background: var(--bg-2, #221710); padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .control-header h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: bold; }
+  .control-body { padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+
+  .badge-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: 0.2s; }
+  .badge-row:hover { border-color: var(--primary-border); }
+  .badge-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+
+  .banner-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 15px; }
+  .banner-item { text-align: center; cursor: pointer; padding: 6px; border-radius: 10px; border: 2px solid transparent; transition: all 0.2s ease; }
+  .banner-item:hover { background: rgba(255,255,255,0.03); }
+  .banner-item.active { border-color: var(--primary); background: rgba(240,135,66,0.08); box-shadow: 0 4px 12px rgba(240,135,66,0.15); }
+  .banner-thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; opacity: 0.6; transition: opacity 0.2s; display: block; }
+  .banner-item.active .banner-thumb, .banner-item:hover .banner-thumb { opacity: 1; }
+  .banner-name { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 8px; font-weight: 500; }
+
+  input[type="range"] {
+    --progress: 0%;
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 6px; border-radius: 9999px;
+    background: linear-gradient(to right, var(--primary) 0%, var(--primary) var(--progress), #2a2e3f var(--progress), #2a2e3f 100%);
+    outline: none; margin-top: 8px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    height: 18px; width: 18px; border-radius: 50%; background: var(--primary);
+    cursor: pointer; -webkit-appearance: none; margin-top: -6px;
+    box-shadow: 0 0 12px rgba(240, 135, 66, 0.6); transition: transform 0.1s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  
+  .range-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .range-value { font-size: 0.75rem; font-family: monospace; color: var(--primary); background: rgba(240, 135, 66, 0.15); border: 1px solid rgba(240, 135, 66, 0.3); padding: 2px 8px; border-radius: 6px; font-weight: bold; }
+
+  .color-picker-box { display: flex; align-items: center; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px; transition: border-color 0.2s; cursor: text; height: 46px; }
+  .color-picker-box:focus-within { border-color: var(--primary) !important; }
+  .color-picker-box input[type="color"] { width: 34px; height: 34px; border: none; border-radius: 6px; background: transparent; cursor: pointer; padding: 0; }
+  .color-picker-box input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-picker-box input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
+  .color-picker-box input[type="text"] { background: transparent !important; border: none !important; color: var(--text) !important; font-family: monospace !important; font-weight: bold; font-size: 0.95rem; outline: none !important; width: 100%; text-transform: uppercase; padding: 12px 10px !important; line-height: 1 !important; box-shadow: none !important; }
+
+  @media (max-width: 992px) { .profile-layout-server { grid-template-columns: 1fr; } .profile-col-left { position: static; } }
+  @media (max-width: 768px) { .banner-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 480px) { .banner-grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+
+<div class="profile-wrapper">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages and request.path.startswith('/meu-perfil') %}
+      <div style="margin-bottom: 20px;">
+        {% for category, message in messages %}
+          <div style="background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="check-circle" style="width: 18px; height: 18px;"></i> {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div style="margin-bottom: 25px; text-align: center;">
+    <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px;">
+      <i data-lucide="user-cog" style="color: var(--primary);"></i> Editor de Perfil do Servidor
+    </h1>
+    <p style="color: var(--muted); margin: 0;">Personalize o seu card de rank que aparece no comando <code>/perfil rank</code>.</p>
+  </div>
+
+  {% if not can_edit_profile %}
+    <div style="background: radial-gradient(circle at center, rgba(240, 135, 66, 0.15) 0%, var(--card) 70%); border: 1px solid var(--primary-border); border-radius: 16px; padding: 60px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 40px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">
+      <div style="width: 80px; height: 80px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; border: 1px solid var(--primary-border); box-shadow: 0 0 20px var(--primary-glow); margin-bottom: 20px;"><i data-lucide="gem"></i></div>
+      <h2 style="color: var(--text); margin: 0 0 10px 0; font-size: 1.8rem;">Acesso Restrito</h2>
+      <p style="color: var(--muted); margin: 0 0 25px 0; font-size: 1rem; max-width: 400px; line-height: 1.5;">Este recurso de personalização de perfil é exclusivo para quem comprou o <strong>PoinBot Premium</strong> para este servidor.</p>
+      <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
+    </div>
+  {% else %}
+    <form method="POST" action="/meu-perfil?guild_id={{ guild.id }}" id="profile-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="profile-layout-server">
+        
+        <!-- COLUNA DA ESQUERDA: PREVIEW DO CARD DE XP -->
+        <div class="profile-col-left">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="font-size: 0.9rem; font-weight: bold; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; margin: 0;">
+              <i data-lucide="eye" style="width: 16px; height: 16px; color: var(--primary);"></i> Pré-visualização
+            </h2>
+            <span style="font-size: 0.75rem; font-family: monospace; background: var(--bg-1); padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border); color: var(--muted);">930 × 280 px</span>
+          </div>
+
+          <div class="rank-card-container" id="rank-card">
+            <div class="card-bg-layer" id="card-bg-layer"></div>
+            <div class="card-bg-overlay"></div>
+            
+            <div class="rank-card-content" id="rank-card-content">
+              <div class="rc-panel-left">
+                <div class="rank-avatar-wrapper">
+                  <img src="{{ user.avatar_url }}" alt="Avatar" class="rank-avatar" id="preview-avatar">
+                  <img src="" id="preview-frame" class="rank-avatar-frame" alt="Moldura">
+                </div>
+                <div class="rc-info">
+                  <div class="rc-name-row">
+                    <div class="rc-name" id="preview-name">{{ user.username }}</div>
+                    <div class="rc-badges" id="preview-badges"></div>
+                  </div>
+                  <div class="rc-bio" id="preview-bio"></div>
+                  <div class="rc-stats">
+                    <div class="rc-stat"><span class="rc-stat-label">RANK ATUAL</span><span class="rc-stat-value" id="preview-rank-now">#1</span></div>
+                    <div class="rc-stat"><span class="rc-stat-label">RANK SEMANAL</span><span class="rc-stat-value">#3</span></div>
+                    <div class="rc-stat"><span class="rc-stat-label">OFENSIVA</span><span class="rc-stat-value">7 dias</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="rc-panel-right">
+                <div class="rc-box"><span class="rc-box-label">NÍVEL</span><span class="rc-box-value rc-box-value-large" id="preview-level">15</span></div>
+                <div class="rc-box"><span class="rc-box-label">EXP</span><span class="rc-box-value" id="preview-exp">1,250 / 2,000</span></div>
+              </div>
+            </div>
+            <div class="rc-progress-bar"><div class="rc-progress-fill" id="preview-bar" data-width="62.5" style="width: 62.5%;"></div></div>
+          </div>
+        </div>
+
+        <!-- COLUNA DA DIREITA: FORMULÁRIO DE EDIÇÃO -->
+        <div class="profile-col-right">
+          
+          <!-- Informações Básicas -->
+          <div class="control-card">
+            <div class="control-header"><h3><i data-lucide="user"></i> Informações Básicas</h3></div>
+            <div class="control-body">
+              <div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                  <label for="input-bio" style="font-size: 0.8rem; font-weight: 700; color: var(--text); text-transform: uppercase;">Biografia</label>
+                  <span id="bio-counter" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ perfil.get('bio', '')|length }}/120</span>
+                </div>
+                <p style="font-size: 0.75rem; color: var(--muted); margin: 0 0 10px 0;">Uma frase curta exibida no seu card de rank.</p>
+                <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" oninput="updatePreview()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Badges do Perfil -->
+          <div class="control-card">
+            <div class="control-header">
+              <h3><i data-lucide="award"></i> Badges do Perfil</h3>
+              <span style="font-size: 0.65rem; font-weight: bold; color: var(--honey); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); padding: 2px 8px; border-radius: 20px;">MÁX 3</span>
+            </div>
+            <div class="control-body">
+              {% if not available_badges %}
+                <p style="color: var(--muted); font-size: 0.85rem; text-align: center;">Você ainda não possui nenhuma badge.</p>
+              {% else %}
+                {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
+                {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do PoinBot.', 'Dev': 'Desenvolvedor do PoinBot.', 'Apoiador': 'Vota no bot diariamente.'} %}
+                {% for badge in available_badges %}
+                  <label class="badge-row">
+                    <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" {% if badge in selected_badges %}checked{% endif %}>
+                    <img src="{{ badge_images.get(badge, '/static/img/favicon.ico') }}" alt="{{ badge }}" style="width: 32px; height: 32px; object-fit: contain;">
+                    <div>
+                      <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">{{ badge }}</div>
+                      <div style="font-size: 0.75rem; color: var(--muted);">{{ badge_descs.get(badge, '') }}</div>
+                    </div>
+                  </label>
+                {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Customização Visual -->
+          <div class="control-card" style="border-color: var(--primary-border);">
+            <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
+              <h3><i data-lucide="sparkles"></i> Customização Visual</h3>
+              <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PRO</span>
+            </div>
+            <div class="control-body">
+              
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                  <div class="color-picker-box">
+                    <input type="color" id="input-color" name="color" value="{{ perfil.get('color', '#3498DB') }}" oninput="syncColorHex()">
+                    <input type="text" id="input-color-hex" value="{{ perfil.get('color', '#3498DB')|upper }}" maxlength="7" oninput="syncColorHexFromText()">
+                  </div>
+                </div>
+
+                <div>
+                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Fonte do Card <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                  <select id="input-font" name="font" onchange="updatePreview()" class="input-dark" style="height: 46px;">
+                    <option value="Segoe UI Gras 700.ttf" {% if perfil.get('font_style') == 'Segoe UI Gras 700.ttf' %}selected{% endif %}>Segoe UI (Padrão)</option>
+                    <option value="Baloo2-Bold.ttf" {% if perfil.get('font_style') == 'Baloo2-Bold.ttf' %}selected{% endif %}>Baloo2 Bold</option>
+                    <option value="DancingScript-Bold.ttf" {% if perfil.get('font_style') == 'DancingScript-Bold.ttf' %}selected{% endif %}>Dancing Script</option>
+                    <option value="DejaVuSerifCondensed.ttf" {% if perfil.get('font_style') == 'DejaVuSerifCondensed.ttf' %}selected{% endif %}>DejaVu Serif</option>
+                    <option value="Fredoka-Medium.ttf" {% if perfil.get('font_style') == 'Fredoka-Medium.ttf' %}selected{% endif %}>Fredoka Medium</option>
+                    <option value="JetBrainsMono-Bold.ttf" {% if perfil.get('font_style') == 'JetBrainsMono-Bold.ttf' %}selected{% endif %}>JetBrains Mono</option>
+                    <option value="Minecraftia-Regular.ttf" {% if perfil.get('font_style') == 'Minecraftia-Regular.ttf' %}selected{% endif %}>Minecraftia</option>
+                    <option value="Montserrat-Medium.ttf" {% if perfil.get('font_style') == 'Montserrat-Medium.ttf' %}selected{% endif %}>Montserrat</option>
+                    <option value="MPLUSRounded1c-Bold.ttf" {% if perfil.get('font_style') == 'MPLUSRounded1c-Bold.ttf' %}selected{% endif %}>M+ Rounded</option>
+                    <option value="Orbitron-Black.ttf" {% if perfil.get('font_style') == 'Orbitron-Black.ttf' %}selected{% endif %}>Orbitron Black</option>
+                    <option value="Orbitron-Medium.ttf" {% if perfil.get('font_style') == 'Orbitron-Medium.ttf' %}selected{% endif %}>Orbitron Medium</option>
+                    <option value="PlayfairDisplay-Bold.ttf" {% if perfil.get('font_style') == 'PlayfairDisplay-Bold.ttf' %}selected{% endif %}>Playfair Display</option>
+                    <option value="Poppins-Bold.ttf" {% if perfil.get('font_style') == 'Poppins-Bold.ttf' %}selected{% endif %}>Poppins</option>
+                    <option value="PressStart2P-Regular.ttf" {% if perfil.get('font_style') == 'PressStart2P-Regular.ttf' %}selected{% endif %}>Press Start 2P</option>
+                    <option value="UnifrakturCook-Bold.ttf" {% if perfil.get('font_style') == 'UnifrakturCook-Bold.ttf' %}selected{% endif %}>UnifrakturCook</option>
+                    <option value="Verdana Regular.ttf" {% if perfil.get('font_style') == 'Verdana Regular.ttf' %}selected{% endif %}>Verdana</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Moldura do Avatar <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                <select id="input-decoration" name="avatar_decoration" onchange="updatePreview()" class="input-dark">
+                  <option value="none" {% if not perfil.get('avatar_decoration') or perfil.get('avatar_decoration') == 'none' %}selected{% endif %}>Nenhuma</option>
+                  <optgroup label="Básicas e Efeitos">
+                    <option value="anjinho_deco" {% if perfil.get('avatar_decoration') == 'anjinho_deco' %}selected{% endif %}>😇 Anjinho</option>
+                    <option value="flores_deco" {% if perfil.get('avatar_decoration') == 'flores_deco' %}selected{% endif %}>🌸 Flores</option>
+                    <option value="ninja_deco" {% if perfil.get('avatar_decoration') == 'ninja_deco' %}selected{% endif %}>🥷 Ninja</option>
+                    <option value="rgb_deco" {% if perfil.get('avatar_decoration') == 'rgb_deco' %}selected{% endif %}>🌈 RGB</option>
+                    <option value="nuvem_deco" {% if perfil.get('avatar_decoration') == 'nuvem_deco' %}selected{% endif %}>☁️ Nuvem</option>
+                    <option value="louros_deco" {% if perfil.get('avatar_decoration') == 'louros_deco' %}selected{% endif %}>🏆 Louros de Vitória</option>
+                  </optgroup>
+                  <optgroup label="Sombrios e Terror">
+                    <option value="caveiras_azul_deco" {% if perfil.get('avatar_decoration') == 'caveiras_azul_deco' %}selected{% endif %}>💀 Caveiras Azuis</option>
+                    <option value="caveiras_vermelho_deco" {% if perfil.get('avatar_decoration') == 'caveiras_vermelho_deco' %}selected{% endif %}>🔥 Caveiras Vermelhas</option>
+                    <option value="vampiro_deco" {% if perfil.get('avatar_decoration') == 'vampiro_deco' %}selected{% endif %}>🧛 Vampiro</option>
+                    <option value="fantasma_deco" {% if perfil.get('avatar_decoration') == 'fantasma_deco' %}selected{% endif %}>👻 Fantasma</option>
+                    <option value="olho_deco" {% if perfil.get('avatar_decoration') == 'olho_deco' %}selected{% endif %}>👁️ Olho Místico</option>
+                    <option value="espinhos_preto_deco" {% if perfil.get('avatar_decoration') == 'espinhos_preto_deco' %}selected{% endif %}>🖤 Espinhos Pretos</option>
+                  </optgroup>
+                  <optgroup label="Natureza, Luas e Místico">
+                    <option value="lua_branca_deco" {% if perfil.get('avatar_decoration') == 'lua_branca_deco' %}selected{% endif %}>🌕 Lua Branca</option>
+                    <option value="lua_vermelha_deco" {% if perfil.get('avatar_decoration') == 'lua_vermelha_deco' %}selected{% endif %}>🌑 Lua Vermelha</option>
+                    <option value="tarot_deco" {% if perfil.get('avatar_decoration') == 'tarot_deco' %}selected{% endif %}>🔮 Tarot</option>
+                    <option value="dragao_rosa_deco" {% if perfil.get('avatar_decoration') == 'dragao_rosa_deco' %}selected{% endif %}>🐉 Dragão Rosa</option>
+                    <option value="rosas_brancas_deco" {% if perfil.get('avatar_decoration') == 'rosas_brancas_deco' %}selected{% endif %}>🤍 Rosas Brancas</option>
+                    <option value="rosas_pretas_deco" {% if perfil.get('avatar_decoration') == 'rosas_pretas_deco' %}selected{% endif %}>🖤 Rosas Pretas</option>
+                    <option value="outono_deco" {% if perfil.get('avatar_decoration') == 'outono_deco' %}selected{% endif %}>🍂 Outono</option>
+                    <option value="folhas_outono_deco" {% if perfil.get('avatar_decoration') == 'folhas_outono_deco' %}selected{% endif %}>🍁 Folhas de Outono</option>
+                    <option value="borboletas_deco" {% if perfil.get('avatar_decoration') == 'borboletas_deco' %}selected{% endif %}>🦋 Borboletas</option>
+                  </optgroup>
+                  <optgroup label="Pets e Fofos">
+                    <option value="gato_fome_deco" {% if perfil.get('avatar_decoration') == 'gato_fome_deco' %}selected{% endif %}>😼 Gato com Fome</option>
+                    <option value="gatinho_listrado_deco" {% if perfil.get('avatar_decoration') == 'gatinho_listrado_deco' %}selected{% endif %}>🐱 Gatinho Listrado</option>
+                    <option value="gatinha_lacinho_deco" {% if perfil.get('avatar_decoration') == 'gatinha_lacinho_deco' %}selected{% endif %}>🎀 Gatinha de Lacinho</option>
+                    <option value="gatinho_rosa_deco" {% if perfil.get('avatar_decoration') == 'gatinho_rosa_deco' %}selected{% endif %}>🐈 Gatinho Rosa</option>
+                  </optgroup>
+                  <optgroup label="Diversos e Reações">
+                    <option value="coracoes_pixel_deco" {% if perfil.get('avatar_decoration') == 'coracoes_pixel_deco' %}selected{% endif %}>❤️ Corações Pixelated</option>
+                    <option value="raiva_deco" {% if perfil.get('avatar_decoration') == 'raiva_deco' %}selected{% endif %}>💢 Raiva</option>
+                    <option value="skill_issue_deco" {% if perfil.get('avatar_decoration') == 'skill_issue_deco' %}selected{% endif %}>💬 Skill Issue</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin: 0;">Plano de Fundo <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                </div>
+                
+                <div class="banner-grid">
+                  {% set bg = perfil.get('background_url', '') %}
+                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_1.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_1.jpg', this)">
+                    <img src="/static/img/backgrounds/default_1.jpg" class="banner-thumb" alt="Toca">
+                    <span class="banner-name">Toca</span>
+                  </div>
+                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_2.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_2.jpg', this)">
+                    <img src="/static/img/backgrounds/default_2.jpg" class="banner-thumb" alt="Lago">
+                    <span class="banner-name">Lago</span>
+                  </div>
+                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_3.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_3.jpg', this)">
+                    <img src="/static/img/backgrounds/default_3.jpg" class="banner-thumb" alt="Fogueira">
+                    <span class="banner-name">Fogueira</span>
+                  </div>
+                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_4.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_4.jpg', this)">
+                    <img src="/static/img/backgrounds/default_4.jpg" class="banner-thumb" alt="Bosque">
+                    <span class="banner-name">Bosque</span>
+                  </div>
+                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_5.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_5.jpg', this)">
+                    <img src="/static/img/backgrounds/default_5.jpg" class="banner-thumb" alt="Chalé">
+                    <span class="banner-name">Chalé</span>
+                  </div>
+                </div>
+
+                <input type="hidden" id="input-bg-url" name="bg_url" value="{{ bg }}">
+                <input type="url" id="input-custom-bg" class="input-dark" value="{% if bg and 'default_' not in bg %}{{ bg }}{% endif %}" placeholder="Ou cole uma URL personalizada..." oninput="document.getElementById('input-bg-url').value = this.value; updatePreview(); clearBannerSelection();">
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">
+                <div>
+                  <div class="range-header">
+                    <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Desfoque (Blur)</label>
+                    <span id="blur-val" class="range-value">{{ perfil.get('blur', 0) }}px</span>
+                  </div>
+                  <input type="range" id="input-blur" name="blur" min="0" max="20" value="{{ perfil.get('blur', 0) }}" oninput="updatePreview()">
+                </div>
+
+                <div>
+                  <div class="range-header">
+                    <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Opacidade <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                    <span id="opacity-val" class="range-value">{{ perfil.get('opacity', 100) }}%</span>
+                  </div>
+                  <input type="range" id="input-opacity" name="opacity" min="0" max="100" value="{{ perfil.get('opacity', 100) }}" oninput="updatePreview()">
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; padding-top: 10px;">
+            <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem; border-radius: 8px; cursor: pointer; width: 100%;">
+              <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Perfil
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    const badgeImages = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'};
+
+    document.querySelectorAll('.badge-toggle').forEach(toggle => {
+      toggle.addEventListener('change', (e) => {
+        const checkedCount = document.querySelectorAll('.badge-toggle:checked').length;
+        if (checkedCount > 3) {
+          e.target.checked = false;
+          alert("Você só pode selecionar no máximo 3 badges.");
+        }
+        updatePreviewBadges();
+      });
+    });
+
+    function updatePreviewBadges() {
+      const container = document.getElementById('preview-badges');
+      if (!container) return;
+      container.innerHTML = '';
+      let count = 0;
+      document.querySelectorAll('.badge-toggle:checked').forEach(cb => {
+        if (count >= 3) return;
+        const img = document.createElement('img');
+        img.src = badgeImages[cb.value] || '/static/img/favicon.ico';
+        img.className = 'rc-badge-img';
+        img.alt = cb.value;
+        container.appendChild(img);
+        count++;
+      });
+    }
+
+    window.setBg = function(url, element) {
+      document.getElementById('input-bg-url').value = url;
+      document.getElementById('input-custom-bg').value = '';
+      document.querySelectorAll('.banner-item').forEach(el => el.classList.remove('active'));
+      if (element) element.classList.add('active');
+      updatePreview();
+    };
+
+    window.clearBannerSelection = function() {
+      document.querySelectorAll('.banner-item').forEach(el => el.classList.remove('active'));
+    };
+
+    window.updatePreview = function() {
+      const bioEl = document.getElementById('input-bio');
+      const colorEl = document.getElementById('input-color');
+      const fontEl = document.getElementById('input-font');
+      const bgEl = document.getElementById('input-bg-url');
+      const decoEl = document.getElementById('input-decoration');
+      const blurEl = document.getElementById('input-blur');
+      const opacEl = document.getElementById('input-opacity');
+
+      if(!bioEl || !colorEl || !bgEl || !blurEl || !opacEl) return;
+
+      const bio = bioEl.value;
+      const color = colorEl.value || '#3498DB';
+      const fontFile = fontEl ? fontEl.value : 'Segoe UI Gras 700.ttf';
+      let customBg = bgEl.value.trim();
+      const deco = decoEl ? decoEl.value : 'none';
+      const blur = blurEl.value;
+      const opacity = opacEl.value / 100;
+
+      const bgLayer = document.getElementById('card-bg-layer');
+      if(!bgLayer) return;
+
+      document.getElementById('preview-bio').innerText = bio ? `"${bio}"` : '';
+      document.getElementById('bio-counter').innerText = `${bio.length}/120`;
+
+      document.getElementById('preview-rank-now').style.color = color;
+      document.getElementById('preview-level').style.color = color;
+      document.getElementById('preview-bar').style.background = color;
+      document.getElementById('preview-avatar').style.borderColor = color;
+
+      if (!customBg) customBg = '/static/img/backgrounds/default_1.jpg';
+      bgLayer.style.backgroundImage = `url('${customBg}')`;
+      bgLayer.style.filter = `blur(${blur}px)`;
+      bgLayer.style.opacity = opacity;
+      
+      blurEl.style.setProperty('--progress', (blurEl.value / blurEl.max * 100) + '%');
+      opacEl.style.setProperty('--progress', (opacEl.value / opacEl.max * 100) + '%');
+      
+      document.getElementById('blur-val').innerText = `${blur}px`;
+      document.getElementById('opacity-val').innerText = `${opacEl.value}%`;
+
+      const fontName = fontFile.replace(/\.[^/.]+$/, "").replace(/-/g, " ");
+      const safeFontName = fontName.replace(/\s+/g, '-');
+      
+      if (!document.getElementById(`font-style-${safeFontName}`)) {
+          const style = document.createElement('style');
+          style.id = `font-style-${safeFontName}`;
+          style.innerHTML = `@font-face { font-family: '${fontName}'; src: url('/fonts/${fontFile}') format('truetype'); }`;
+          document.head.appendChild(style);
+      }
+      document.getElementById('rank-card-content').style.fontFamily = `'${fontName}', sans-serif`;
+
+      const frameImg = document.getElementById('preview-frame');
+      if (deco && deco !== 'none') {
+        frameImg.src = `/deco/${deco}.png`;
+        frameImg.style.display = 'block';
+        frameImg.onerror = () => { frameImg.style.display = 'none'; frameImg.removeAttribute('src'); };
+      } else {
+        frameImg.style.display = 'none';
+        frameImg.removeAttribute('src');
+      }
+    };
+
+    // FIX: sincronização bidirecional da cor (picker → texto → preview)
+    window.syncColorHex = function() {
+      const color = document.getElementById('input-color').value;
+      document.getElementById('input-color-hex').value = color.toUpperCase();
+      updatePreview();
+    };
+
+    // FIX: aceita #FFF e #FFFFFF, normaliza e valida antes de propagar
+    window.syncColorHexFromText = function() {
+      let hex = document.getElementById('input-color-hex').value.trim();
+      if (hex && !hex.startsWith('#')) hex = '#' + hex;
+      if (/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(hex)) {
+        if (hex.length === 4) {
+          hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+        }
+        document.getElementById('input-color').value = hex;
+        updatePreview();
+      }
+    };
+
+    if(document.getElementById('profile-form')) {
+      updatePreview();
+      updatePreviewBadges();
+      document.querySelectorAll('input[type="range"]').forEach(slider => {
+        slider.style.setProperty('--progress', ((slider.value - slider.min) / (slider.max - slider.min) * 100) + '%');
+      });
+    }
+  });
+</script>
+{% endblock %}

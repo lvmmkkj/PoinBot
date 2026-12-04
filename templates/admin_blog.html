@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Gerenciar Blog — PoinBot{% endblock %}
+{% block content %}
+
+<section class="section" style="max-width: 1000px; margin: 40px auto 80px; padding: 0 20px;">
+  
+  <!-- Header do Painel -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 15px;">
+    <div>
+      <h1 style="margin: 0 0 5px; font-size: 2rem; color: var(--text);"><i data-lucide="newspaper" style="color: var(--primary);"></i> Gerenciar Blog</h1>
+      <p style="color: var(--muted); margin: 0;">Crie e edite as notícias e artigos do site.</p>
+    </div>
+    
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      {% if is_owner %}
+        <a href="/admin/blog/redatores" class="btn btn-ghost" style="border-color: var(--border);">
+          <i data-lucide="users" style="color: var(--primary);"></i> Redatores
+        </a>
+      {% endif %}
+      <a href="/admin/blog/novo" class="btn btn-primary">
+        <i data-lucide="plus"></i> Novo Post
+      </a>
+    </div>
+  </div>
+  
+  <!-- Lista de Posts -->
+  <div style="display: flex; flex-direction: column; gap: 15px;">
+    {% for p in posts %}
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-direction: row; flex-wrap: wrap; gap: 20px; padding: 20px 25px; background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px; transition: border-color 0.2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+      
+      <div style="flex: 1; min-width: 200px;">
+        <h3 style="margin: 0 0 5px; color: var(--text); font-size: 1.2rem;">{{ p.title }}</h3>
+        <span style="font-size: 0.85rem; color: var(--muted); font-family: monospace; background: var(--bg-2); padding: 2px 6px; border-radius: 4px;">/{{ p.slug }}</span>
+      </div>
+      
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <a href="/blog/{{ p.slug }}" target="_blank" class="btn btn-ghost" style="padding: 8px 12px; font-size: 0.85rem;"><i data-lucide="eye" style="width: 16px;"></i> Ver</a>
+        <a href="/admin/blog/editar/{{ p.id }}" class="btn btn-ghost" style="padding: 8px 12px; font-size: 0.85rem; border-color: var(--primary-border); color: var(--primary);"><i data-lucide="edit" style="width: 16px;"></i> Editar</a>
+        
+        <form method="POST" action="/admin/blog/deletar/{{ p.id }}" style="margin: 0;" onsubmit="return confirm('Apagar este post permanentemente?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-ghost" style="padding: 8px 12px; font-size: 0.85rem; color: #f87171; border-color: rgba(248, 113, 113, 0.2);"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="card center" style="padding: 60px 20px; background: var(--bg-1); border: 1px dashed var(--border); border-radius: 12px; text-align: center;">
+      <div style="font-size: 3rem; margin-bottom: 15px; opacity: 0.5;">🦦</div>
+      <h3 style="color: var(--text); margin: 0 0 10px;">Nenhum post criado ainda</h3>
+      <p class="muted" style="margin: 0 0 20px;">Clique em "Novo Post" para começar a escrever!</p>
+      <a href="/admin/blog/novo" class="btn btn-primary"><i data-lucide="plus"></i> Criar Primeiro Post</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

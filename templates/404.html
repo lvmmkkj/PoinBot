@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% set otter_emoji = "negative" %}
+{% block title %}Página não encontrada — PoinBot{% endblock %}
+{% block content %}
+
+<section class="section center" style="min-height: 70vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px;">
+  <div class="card" style="max-width: 500px; width: 100%; padding: 50px 30px; text-align: center; background: var(--bg-1); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3);">
+    
+    <div style="font-size: 5rem; margin-bottom: 20px; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3));">🦦</div>
+    
+    <h1 style="font-size: 3rem; margin: 0 0 10px; background: linear-gradient(135deg, var(--primary), var(--primary-hover)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">404</h1>
+    <h2 style="font-size: 1.4rem; margin: 0 0 15px; color: var(--text);">Página não encontrada</h2>
+    
+    <p style="color: var(--muted); font-size: 1rem; line-height: 1.5; margin-bottom: 30px;">
+      A lontra procurou por todo canto, mas não conseguiu achar essa página. Talvez ela tenha sido movida ou nunca existiu.
+    </p>
+
+    <a class="btn btn-primary" href="/" style="padding: 14px 30px; font-size: 1rem; border-radius: 8px; box-shadow: 0 4px 15px rgba(240,135,66,0.3);">
+      <i data-lucide="home"></i> Voltar ao Início
+    </a>
+  </div>
+</section>
+
+{% endblock %}

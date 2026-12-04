@@ -1,0 +1,463 @@
+{% extends "base.html" %}
+
+{% block title %}Editor de Perfil Global — PoinBot{% endblock %}
+
+{% block content %}
+<style>
+  .profile-wrapper { max-width: 800px; margin: 40px auto 80px auto; padding: 0 20px; display: flex; flex-direction: column; }
+  .profile-layout { display: flex; flex-direction: column; gap: 25px; width: 100%; }
+
+  .input-dark, input[type="text"], input[type="url"], select {
+    background-color: var(--bg-2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; 
+    border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; width: 100%; box-sizing: border-box; outline: none;
+  }
+  .input-dark:focus { border-color: var(--primary) !important; }
+
+  .control-card { background: var(--bg-1, #1a110c); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .control-header { background: var(--bg-2, #221710); padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .control-header h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: bold; }
+  .control-body { padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+
+  .badge-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: 0.2s; }
+  .badge-row:hover { border-color: var(--primary-border); }
+  .badge-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+
+  .paywall-box { background: radial-gradient(circle at center, rgba(240, 135, 66, 0.15) 0%, var(--card) 70%); border: 1px solid var(--primary-border); border-radius: 16px; padding: 60px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 40px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  .paywall-icon { width: 80px; height: 80px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; border: 1px solid var(--primary-border); box-shadow: 0 0 20px var(--primary-glow); margin-bottom: 20px; }
+  .paywall-box h2 { color: var(--text); margin: 0 0 10px 0; font-size: 1.8rem; }
+  .paywall-box p { color: var(--muted); margin: 0 0 25px 0; font-size: 1rem; max-width: 400px; line-height: 1.5; }
+
+  .custom-file-upload { display: flex; align-items: center; background-color: var(--bg-2) !important; border: 1px dashed var(--border) !important; border-radius: 8px; padding: 8px 12px; transition: 0.2s; cursor: pointer; }
+  .custom-file-upload:hover { border-color: var(--primary) !important; background-color: rgba(240, 135, 66, 0.05) !important; }
+  .custom-file-upload input[type="file"] { display: none; }
+  .file-upload-btn { background: var(--primary); color: white; padding: 6px 14px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: 0.2s; margin-right: 12px; }
+  .custom-file-upload:hover .file-upload-btn { background: #ff9a5c; }
+  .file-name-display { font-size: 0.85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  input[type="range"] {
+    --progress: 0%;
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 6px; border-radius: 9999px;
+    background: linear-gradient(to right, var(--primary) 0%, var(--primary) var(--progress), #2a2e3f var(--progress), #2a2e3f 100%);
+    outline: none; margin-top: 8px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    height: 18px; width: 18px; border-radius: 50%; background: var(--primary);
+    cursor: pointer; -webkit-appearance: none; margin-top: -6px;
+    box-shadow: 0 0 12px rgba(240, 135, 66, 0.6); transition: transform 0.1s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  .range-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .range-value { font-size: 0.75rem; font-family: monospace; color: var(--primary); background: rgba(240, 135, 66, 0.15); border: 1px solid rgba(240, 135, 66, 0.3); padding: 2px 8px; border-radius: 6px; font-weight: bold; }
+
+  .color-picker-box { display: flex; align-items: center; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px; transition: border-color 0.2s; cursor: text; height: 46px; }
+  .color-picker-box:focus-within { border-color: var(--primary) !important; }
+  .color-picker-box input[type="color"] { width: 34px; height: 34px; border: none; border-radius: 6px; background: transparent; cursor: pointer; padding: 0; }
+  .color-picker-box input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-picker-box input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
+  .color-picker-box input[type="text"] { background: transparent !important; border: none !important; color: var(--text) !important; font-family: monospace !important; font-weight: bold; font-size: 0.95rem; outline: none !important; width: 100%; text-transform: uppercase; padding: 12px 10px !important; line-height: 1 !important; box-shadow: none !important; }
+
+  .slug-container { display: flex; align-items: center; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; gap: 8px; transition: border-color 0.2s; height: 46px; overflow: hidden; }
+  .slug-container:focus-within { border-color: var(--primary) !important; }
+  .slug-prefix { color: var(--muted); font-size: 0.95rem; white-space: nowrap; display: flex; align-items: center; height: 100%; border-right: 1px solid var(--border); padding-right: 12px; margin-right: 4px; font-family: 'JetBrains Mono', 'Fira Code', monospace; line-height: 1; }
+  .slug-input { border: none !important; background: transparent !important; color: var(--text) !important; outline: none !important; width: 100%; font-size: 0.95rem; padding: 12px 8px !important; line-height: 1 !important; box-shadow: none !important; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-weight: 500; }
+  .slug-input::placeholder { color: var(--muted); font-weight: normal; }
+  
+  .social-label { font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .social-label i { color: var(--muted); }
+
+  .frame-preview-box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--bg-1); border: 1px dashed var(--border); border-radius: 12px;
+    padding: 20px; margin-top: 10px; position: relative; overflow: hidden;
+  }
+  .frame-preview-container {
+    position: relative; width: 80px; height: 80px; display: flex; align-items: center; justify-content: center;
+  }
+  .frame-preview-avatar {
+    width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #36393f;
+  }
+  .frame-preview-img {
+    position: absolute; width: 140%; height: 140%; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    pointer-events: none; object-fit: contain; z-index: 2; display: none;
+  }
+</style>
+
+<div class="profile-wrapper">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages and request.path.startswith('/meu-perfil') %}
+      <div style="margin-bottom: 20px;">
+        {% for category, message in messages %}
+          <div style="background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="check-circle" style="width: 18px; height: 18px;"></i> {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div style="margin-bottom: 25px;">
+    <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; gap: 10px;">
+      <i data-lucide="globe" style="color: var(--primary);"></i> Editor de Perfil Global
+    </h1>
+    <p style="color: var(--muted); margin: 0;">Configure sua vitrine pública, links e efeitos.</p>
+  </div>
+
+  {% if not can_edit_profile %}
+    <div class="paywall-box">
+      <div class="paywall-icon"><i data-lucide="gem"></i></div>
+      <h2>Acesso Restrito</h2>
+      <p>Este recurso é exclusivo para quem comprou o <strong>PoinBot Premium</strong> para o servidor.</p>
+      <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
+    </div>
+  {% else %}
+    <form method="POST" action="/meu-perfil?guild_id=global" id="profile-form" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="profile-layout">
+        
+        <div class="control-card">
+          <div class="control-header"><h3><i data-lucide="user"></i> Informações Básicas</h3></div>
+          <div class="control-body">
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <label for="input-bio" style="font-size: 0.8rem; font-weight: 700; color: var(--text); text-transform: uppercase;">Biografia</label>
+                <span id="bio-counter" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ perfil.get('bio', '')|length }}/120</span>
+              </div>
+              <p style="font-size: 0.75rem; color: var(--muted); margin: 0 0 10px 0;">Uma frase curta exibida na sua página pública.</p>
+              <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" oninput="document.getElementById('bio-counter').innerText = this.value.length + '/120'">
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <div class="control-header">
+            <h3><i data-lucide="award"></i> Badges do Perfil</h3>
+            <span style="font-size: 0.65rem; font-weight: bold; color: var(--honey); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); padding: 2px 8px; border-radius: 20px;">MÁX 3</span>
+          </div>
+          <div class="control-body">
+            {% if not available_badges %}
+              <p style="color: var(--muted); font-size: 0.85rem; text-align: center;">Você ainda não possui nenhuma badge.</p>
+            {% else %}
+              {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
+              {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do PoinBot.', 'Dev': 'Desenvolvedor do PoinBot.', 'Apoiador': 'Vota no bot diariamente.'} %}
+              {% for badge in available_badges %}
+                <label class="badge-row">
+                  <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" {% if badge in selected_badges %}checked{% endif %}>
+                  <img src="{{ badge_images.get(badge, '/static/img/favicon.ico') }}" alt="{{ badge }}" style="width: 32px; height: 32px; object-fit: contain;">
+                  <div>
+                    <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">{{ badge }}</div>
+                    <div style="font-size: 0.75rem; color: var(--muted);">{{ badge_descs.get(badge, '') }}</div>
+                  </div>
+                </label>
+              {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="control-card" style="border-color: var(--primary-border);">
+          <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
+            <h3><i data-lucide="frame"></i> Moldura do Avatar</h3>
+            <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PREMIUM</span>
+          </div>
+          <div class="control-body">
+            <div>
+              <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Selecione uma Moldura</label>
+              <select name="avatar_decoration" id="avatar-decoration-select" class="input-dark" onchange="updateFramePreview()">
+                <option value="none" {% if not perfil.get('avatar_decoration') or perfil.get('avatar_decoration') == 'none' %}selected{% endif %}>Nenhuma</option>
+                <optgroup label="Básicas e Efeitos">
+                  <option value="anjinho_deco" {% if perfil.get('avatar_decoration') == 'anjinho_deco' %}selected{% endif %}>😇 Anjinho</option>
+                  <option value="flores_deco" {% if perfil.get('avatar_decoration') == 'flores_deco' %}selected{% endif %}>🌸 Flores</option>
+                  <option value="ninja_deco" {% if perfil.get('avatar_decoration') == 'ninja_deco' %}selected{% endif %}>🥷 Ninja</option>
+                  <option value="rgb_deco" {% if perfil.get('avatar_decoration') == 'rgb_deco' %}selected{% endif %}>🌈 RGB</option>
+                  <option value="nuvem_deco" {% if perfil.get('avatar_decoration') == 'nuvem_deco' %}selected{% endif %}>☁️ Nuvem</option>
+                  <option value="louros_deco" {% if perfil.get('avatar_decoration') == 'louros_deco' %}selected{% endif %}>🏆 Louros de Vitória</option>
+                </optgroup>
+                <optgroup label="Sombrios e Terror">
+                  <option value="caveiras_azul_deco" {% if perfil.get('avatar_decoration') == 'caveiras_azul_deco' %}selected{% endif %}>💀 Caveiras Azuis</option>
+                  <option value="caveiras_vermelho_deco" {% if perfil.get('avatar_decoration') == 'caveiras_vermelho_deco' %}selected{% endif %}>🔥 Caveiras Vermelhas</option>
+                  <option value="vampiro_deco" {% if perfil.get('avatar_decoration') == 'vampiro_deco' %}selected{% endif %}>🧛 Vampiro</option>
+                  <option value="fantasma_deco" {% if perfil.get('avatar_decoration') == 'fantasma_deco' %}selected{% endif %}>👻 Fantasma</option>
+                  <option value="olho_deco" {% if perfil.get('avatar_decoration') == 'olho_deco' %}selected{% endif %}>👁️ Olho Místico</option>
+                  <option value="espinhos_preto_deco" {% if perfil.get('avatar_decoration') == 'espinhos_preto_deco' %}selected{% endif %}>🖤 Espinhos Pretos</option>
+                </optgroup>
+                <optgroup label="Natureza, Luas e Místico">
+                  <option value="lua_branca_deco" {% if perfil.get('avatar_decoration') == 'lua_branca_deco' %}selected{% endif %}>🌕 Lua Branca</option>
+                  <option value="lua_vermelha_deco" {% if perfil.get('avatar_decoration') == 'lua_vermelha_deco' %}selected{% endif %}>🌑 Lua Vermelha</option>
+                  <option value="tarot_deco" {% if perfil.get('avatar_decoration') == 'tarot_deco' %}selected{% endif %}>🔮 Tarot</option>
+                  <option value="dragao_rosa_deco" {% if perfil.get('avatar_decoration') == 'dragao_rosa_deco' %}selected{% endif %}>🐉 Dragão Rosa</option>
+                  <option value="rosas_brancas_deco" {% if perfil.get('avatar_decoration') == 'rosas_brancas_deco' %}selected{% endif %}>🤍 Rosas Brancas</option>
+                  <option value="rosas_pretas_deco" {% if perfil.get('avatar_decoration') == 'rosas_pretas_deco' %}selected{% endif %}>🖤 Rosas Pretas</option>
+                  <option value="outono_deco" {% if perfil.get('avatar_decoration') == 'outono_deco' %}selected{% endif %}>🍂 Outono</option>
+                  <option value="folhas_outono_deco" {% if perfil.get('avatar_decoration') == 'folhas_outono_deco' %}selected{% endif %}>🍁 Folhas de Outono</option>
+                  <option value="borboletas_deco" {% if perfil.get('avatar_decoration') == 'borboletas_deco' %}selected{% endif %}>🦋 Borboletas</option>
+                </optgroup>
+                <optgroup label="Pets e Fofos">
+                  <option value="gato_fome_deco" {% if perfil.get('avatar_decoration') == 'gato_fome_deco' %}selected{% endif %}>😼 Gato com Fome</option>
+                  <option value="gatinho_listrado_deco" {% if perfil.get('avatar_decoration') == 'gatinho_listrado_deco' %}selected{% endif %}>🐱 Gatinho Listrado</option>
+                  <option value="gatinha_lacinho_deco" {% if perfil.get('avatar_decoration') == 'gatinha_lacinho_deco' %}selected{% endif %}>🎀 Gatinha de Lacinho</option>
+                  <option value="gatinho_rosa_deco" {% if perfil.get('avatar_decoration') == 'gatinho_rosa_deco' %}selected{% endif %}>🐈 Gatinho Rosa</option>
+                </optgroup>
+                <optgroup label="Diversos e Reações">
+                  <option value="coracoes_pixel_deco" {% if perfil.get('avatar_decoration') == 'coracoes_pixel_deco' %}selected{% endif %}>❤️ Corações Pixelated</option>
+                  <option value="raiva_deco" {% if perfil.get('avatar_decoration') == 'raiva_deco' %}selected{% endif %}>💢 Raiva</option>
+                  <option value="skill_issue_deco" {% if perfil.get('avatar_decoration') == 'skill_issue_deco' %}selected{% endif %}>💬 Skill Issue</option>
+                </optgroup>
+              </select>
+
+              <div class="frame-preview-box">
+                <span style="font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 15px; display: block;">Pré-visualização</span>
+                <div class="frame-preview-container">
+                  <img src="{{ session.discord_user.avatar_url or 'https://cdn.discordapp.com/embed/avatars/0.png' }}" alt="Avatar" class="frame-preview-avatar">
+                  <img src="" id="frame-preview-img" class="frame-preview-img" alt="Moldura" onerror="this.style.display='none'">
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card" style="border-color: var(--primary-border);">
+          <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
+            <h3><i data-lucide="sparkles"></i> Estilo e Efeitos</h3>
+            <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PREMIUM</span>
+          </div>
+          <div class="control-body">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Fonte da Página</label>
+                <select name="profile_font" class="input-dark">
+                  <option value="Poppins" {% if perfil.get('profile_font') == 'Poppins' %}selected{% endif %}>Poppins (Padrão)</option>
+                  <option value="Orbitron" {% if perfil.get('profile_font') == 'Orbitron' %}selected{% endif %}>Orbitron (Cyberpunk)</option>
+                  <option value="Fredoka" {% if perfil.get('profile_font') == 'Fredoka' %}selected{% endif %}>Fredoka (Arredondada)</option>
+                  <option value="Montserrat" {% if perfil.get('profile_font') == 'Montserrat' %}selected{% endif %}>Montserrat (Moderna)</option>
+                  <option value="Playfair Display" {% if perfil.get('profile_font') == 'Playfair Display' %}selected{% endif %}>Playfair Display (Elegante)</option>
+                  <option value="JetBrains Mono" {% if perfil.get('profile_font') == 'JetBrains Mono' %}selected{% endif %}>JetBrains Mono (Programador)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Animação de Entrada</label>
+                <select name="profile_animation" class="input-dark">
+                  <option value="none" {% if perfil.get('profile_animation') == 'none' %}selected{% endif %}>Nenhuma</option>
+                  <option value="fadeIn" {% if perfil.get('profile_animation') == 'fadeIn' %}selected{% endif %}>Fade In (Aparecer)</option>
+                  <option value="slideUp" {% if perfil.get('profile_animation') == 'slideUp' %}selected{% endif %}>Slide Up (Subir)</option>
+                  <option value="pulse" {% if perfil.get('profile_animation') == 'pulse' %}selected{% endif %}>Pulse (Pulsar)</option>
+                  <option value="float" {% if perfil.get('profile_animation') == 'float' %}selected{% endif %}>Float (Flutuar)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cursor Personalizado</label>
+              <input type="hidden" name="old_cursor" value="{{ perfil.get('profile_cursor', 'default') }}">
+              
+              <div class="custom-file-upload" onclick="document.getElementById('cursor_file').click()">
+                <label class="file-upload-btn"><i data-lucide="upload" style="width: 16px; height: 16px;"></i> Procurar</label>
+                <span class="file-name-display" id="cursor-file-name">Nenhum arquivo (.png, .cur, .ico)</span>
+                <input type="file" id="cursor_file" name="cursor_file" accept=".png,.cur,.ico" onchange="updateFileName(this, 'cursor-file-name')">
+              </div>
+              
+              <p style="font-size: 0.7rem; color: var(--muted); margin-top: 8px;">Recomendado: Imagens 32x32 pixels com fundo transparente.</p>
+
+              {% if perfil.get('profile_cursor') and perfil.get('profile_cursor') != 'default' %}
+                <div style="margin-top: 12px; background: var(--bg-2); padding: 10px; border-radius: 8px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <img src="{{ perfil.profile_cursor }}" alt="Cursor" style="max-height: 32px; max-width: 32px;">
+                    <span style="font-size: 0.8rem; color: var(--text);">Cursor atual</span>
+                  </div>
+                  <label style="display: flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #f87171; cursor: pointer;">
+                    <input type="checkbox" name="remove_cursor" value="true"> Remover
+                  </label>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card" style="border-color: var(--primary-border);">
+          <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
+            <h3><i data-lucide="palette"></i> Cores e Fundo</h3>
+          </div>
+          <div class="control-body">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque</label>
+                <div class="color-picker-box">
+                  <input type="color" id="input-color" name="color" value="{{ perfil.get('color', '#3498DB') }}" oninput="syncColorFromPicker(this.value)">
+                  <input type="text" id="input-color-hex" value="{{ perfil.get('color', '#3498DB')|upper }}" maxlength="7" oninput="syncColorFromText(this.value)">
+                </div>
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Imagem de Fundo (URL)</label>
+                {% set bg = perfil.get('background_url', '') %}
+                <input type="url" id="input-bg-url" name="bg_url" class="input-dark" value="{% if bg and 'default_' not in bg %}{{ bg }}{% endif %}" placeholder="Cole uma URL de imagem..." style="height: 46px;">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">
+              <div>
+                <div class="range-header">
+                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Desfoque (Blur)</label>
+                  <span id="blur-val" class="range-value">{{ perfil.get('blur', 0) }}px</span>
+                </div>
+                <input type="range" id="input-blur" name="blur" min="0" max="20" value="{{ perfil.get('blur', 0) }}" oninput="this.style.setProperty('--progress', (this.value / this.max * 100) + '%'); document.getElementById('blur-val').innerText = this.value + 'px';">
+              </div>
+              <div>
+                <div class="range-header">
+                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Opacidade</label>
+                  <span id="opacity-val" class="range-value">{{ perfil.get('opacity', 100) }}%</span>
+                </div>
+                <input type="range" id="input-opacity" name="opacity" min="0" max="100" value="{{ perfil.get('opacity', 100) }}" oninput="this.style.setProperty('--progress', (this.value / this.max * 100) + '%'); document.getElementById('opacity-val').innerText = this.value + '%';">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card" style="border-color: var(--primary); box-shadow: 0 4px 15px rgba(240,135,66,0.1);">
+          <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.15), transparent);">
+            <h3><i data-lucide="link"></i> Links do Perfil</h3>
+            <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">GLOBAL</span>
+          </div>
+          <div class="control-body">
+            <div style="margin-bottom: 5px;">
+              <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">URL Personalizada</label>
+              
+              <div class="slug-container" onclick="document.getElementById('input-slug').focus()">
+                <span class="slug-prefix">poinbot.xyz/perfil/</span>
+                <input type="text" id="input-slug" name="custom_slug" maxlength="30" value="{{ perfil.get('custom_slug') or '' }}" placeholder="seu-nome" class="slug-input">
+              </div>
+              <div style="margin-top: 8px; font-size: 0.75rem; color: var(--text-muted, #666); line-height: 1.4;">
+                {% if perfil.get('is_premium') or perfil.get('custom_slug') %}
+                  Seu link público atual: <a href="https://poinbot.xyz/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}" target="_blank" style="color: var(--primary, #007bff); text-decoration: underline;">https://poinbot.xyz/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}</a>
+                {% else %}
+                  <span style="display: inline-block; background: rgba(255, 193, 7, 0.15); color: #d39e00; padding: 2px 6px; border-radius: 4px; font-weight: 600; margin-bottom: 3px;">Exclusivo Premium</span>
+                  <span>Usuários sem Premium utilizam o link padrão por ID: <code>https://poinbot.xyz/perfil/{{ perfil.get('id') }}</code></span>
+                {% endif %}
+              </div>
+            </div>  
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px;">
+              <div>
+                <label class="social-label"><i data-lucide="twitter" style="width: 14px; height: 14px;"></i> Twitter / X</label>
+                <input type="url" name="social_twitter" class="input-dark" value="{{ perfil.get('social_links', {}).get('twitter') or '' }}" placeholder="https://twitter.com/..." style="height: 42px;">
+              </div>
+              <div>
+                <label class="social-label"><i data-lucide="github" style="width: 14px; height: 14px;"></i> GitHub</label>
+                <input type="url" name="social_github" class="input-dark" value="{{ perfil.get('social_links', {}).get('github') or '' }}" placeholder="https://github.com/..." style="height: 42px;">
+              </div>
+              <div>
+                <label class="social-label"><i data-lucide="youtube" style="width: 14px; height: 14px;"></i> YouTube</label>
+                <input type="url" name="social_youtube" class="input-dark" value="{{ perfil.get('social_links', {}).get('youtube') or '' }}" placeholder="https://youtube.com/..." style="height: 42px;">
+              </div>
+              <div>
+                <label class="social-label"><i data-lucide="twitch" style="width: 14px; height: 14px;"></i> Twitch</label>
+                <input type="url" name="social_twitch" class="input-dark" value="{{ perfil.get('social_links', {}).get('twitch') or '' }}" placeholder="https://twitch.tv/..." style="height: 42px;">
+              </div>
+              <div>
+                <label class="social-label"><i data-lucide="instagram" style="width: 14px; height: 14px;"></i> Instagram</label>
+                <input type="url" name="social_instagram" class="input-dark" value="{{ perfil.get('social_links', {}).get('instagram') or '' }}" placeholder="https://instagram.com/..." style="height: 42px;">
+              </div>
+              <div>
+                <label class="social-label"><i data-lucide="globe" style="width: 14px; height: 14px;"></i> Website</label>
+                <input type="url" name="social_site" class="input-dark" value="{{ perfil.get('social_links', {}).get('site') or '' }}" placeholder="https://seusite.com" style="height: 42px;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card" style="border-color: var(--primary-border);">
+          <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
+            <h3><i data-lucide="eye"></i> Contador de Visitas</h3>
+            <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">GLOBAL</span>
+          </div>
+          <div class="control-body">
+            <label class="badge-row" style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <i data-lucide="bar-chart-2" style="color: var(--primary); width: 20px; height: 20px;"></i>
+                <div>
+                  <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">Exibir Contador de Visitas</div>
+                  <div style="font-size: 0.75rem; color: var(--muted);">Mostra quantas vezes o seu perfil público foi visualizado no rodapé do card.</div>
+                </div>
+              </div>
+              <input type="checkbox" name="show_view_counter" value="true" {% if perfil.get('show_view_counter', True) %}checked{% endif %} style="width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer;">
+            </label>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; padding-top: 10px;">
+          <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem; border-radius: 8px; cursor: pointer;">
+            <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Perfil
+          </button>
+        </div>
+
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    document.querySelectorAll('.badge-toggle').forEach(toggle => {
+      toggle.addEventListener('change', (e) => {
+        const checkedCount = document.querySelectorAll('.badge-toggle:checked').length;
+        if (checkedCount > 3) {
+          e.target.checked = false;
+          alert("Você só pode selecionar no máximo 3 badges.");
+        }
+      });
+    });
+
+    document.querySelectorAll('input[type="range"]').forEach(slider => {
+      slider.style.setProperty('--progress', ((slider.value - slider.min) / (slider.max - slider.min) * 100) + '%');
+    });
+
+    updateFramePreview();
+  });
+
+  function updateFileName(input, targetId) {
+    const display = document.getElementById(targetId);
+    if (input.files && input.files.length > 0) {
+      display.innerText = input.files[0].name;
+      display.style.color = 'var(--text)';
+    } else {
+      display.innerText = 'Nenhum arquivo (.png, .cur, .ico)';
+      display.style.color = 'var(--muted)';
+    }
+  }
+
+  function updateFramePreview() {
+    const select = document.getElementById('avatar-decoration-select');
+    const previewImg = document.getElementById('frame-preview-img');
+    if (!select || !previewImg) return;
+
+    const val = select.value;
+
+    if (val && val !== 'none') {
+      previewImg.src = `/deco/${val}.png`;
+      previewImg.style.display = 'block';
+    } else {
+      previewImg.style.display = 'none';
+      previewImg.removeAttribute('src');
+    }
+  }
+
+  // FIX: funções separadas para cada direção de sincronização
+  function syncColorFromPicker(val) {
+    document.getElementById('input-color-hex').value = (val || '#3498DB').toUpperCase();
+  }
+
+  function syncColorFromText(val) {
+    let hex = (val || '').trim();
+    if (!hex.startsWith('#')) hex = '#' + hex;
+    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+      document.getElementById('input-color').value = hex;
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-top: 15px; }
+  .shop-item { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; transition: transform 0.2s, border-color 0.2s; display: flex; flex-direction: column; }
+  .shop-item:hover { transform: translateY(-3px); border-color: var(--primary); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+  .shop-item-icon { font-size: 2rem; margin-bottom: 12px; }
+  .shop-item-name { font-weight: 700; color: var(--text); font-size: 1.05rem; margin-bottom: 6px; }
+  .shop-item-desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 15px; flex: 1; line-height: 1.4; }
+  .shop-item-price { background: rgba(240, 135, 66, 0.1); color: var(--primary); border: 1px solid rgba(240, 135, 66, 0.3); padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; align-self: flex-start; display: flex; align-items: center; gap: 6px; }
+  .shop-item-delete { position: absolute; top: 12px; right: 12px; color: #f87171; opacity: 0.5; transition: 0.2s; cursor: pointer; background: transparent; border: none; padding: 4px; }
+  .shop-item:hover .shop-item-delete { opacity: 1; }
+  .shop-item-delete:hover { color: #ff4d4d; transform: scale(1.1); }
+</style>
+
+<div class="grid grid-2" style="gap: 30px; align-items: start;">
+  
+  <div style="display: flex; flex-direction: column; gap: 24px;">
+    <div class="card" style="padding: 25px; border-radius: 16px;">
+      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="settings"></i> Configurações de Economia
+      </h3>
+      <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Defina os valores base do sistema de moedas e os cooldowns.</p>
+      
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="form_type" value="config">
+
+        <div class="grid grid-2" style="gap: 15px; margin-bottom: 15px;">
+          <label>
+            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Símbolo da Moeda</span>
+            <input type="text" name="currency_symbol" value="{{ config.get('currency_symbol', '🪙') }}" maxlength="4" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
+          </label>
+          <label>
+            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Salário Diário (/daily)</span>
+            <input type="number" name="daily_amount" value="{{ config.get('daily_amount', 100) }}" min="0" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
+          </label>
+        </div>
+
+        <div class="grid grid-2" style="gap: 15px; margin-bottom: 15px;">
+          <label>
+            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Pagamento Trabalho (/work)</span>
+            <input type="number" name="work_amount" value="{{ config.get('work_amount', 75) }}" min="0" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
+          </label>
+          <label>
+            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Cooldown Diário (Horas)</span>
+            <input type="number" name="daily_cooldown_hours" value="{{ config.get('daily_cooldown_hours', 24) }}" min="1" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
+          </label>
+        </div>
+
+        <div class="grid grid-2" style="gap: 15px;">
+          <label>
+            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Cooldown Trabalho (Horas)</span>
+            <input type="number" name="work_cooldown_hours" value="{{ config.get('work_cooldown_hours', 4) }}" min="1" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
+          </label>
+        </div>
+
+        <div style="margin-top: 25px; display: flex; justify-content: flex-end;">
+          <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
+            <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar Configurações
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 25px; border-radius: 16px;">
+    <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+      <i data-lucide="shopping-cart"></i> Gerenciar Loja
+    </h3>
+    <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Crie itens para os membros comprarem com as moedas do servidor.</p>
+    
+    <div style="background: var(--bg-2); padding: 20px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px;">
+      <h4 style="margin: 0 0 15px 0; font-size: 0.9rem; color: var(--text); text-transform: uppercase;">Adicionar Novo Item</h4>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="form_type" value="shop_create">
+        
+        <div class="grid grid-2" style="gap: 10px; margin-bottom: 10px;">
+          <label>
+            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Nome do Item</span>
+            <input type="text" name="name" required placeholder="Ex: Cargo VIP" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+          </label>
+          <label>
+            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Preço (Moedas)</span>
+            <input type="number" name="price" required min="1" placeholder="1000" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+          </label>
+        </div>
+        
+        <div class="grid grid-2" style="gap: 10px; margin-bottom: 10px;">
+          <label>
+            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Ícone (Emoji)</span>
+            <input type="text" name="icon" value="📦" maxlength="4" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+          </label>
+          <label>
+            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Cargo Entregue</span>
+            <select name="role_id" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+              <option value="">Nenhum (Só item)</option>
+              {% for r in roles %}
+                <option value="{{ r.id }}">@{{ r.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
+        <label style="display: block; margin-bottom: 15px;">
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Descrição</span>
+          <input type="text" name="description" required placeholder="Descrição curta que aparece na loja" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+        </label>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">
+          <i data-lucide="plus" style="width: 16px;"></i> Adicionar Item
+        </button>
+      </form>
+    </div>
+
+    <h4 style="margin: 20px 0 10px 0; font-size: 0.9rem; color: var(--text); text-transform: uppercase;">Itens na Loja</h4>
+    
+    {% if not items %}
+      <p style="color: var(--muted); text-align: center; padding: 20px;">Nenhum item na loja.</p>
+    {% else %}
+      <div class="shop-grid">
+        {% for item in items %}
+          <div class="shop-item">
+            <form method="POST" class="shop-item-delete" onsubmit="return confirm('Apagar este item?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="form_type" value="shop_delete">
+              <input type="hidden" name="item_id" value="{{ item.id }}">
+              <button type="submit" style="background: none; border: none; color: inherit; cursor: pointer; padding: 0;">
+                <i data-lucide="trash-2" style="width: 16px;"></i>
+              </button>
+            </form>
+
+            <div class="shop-item-icon">{{ item.icon }}</div>
+            <div class="shop-item-name">{{ item.name }}</div>
+            <div class="shop-item-desc">{{ item.description }}</div>
+            <div class="shop-item-price"><i data-lucide="coins" style="width: 14px; height: 14px;"></i> {{ "{:,}".format(item.price).replace(",", ".") }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

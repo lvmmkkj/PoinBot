@@ -1,0 +1,158 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<div class="card" style="background: linear-gradient(135deg, rgba(240,135,66,0.1), var(--bg-2)); border-color: var(--primary-border); margin-bottom: 30px; border-radius: 16px;">
+  <div style="display: flex; align-items: center; gap: 20px;">
+    {% if guild.icon_url %}
+      <img src="{{ guild.icon_url }}" style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--primary); box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+    {% else %}
+      <div style="width: 80px; height: 80px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: white; border: 3px solid var(--primary);">{{ guild.name[0] }}</div>
+    {% endif %}
+    <div>
+      <h2 style="margin: 0 0 5px 0; color: var(--text); font-size: 1.5rem;">Painel do <strong>{{ guild.name }}</strong></h2>
+      <p style="color: var(--muted); margin: 0; font-size: 0.95rem;">Resumo de atividades e atalhos rápidos.</p>
+    </div>
+  </div>
+</div>
+
+<div id="loading" style="text-align: center; padding: 40px; color: var(--muted);">
+  <i data-lucide="loader" class="spin" style="width: 30px; height: 30px; animation: spin 1s linear infinite;"></i>
+  <p style="margin-top: 15px;">Carregando estatísticas...</p>
+</div>
+
+<div id="insights-content" style="display: none;">
+  <!-- Top Cards -->
+  <div class="grid grid-3" style="margin-bottom: 30px; gap: 20px;">
+    
+    <div class="card" style="border-color: var(--primary-border); padding: 25px; border-radius: 16px;">
+      <div style="font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
+        <i data-lucide="users" style="width: 16px; color: var(--primary);"></i> Membros
+      </div>
+      <div style="font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1;" id="stat-members">0</div>
+      <div style="font-size: 0.85rem; color: #57F287; margin-top: 5px; font-weight: 600;" id="stat-online">0 conectados</div>
+    </div>
+
+    <div class="card" style="border-color: rgba(251,191,36,0.3); padding: 25px; border-radius: 16px;">
+      <div style="font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
+        <i data-lucide="coins" style="width: 16px; color: var(--honey);"></i> Moedas em Circulação
+      </div>
+      <div style="font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1;" id="stat-coins">0</div>
+    </div>
+
+    <div class="card" style="border-color: rgba(248,113,113,0.3); padding: 25px; border-radius: 16px;">
+      <div style="font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
+        <i data-lucide="shield-alert" style="width: 16px; color: #f87171;"></i> Punições
+      </div>
+      <div style="font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1;" id="stat-punishments">0</div>
+      <div style="font-size: 0.85rem; color: var(--muted); margin-top: 5px; font-weight: 500;" id="stat-punishments-detail">0 avisos</div>
+    </div>
+
+  </div>
+
+  <!-- Gráficos -->
+  <div class="grid grid-2" style="gap: 20px;">
+    <div class="card" style="padding: 25px; border-radius: 16px;">
+      <h3 style="font-size: 1.1rem; margin-top: 0; color: var(--text); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="activity" style="color: var(--primary); width: 18px;"></i> Atividade (7 dias)
+      </h3>
+      <div style="position: relative; height: 220px; width: 100%;">
+        <canvas id="chart-members"></canvas>
+      </div>
+    </div>
+    <div class="card" style="padding: 25px; border-radius: 16px;">
+      <h3 style="font-size: 1.1rem; margin-top: 0; color: var(--text); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="trending-up" style="color: var(--honey); width: 18px;"></i> Economia (7 dias)
+      </h3>
+      <div style="position: relative; height: 220px; width: 100%;">
+        <canvas id="chart-coins"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block dash_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    let chartMembers = null;
+    let chartCoins = null;
+
+    Chart.defaults.color = '#a89684';
+    Chart.defaults.borderColor = 'rgba(61, 42, 29, 0.5)';
+    Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+    async function loadData() {
+      try {
+        const res = await fetch(`/api/guilds/{{ guild.id }}/insights`, {
+            headers: { "Cache-Control": "no-cache" }
+        });
+        if (!res.ok) throw new Error("Falha ao carregar API");
+        
+        const data = await res.json();
+        
+        if (document.getElementById("loading").style.display !== "none") {
+            document.getElementById("loading").style.display = "none";
+            document.getElementById("insights-content").style.display = "block";
+        }
+        
+        const members = data.members || { total: 0, online: 0 };
+        const economy = data.economy || { total_coins: 0 };
+        const mod = data.moderation || { warns: 0, kicks: 0, bans: 0 };
+        const charts = data.charts || { labels: [], messages: [], coins: [] };
+        
+        document.getElementById("stat-members").innerText = members.total.toLocaleString('pt-BR');
+        document.getElementById("stat-coins").innerText = economy.total_coins.toLocaleString('pt-BR');
+        document.getElementById("stat-punishments").innerText = (mod.warns + mod.kicks + mod.bans).toLocaleString('pt-BR');
+        
+        const onlineText = members.online === 1 ? "conectado" : "conectados";
+        document.getElementById("stat-online").innerText = `${members.online.toLocaleString('pt-BR')} ${onlineText}`;
+
+        const warnsText = mod.warns === 1 ? "aviso" : "avisos";
+        const kicksText = mod.kicks === 1 ? "expulsão" : "expulsões";
+        const bansText = mod.bans === 1 ? "banimento" : "banimentos";
+        document.getElementById("stat-punishments-detail").innerText = `${mod.warns} ${warnsText} · ${mod.kicks} ${kicksText} · ${mod.bans} ${bansText}`;
+        
+        if (chartMembers && chartCoins) {
+            chartMembers.data.labels = charts.labels;
+            chartMembers.data.datasets[0].data = charts.messages;
+            chartMembers.update('none');
+
+            chartCoins.data.labels = charts.labels;
+            chartCoins.data.datasets[0].data = charts.coins;
+            chartCoins.update('none');
+        } else {
+            chartMembers = new Chart(document.getElementById("chart-members"), {
+                type: 'line', 
+                data: { labels: charts.labels, datasets: [{ data: charts.messages, borderColor: '#f08742', backgroundColor: 'rgba(240, 135, 66, 0.1)', fill: true, tension: 0.4, borderWidth: 2, pointBackgroundColor: '#f08742' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } } }
+            });
+            
+            chartCoins = new Chart(document.getElementById("chart-coins"), {
+                type: 'bar', 
+                data: { labels: charts.labels, datasets: [{ data: charts.coins, backgroundColor: '#fbbf24', borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } } }
+            });
+        }
+        
+      } catch(e) { 
+        console.error("Erro no Dashboard:", e);
+        if (!chartMembers) {
+            document.getElementById("loading").innerHTML = `
+              <i data-lucide="alert-triangle" style="width: 30px; height: 30px; color: #ed4245;"></i>
+              <p style="margin-top: 15px;">Erro ao carregar as estatísticas.<br>Tentando novamente em 30s...</p>
+            `;
+            if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    loadData();
+    // Polling reduzido de 5s → 30s para não sobrecarregar o servidor/Supabase
+    setInterval(loadData, 30000);
+  });
+</script>
+<style>
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+</style>
+{% endblock %}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}{{ site_name }}{% endblock %}</title>
+
+<meta name="description" content="PoinBot: níveis, economia, moderação e logs para o seu servidor do Discord, com painel web completo.">
+<meta property="og:title" content="{{ site_name }} — Bot de Níveis, Moderação e Diversão">
+<meta property="og:description" content="Suba de nível, modere seu servidor e divirta-se com o PoinBot.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/static/img/og.png">
+<meta name="theme-color" content="#f08742">
+
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="icon" type="image/png" href="{{ static_url('img/otters/wave.png') }}">
+<link rel="preload" href="/fonts/Baloo2-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="{{ static_url('css/style.css') }}">
+</head>
+<body>
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+{% set current_path = request.path %}
+{% macro nav_link(href, icon, label) -%}
+  <a href="{{ href }}" class="{% if (href == '/' and current_path == '/') or (href != '/' and current_path.startswith(href)) %}active-nav{% endif %}"
+     {% if (href == '/' and current_path == '/') or (href != '/' and current_path.startswith(href)) %}aria-current="page"{% endif %}>
+    <i data-lucide="{{ icon }}"></i> {{ label }}
+  </a>
+{%- endmacro %}
+
+<header class="nav" id="siteNav">
+  <a href="/" class="nav-logo" aria-label="PoinBot — início">
+    <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="34" height="34" class="nav-logo-img">
+    <span class="nav-logo-text">PoinBot</span>
+  </a>
+
+  <nav class="nav-links" id="navLinks" aria-label="Principal">
+    {{ nav_link('/comandos', 'library', 'Comandos') }}
+    {{ nav_link('/ranking', 'trophy', 'Ranking') }}
+    {{ nav_link('/premium', 'gem', 'Premium') }}
+    {{ nav_link('/blog', 'newspaper', 'Novidades') }}
+    {{ nav_link('/docs', 'book-open', 'Docs') }}
+    <details class="nav-more">
+      <summary><i data-lucide="ellipsis"></i> Mais</summary>
+      <div class="nav-more-menu">
+        {{ nav_link('/calculadora', 'calculator', 'Calculadora de XP') }}
+        {{ nav_link('/status', 'activity', 'Status') }}
+        {{ nav_link('/faq', 'circle-help', 'Perguntas frequentes') }}
+        <a href="{{ discord_invite }}" target="_blank" rel="noopener"><i data-lucide="life-buoy"></i> Suporte</a>
+      </div>
+    </details>
+    {% if not session.get('discord_user') %}
+      <a href="/auth/discord" class="nav-mobile-only"><i data-lucide="log-in"></i> Entrar com Discord</a>
+    {% endif %}
+  </nav>
+
+  <div class="nav-actions">
+    {% if session.get('discord_user') %}
+      <details class="user-dropdown">
+        <summary class="btn btn-ghost btn-sm" title="Minha conta">
+          {% if session.discord_user.avatar_url %}
+            <img src="{{ session.discord_user.avatar_url }}" alt="" width="24" height="24" class="nav-avatar">
+          {% else %}
+            <i data-lucide="user"></i>
+          {% endif %}
+          <span class="nav-username">{{ session.discord_user.username }}</span>
+        </summary>
+        <div class="user-dropdown-menu">
+          <a href="/meu-perfil" id="nav-profile-link"><i data-lucide="user-cog"></i> Editar perfil</a>
+          {% if is_site_owner %}
+            <a href="/admin/blog" class="menu-highlight"><i data-lucide="file-text"></i> Painel de posts</a>
+          {% endif %}
+          <a href="/auth/logout" class="text-danger"><i data-lucide="log-out"></i> Sair</a>
+        </div>
+      </details>
+      <a class="btn btn-primary btn-sm" href="/meus-servidores"><i data-lucide="layout-dashboard"></i> <span>Painel</span></a>
+    {% else %}
+      <a class="btn btn-ghost btn-sm nav-hide-sm" href="/auth/discord"><i data-lucide="log-in"></i> Entrar</a>
+      <a class="btn btn-primary btn-sm" href="{{ bot_invite }}" target="_blank" rel="noopener"><i data-lucide="plus"></i> <span>Adicionar</span></a>
+    {% endif %}
+    <button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navLinks"><i data-lucide="menu"></i></button>
+  </div>
+</header>
+
+<main id="conteudo">
+{% block content %}{% endblock %}
+</main>
+
+{% set otter_page = otter_emoji | default('wave') %}
+<footer class="footer">
+  <img src="/static/img/otters/{{ otter_page }}.png" alt="" width="96" height="96" class="footer-otter" aria-hidden="true" loading="lazy" onerror="this.remove()">
+  <div class="footer-grid">
+    <div>
+      <div class="footer-brand">
+        <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="28" height="28"> PoinBot
+      </div>
+      <p class="footer-desc">
+        A lontra mais fofa do Discord: níveis, economia, moderação e logs em um só bot.<br>
+        Feito com <i data-lucide="heart" class="heart"></i> por <strong>lucas.vmm</strong>.
+      </p>
+      <div class="footer-cta">
+        <a class="btn btn-primary btn-sm" href="{{ bot_invite }}" target="_blank" rel="noopener"><i data-lucide="plus"></i> Adicionar ao Discord</a>
+        <a class="btn btn-ghost btn-sm" href="{{ discord_invite }}" target="_blank" rel="noopener"><i data-lucide="life-buoy"></i> Suporte</a>
+      </div>
+    </div>
+    <div>
+      <h4>Produto</h4>
+      <ul>
+        <li><a href="/comandos">Comandos</a></li>
+        <li><a href="/premium">Premium</a></li>
+        <li><a href="/ranking">Ranking global</a></li>
+        <li><a href="/calculadora">Calculadora de XP</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Recursos</h4>
+      <ul>
+        <li><a href="/docs">Documentação</a></li>
+        <li><a href="/blog">Novidades</a></li>
+        <li><a href="/faq">Perguntas frequentes</a></li>
+        <li><a href="/status">Status</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Legal</h4>
+      <ul>
+        <li><a href="/termos">Termos de uso</a></li>
+        <li><a href="/privacidade">Privacidade</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    © {{ current_year }} PoinBot. Não é afiliado ao Discord Inc.
+  </div>
+</footer>
+
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="{{ static_url('js/main.js') }}" defer></script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const match = window.location.pathname.match(/\/dashboard\/(\d+)/);
+    if (match && match[1]) {
+      const profileLink = document.getElementById('nav-profile-link');
+      if (profileLink) {
+        profileLink.href = `/meu-perfil?guild_id=${match[1]}`;
+        profileLink.innerHTML = '<i data-lucide="user-cog"></i> Editar perfil do servidor';
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+  });
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

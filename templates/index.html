@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% set otter_emoji = "wave" %}
+{% block title %}PoinBot — Bot de Níveis, Economia e Moderação para Discord{% endblock %}
+{% block content %}
+
+{# ─────────────── HERO ─────────────── #}
+<section class="home-hero">
+  <div class="home-hero-inner">
+    <div class="home-hero-copy">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Bot brasileiro para Discord</span>
+      <h1 class="display">
+        Seu servidor mais <span class="hl">vivo</span>, organizado e seguro.
+      </h1>
+      <p class="lead">
+        Níveis por chat e voz, economia com loja, moderação com AutoMod e logs completos.
+        Tudo configurável por comandos ou pelo painel web, sem complicação.
+      </p>
+      <div class="home-hero-actions">
+        <a href="{{ bot_invite }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
+          <i data-lucide="plus"></i> Adicionar ao Discord
+        </a>
+        <a href="{{ '/meus-servidores' if session.get('discord_user') else '/auth/discord' }}" class="btn btn-ghost btn-lg">
+          <i data-lucide="layout-dashboard"></i> Abrir painel
+        </a>
+      </div>
+      <ul class="trust-list">
+        <li><i data-lucide="check"></i> Grátis para começar</li>
+        <li><i data-lucide="check"></i> 100% em português</li>
+        <li><i data-lucide="check"></i> Premium vitalício, sem mensalidade</li>
+      </ul>
+    </div>
+
+    {# Prévia do bot no estilo do Discord #}
+    <div class="home-hero-visual" aria-hidden="true">
+      <img src="{{ static_url('img/otters/heart.png') }}" alt="" width="150" height="150" class="hero-otter">
+      <div class="dc-window">
+        <div class="dc-titlebar">
+          <span class="dc-hash">#</span> geral
+          <span class="dc-dots"><i></i><i></i><i></i></span>
+        </div>
+        <div class="dc-body">
+          <div class="dc-msg">
+            <div class="dc-avatar dc-avatar--user">L</div>
+            <div class="dc-content">
+              <div class="dc-meta"><strong>Lontrinha</strong> <span>hoje às 14:02</span></div>
+              <p>alguém joga hoje à noite? 🎮</p>
+            </div>
+          </div>
+
+          <div class="dc-msg">
+            <img class="dc-avatar" src="{{ static_url('img/otters/wave.png') }}" alt="">
+            <div class="dc-content">
+              <div class="dc-meta"><strong class="dc-bot">PoinBot</strong> <span class="dc-tag">APP</span> <span>hoje às 14:02</span></div>
+              <div class="dc-card">
+                <div class="dc-card-text">
+                  <h3>🎉 Level Up!</h3>
+                  <p>Parabéns <span class="dc-mention">@Lontrinha</span>, você chegou ao <strong>nível 12</strong>!</p>
+                  <div class="dc-xp">
+                    <div class="dc-xp-bar"><span style="--p: 68%"></span></div>
+                    <small>3.120 / 4.600 XP</small>
+                  </div>
+                </div>
+                <img src="{{ static_url('img/otters/star.png') }}" alt="" width="64" height="64" class="dc-thumb">
+              </div>
+              <div class="dc-reward"><i data-lucide="award"></i> Novo cargo: <span class="dc-role">Lontra Veterana</span></div>
+            </div>
+          </div>
+
+          <div class="dc-msg dc-msg--cmd">
+            <div class="dc-avatar dc-avatar--user2">M</div>
+            <div class="dc-content">
+              <div class="dc-meta"><strong>Marina</strong> usou <span class="dc-cmd">/daily</span></div>
+              <div class="dc-card dc-card--green">
+                <div class="dc-card-text">
+                  <h3>🪙 Recompensa diária</h3>
+                  <p><strong>+ 150</strong> moedas · 🔥 Streak de 7 dias</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if stats.guilds %}
+  <div class="stats-strip">
+    <div><strong>{{ "{:,}".format(stats.guilds).replace(",", ".") }}</strong><span>servidores</span></div>
+    <div><strong>{{ "{:,}".format(stats.users).replace(",", ".") }}</strong><span>membros alcançados</span></div>
+    <div><strong>{{ stats.commands }}</strong><span>comandos</span></div>
+  </div>
+  {% endif %}
+</section>
+
+{# ─────────────── RECURSOS ─────────────── #}
+<section class="home-section" id="recursos">
+  <header class="section-head">
+    <span class="eyebrow">Recursos</span>
+    <h2>Tudo que sua comunidade precisa, em um bot só</h2>
+    <p>Substitua vários bots por um que conversa com todos os seus sistemas.</p>
+  </header>
+
+  <div class="bento">
+    <article class="bento-card bento-card--wide">
+      <div class="bento-icon"><i data-lucide="trending-up"></i></div>
+      <h3>Níveis & XP</h3>
+      <p>XP por mensagem e por tempo em call, cargos entregues automaticamente por nível,
+        anúncios de level up personalizados e card de rank com o seu estilo.</p>
+      <div class="bento-levels">
+        <div class="lvl-row"><span class="lvl-badge">5</span><span class="lvl-name">Filhote</span><div class="lvl-bar"><span style="--p: 100%"></span></div></div>
+        <div class="lvl-row"><span class="lvl-badge">15</span><span class="lvl-name">Nadadora</span><div class="lvl-bar"><span style="--p: 72%"></span></div></div>
+        <div class="lvl-row"><span class="lvl-badge">30</span><span class="lvl-name">Lontra Veterana</span><div class="lvl-bar"><span style="--p: 35%"></span></div></div>
+      </div>
+    </article>
+
+    <article class="bento-card">
+      <div class="bento-icon"><i data-lucide="shield-check"></i></div>
+      <h3>Moderação & AutoMod</h3>
+      <p>Ban, kick, castigo e advertências com histórico. Filtros contra links, convites, spam, phishing e flood, com punição automática.</p>
+    </article>
+
+    <article class="bento-card">
+      <div class="bento-icon"><i data-lucide="scroll-text"></i></div>
+      <h3>Logs completos</h3>
+      <p>Mensagens apagadas e editadas, entradas e saídas, cargos, canais, moderação e ghost pings.</p>
+    </article>
+
+    <article class="bento-card">
+      <div class="bento-icon"><i data-lucide="coins"></i></div>
+      <h3>Economia & Loja</h3>
+      <p><code>/daily</code>, <code>/trabalhar</code>, transferências e uma loja onde itens podem entregar cargos.</p>
+    </article>
+
+    <article class="bento-card">
+      <div class="bento-icon"><i data-lucide="palette"></i></div>
+      <h3>Perfis personalizáveis</h3>
+      <p>Cores, fontes, fundos, molduras e badges, mais uma página pública de perfil para compartilhar.</p>
+    </article>
+
+    <article class="bento-card bento-card--accent">
+      <div class="bento-icon"><i data-lucide="layout-dashboard"></i></div>
+      <h3>Painel web</h3>
+      <p>Configure tudo pelo navegador, com prévia em tempo real das mensagens.</p>
+      <a href="{{ '/meus-servidores' if session.get('discord_user') else '/auth/discord' }}" class="link-arrow">Abrir painel <i data-lucide="arrow-right"></i></a>
+    </article>
+  </div>
+</section>
+
+{# ─────────────── COMO FUNCIONA ─────────────── #}
+<section class="home-section home-steps">
+  <header class="section-head">
+    <span class="eyebrow">Comece em 2 minutos</span>
+    <h2>Simples assim</h2>
+  </header>
+  <ol class="steps">
+    <li>
+      <span class="step-num">1</span>
+      <h3>Adicione o Poin</h3>
+      <p>Convide o bot e deixe o cargo dele acima dos cargos que ele vai gerenciar.</p>
+    </li>
+    <li>
+      <span class="step-num">2</span>
+      <h3>Configure</h3>
+      <p>Use <code>/setup</code> ou <code>/painel</code> no Discord, ou o painel aqui no site.</p>
+    </li>
+    <li>
+      <span class="step-num">3</span>
+      <h3>Veja a mágica</h3>
+      <p>Membros sobem de nível, ganham cargos e o servidor fica protegido 24h.</p>
+    </li>
+  </ol>
+</section>
+
+{# ─────────────── PREMIUM ─────────────── #}
+<section class="home-section">
+  <div class="premium-band">
+    <img src="{{ static_url('img/otters/diamond.png') }}" alt="" width="120" height="120" class="premium-band-otter" loading="lazy">
+    <div class="premium-band-text">
+      <span class="eyebrow eyebrow--honey"><i data-lucide="gem"></i> Premium</span>
+      <h2>Multiplicadores, XP por voz e mais, para sempre</h2>
+      <p>Pagamento único de <strong>R$ {{ premium_price|brl }}</strong> por servidor. Sem mensalidade.</p>
+    </div>
+    <a class="btn btn-primary btn-lg" href="/premium">Conhecer o Premium <i data-lucide="arrow-right"></i></a>
+  </div>
+</section>
+
+{# ─────────────── NOVIDADES ─────────────── #}
+{% if latest_posts %}
+<section class="home-section">
+  <header class="section-head section-head--row">
+    <div>
+      <span class="eyebrow">Blog</span>
+      <h2>Últimas novidades</h2>
+    </div>
+    <a href="/blog" class="btn btn-ghost"><i data-lucide="newspaper"></i> Ver todas</a>
+  </header>
+  <div class="post-grid">
+    {% for post in latest_posts %}
+    <a href="/blog/{{ post.slug }}" class="post-card">
+      {% if post.cover_url %}
+        <img src="{{ post.cover_url }}" alt="" width="480" height="200" loading="lazy" decoding="async">
+      {% else %}
+        <div class="post-card-placeholder"><img src="{{ static_url('img/otters/like.png') }}" alt="" width="72" height="72" loading="lazy"></div>
+      {% endif %}
+      <div class="post-card-body">
+        <h3>{{ post.title }}</h3>
+        <span class="link-arrow">Ler <i data-lucide="arrow-right"></i></span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ─────────────── CTA FINAL ─────────────── #}
+<section class="home-section home-final">
+  <h2>Pronto para dar vida ao seu servidor?</h2>
+  <p>Leva menos de um minuto. A lontra cuida do resto. 🦦</p>
+  <div class="home-hero-actions">
+    <a href="{{ bot_invite }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg"><i data-lucide="plus"></i> Adicionar ao Discord</a>
+    <a href="/comandos" class="btn btn-ghost btn-lg"><i data-lucide="library"></i> Ver comandos</a>
+  </div>
+</section>
+
+{% endblock %}

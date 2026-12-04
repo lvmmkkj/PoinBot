@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}{{ usuario.name }} — PoinBot{% endblock %}
+
+{% block content %}
+{% set custom_color = perfil.get('color', '#3498DB') %}
+{% set selected_font = perfil.get('profile_font', 'Poppins') %}
+{% set animation = perfil.get('profile_animation', 'none') %}
+{% set cursor_url = perfil.get('profile_cursor') %}
+
+{# Mapeamento dos nomes amigáveis para os arquivos .ttf reais #}
+{% set font_map = {
+    'Poppins': 'Poppins-Bold.ttf',
+    'Orbitron': 'Orbitron-Black.ttf',
+    'Fredoka': 'Fredoka-Medium.ttf',
+    'Montserrat': 'Montserrat-Medium.ttf',
+    'Playfair Display': 'PlayfairDisplay-Bold.ttf',
+    'JetBrains Mono': 'JetBrainsMono-Bold.ttf',
+    'Segoe UI': 'Segoe UI Gras 700.ttf',
+    'Verdana': 'Verdana Regular.ttf',
+    'Baloo2': 'Baloo2-Bold.ttf',
+    'Dancing Script': 'DancingScript-Bold.ttf',
+    'DejaVu Serif': 'DejaVuSerifCondensed.ttf',
+    'Minecraftia': 'Minecraftia-Regular.ttf',
+    'M+ Rounded': 'MPLUSRounded1c-Bold.ttf',
+    'Press Start 2P': 'PressStart2P-Regular.ttf',
+    'UnifrakturCook': 'UnifrakturCook-Bold.ttf'
+} %}
+{% set font_file = font_map.get(selected_font, selected_font) %}
+{% if not font_file.endswith('.ttf') %}
+    {% set font_file = selected_font + '.ttf' %}
+{% endif %}
+
+<style>
+  @font-face {
+    font-family: 'CustomProfileFont';
+    src: url('/fonts/{{ font_file }}') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+  }
+
+  header.nav {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    background: transparent !important;
+    border-bottom: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    padding: 20px 40px !important;
+    width: 100% !important;
+    z-index: 100;
+  }
+
+  header.nav .nav-links, 
+  header.nav .nav-actions {
+    display: none !important;
+  }
+
+  header.nav .logo,
+  header.nav .brand,
+  header.nav a:first-child {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    font-size: 1.3rem !important;
+    font-weight: bold !important;
+    color: #fff !important;
+    text-decoration: none !important;
+  }
+
+  footer.footer, .otter-deco { display: none !important; }
+  
+  body { 
+    overflow-y: auto !important; 
+    background-color: #120b08; 
+    font-family: 'CustomProfileFont', sans-serif !important;
+    {% if cursor_url and cursor_url != 'default' %}
+    cursor: url('{{ cursor_url }}'), auto !important;
+    {% endif %}
+  }
+
+  {% if cursor_url and cursor_url != 'default' %}
+  a, button, select, input, .social-btn {
+    cursor: url('{{ cursor_url }}'), pointer !important;
+  }
+  {% endif %}
+
+  .bio-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; position: relative; z-index: 1; }
+  
+  {% if perfil.get('background_url') %}
+  .bio-bg { position: fixed; inset: 0; background-image: url('{{ perfil.background_url }}'); background-size: cover; background-position: center; z-index: -2; filter: blur({{ perfil.get('blur', 0) }}px); opacity: {{ perfil.get('opacity', 100) / 100 }}; }
+  {% else %}
+  .bio-bg { position: fixed; inset: 0; background: radial-gradient(circle at 50% 0%, #2a1a10 0%, #120b08 100%); z-index: -2; }
+  {% endif %}
+  
+  .bio-overlay { position: fixed; inset: 0; background: rgba(10, 10, 15, 0.5); z-index: -1; }
+
+  .bio-card { 
+    width: 100%; max-width: 420px; 
+    background: rgba(25, 25, 30, 0.75); 
+    border: 1px solid rgba(255,255,255,0.1); 
+    border-radius: 24px; padding: 40px 30px; text-align: center; 
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5); 
+    backdrop-filter: blur(15px);
+    {% if animation == 'fadeIn' %}
+    animation: fadeIn 0.6s ease-out forwards;
+    {% elif animation == 'slideUp' %}
+    animation: slideUp 0.6s ease-out forwards;
+    {% elif animation == 'pulse' %}
+    animation: pulseAnim 2s infinite ease-in-out;
+    {% elif animation == 'float' %}
+    animation: floatAnim 3s infinite ease-in-out;
+    {% endif %}
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulseAnim { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+  @keyframes floatAnim { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+  .avatar-ring { 
+    width: 110px; height: 110px; border-radius: 50%; padding: 4px; 
+    background: #19191e;
+    border: 3px solid {{ custom_color }}; 
+    box-shadow: 0 0 20px {{ custom_color }}4D, inset 0 0 15px {{ custom_color }}33;
+    margin: 0 auto 20px; position: relative;
+  }
+  .avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .avatar-frame { position: absolute; width: 140%; height: 140%; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; object-fit: contain; }
+
+  .username { font-size: 1.8rem; font-weight: 800; color: #fff; margin: 0; letter-spacing: -0.5px; }
+  .user-handle { font-size: 0.85rem; color: rgba(255,255,255,0.5); margin: 5px 0 15px; font-family: monospace; }
+  
+  .badges-container {
+    display: flex; justify-content: center; gap: 8px; margin-bottom: 20px;
+  }
+  .badges-container img {
+    width: 28px; height: 28px; object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  }
+
+  .bio-text {
+    color: #dbdee1; font-size: 0.95rem; line-height: 1.5; margin: 0 auto 25px;
+    width: 90%; text-align: center;
+  }
+
+  .social-btn { 
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; 
+    width: 100%; padding: 14px 20px; margin-bottom: 12px; border-radius: 12px; 
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    color: #fff; text-decoration: none; font-weight: 600; font-size: 0.95rem;
+    transition: all 0.2s ease; box-sizing: border-box;
+  }
+  .social-btn svg { fill: {{ custom_color }}; width: 20px; height: 20px; transition: fill 0.2s; }
+  
+  .social-btn:hover { 
+    background: {{ custom_color }}; 
+    border-color: {{ custom_color }}; 
+    transform: scale(1.02); 
+    box-shadow: 0 8px 20px -6px {{ custom_color }}; 
+  }
+  .social-btn:hover svg { fill: #fff; }
+  .social-btn:hover .btn-text { text-decoration: underline; }
+
+  .stats-badge { 
+    display: inline-flex; align-items: center; gap: 6px; 
+    background: {{ custom_color }}22; 
+    border: 1px solid {{ custom_color }};
+    color: {{ custom_color }}; 
+    padding: 6px 14px; border-radius: 20px; 
+    font-size: 0.85rem; font-weight: bold; margin-bottom: 25px; 
+    box-shadow: 0 0 12px {{ custom_color }}33;
+  }
+
+  .premium-tag { 
+    position: absolute; top: -10px; right: -10px; 
+    background: linear-gradient(45deg, #FFD700, #FFA500); 
+    color: #000; font-weight: 900; padding: 4px 10px; border-radius: 8px; 
+    font-size: 0.7rem; transform: rotate(5deg); box-shadow: 0 4px 10px rgba(255,215,0,0.4); 
+    display: flex; align-items: center; gap: 4px;
+  }
+</style>
+
+<div class="bio-bg"></div>
+<div class="bio-overlay"></div>
+
+<div class="bio-container">
+  <div class="bio-card" style="position: relative;">
+    
+    {% if is_premium %}
+      <div class="premium-tag"><i data-lucide="crown" style="width: 12px;"></i> PREMIUM</div>
+    {% endif %}
+
+    <div class="avatar-ring">
+      <img src="{{ usuario.avatar_url }}" alt="Avatar" class="avatar-img">
+      {% if perfil.get('avatar_decoration') and perfil.get('avatar_decoration') != 'none' %}
+        <img src="/deco/{{ perfil.get('avatar_decoration') }}.png" alt="Moldura" class="avatar-frame" onerror="this.style.display='none'">
+      {% endif %}
+    </div>
+
+    <h1 class="username">{{ usuario.name }}</h1>
+    <p class="user-handle">ID: {{ usuario.id }}</p>
+
+    {% set badges_str = perfil.get('selected_badges') %}
+    {% if badges_str %}
+      {% set badges_list = badges_str.split(',') %}
+      {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
+      <div class="badges-container">
+        {% for badge in badges_list %}
+          <img src="{{ badge_images.get(badge.strip(), '/static/img/favicon.ico') }}" alt="{{ badge }}" title="{{ badge }}">
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="stats-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg> 
+      {{ "{:,}".format(xp).replace(",", ".") }} XP Global
+    </div>
+
+    <div class="bio-text" title="{{ perfil.get('bio', '') }}">
+      "{{ perfil.get('bio', 'Nenhuma bio definida.') }}"
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 2px;">
+      {% set links = perfil.get('social_links', {}) %}
+      {% if links is mapping %}
+        
+        {% if links.get('site') %}
+          <a href="{{ links.site }}" target="_blank" class="social-btn">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            <span class="btn-text">Website</span>
+          </a>
+        {% endif %}
+        
+        {% if links.get('twitter') %}
+          <a href="{{ links.twitter }}" target="_blank" class="social-btn">
+            <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            <span class="btn-text">Twitter / X</span>
+          </a>
+        {% endif %}
+        
+        {% if links.get('github') %}
+          <a href="{{ links.github }}" target="_blank" class="social-btn">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+            <span class="btn-text">GitHub</span>
+          </a>
+        {% endif %}
+        
+        {% if links.get('youtube') %}
+          <a href="{{ links.youtube }}" target="_blank" class="social-btn">
+            <svg viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            <span class="btn-text">YouTube</span>
+          </a>
+        {% endif %}
+        
+        {% if links.get('twitch') %}
+          <a href="{{ links.twitch }}" target="_blank" class="social-btn">
+            <svg viewBox="0 0 24 24"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>
+            <span class="btn-text">Twitch</span>
+          </a>
+        {% endif %}
+        
+        {% if links.get('instagram') %}
+          <a href="{{ links.instagram }}" target="_blank" class="social-btn">
+            <svg viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+            <span class="btn-text">Instagram</span>
+          </a>
+        {% endif %}
+        
+      {% endif %}
+    </div>
+
+    {% if perfil.get('show_view_counter', True) %}
+      <div style="margin-top: 25px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 0.75rem; color: rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; gap: 6px;">
+        <i data-lucide="eye" style="width: 14px; height: 14px;"></i>
+        <span>{{ "{:,}".format(perfil.get('views', 0)).replace(",", ".") }} visualizações no perfil</span>
+      </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  });
+</script>
+{% endblock %}

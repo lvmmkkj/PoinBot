@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set otter_emoji = "timer" %}
+{% block title %}Status do Bot — PoinBot{% endblock %}
+{% block content %}
+
+<style>
+  .icon-online { background: rgba(87, 242, 135, 0.1); color: #57F287; box-shadow: 0 0 20px rgba(87, 242, 135, 0.2); }
+  .icon-offline { background: rgba(237, 66, 69, 0.1); color: #ED4245; box-shadow: 0 0 20px rgba(237, 66, 69, 0.2); }
+  .text-online { color: #57F287; }
+  .text-offline { color: #ED4245; }
+</style>
+
+<section class="page-head" style="padding: 60px 20px 30px; text-align: center;">
+  <h1 style="font-size: 2.5rem; margin-bottom: 10px; color: var(--text);"><i data-lucide="bar-chart-2" style="color: var(--primary);"></i> Status do Sistema</h1>
+  <p style="color: var(--muted); font-size: 1.1rem;">Informações em tempo real sobre a infraestrutura do PoinBot.</p>
+</section>
+
+<section class="section" style="max-width: 800px; margin: 0 auto 80px; padding: 0 20px;">
+  <div class="grid grid-2" style="gap: 20px;">
+    
+    <!-- Status -->
+    <div class="card" style="padding: 30px; text-align: center; border-radius: 16px; background: var(--bg-1); border: 1px solid var(--border);">
+      <div class="{% if dados.online %}icon-online{% else %}icon-offline{% endif %}" style="width: 60px; height: 60px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 15px;">
+        <i data-lucide="server" style="width: 30px; height: 30px;"></i>
+      </div>
+      <h3 style="margin: 0 0 5px; font-size: 1.1rem; color: var(--muted);">Status</h3>
+      <p class="{% if dados.online %}text-online{% else %}text-offline{% endif %}" style="margin: 0; font-size: 1.3rem; font-weight: 800;">
+        {% if dados.online %}Online{% else %}Offline{% endif %}
+      </p>
+    </div>
+
+    <!-- Ping -->
+    <div class="card" style="padding: 30px; text-align: center; border-radius: 16px; background: var(--bg-1); border: 1px solid var(--border);">
+      <div style="width: 60px; height: 60px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 15px; background: var(--primary-soft); color: var(--primary);">
+        <i data-lucide="wifi" style="width: 30px; height: 30px;"></i>
+      </div>
+      <h3 style="margin: 0 0 5px; font-size: 1.1rem; color: var(--muted);">Latência (Ping)</h3>
+      <p style="margin: 0; font-size: 1.3rem; font-weight: 800; color: var(--text);">{{ dados.ping }}</p>
+    </div>
+
+    <!-- Uptime -->
+    <div class="card" style="padding: 30px; text-align: center; border-radius: 16px; background: var(--bg-1); border: 1px solid var(--border);">
+      <div style="width: 60px; height: 60px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 15px; background: rgba(251, 191, 36, 0.1); color: var(--honey);">
+        <i data-lucide="clock" style="width: 30px; height: 30px;"></i>
+      </div>
+      <h3 style="margin: 0 0 5px; font-size: 1.1rem; color: var(--muted);">Tempo Online</h3>
+      <p style="margin: 0; font-size: 1.3rem; font-weight: 800; color: var(--text);">{{ dados.uptime }}</p>
+    </div>
+
+    <!-- Guilds -->
+    <div class="card" style="padding: 30px; text-align: center; border-radius: 16px; background: var(--bg-1); border: 1px solid var(--border);">
+      <div style="width: 60px; height: 60px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 15px; background: var(--primary-soft); color: var(--primary);">
+        <i data-lucide="server" style="width: 30px; height: 30px;"></i>
+      </div>
+      <h3 style="margin: 0 0 5px; font-size: 1.1rem; color: var(--muted);">Servidores</h3>
+      <p style="margin: 0; font-size: 1.3rem; font-weight: 800; color: var(--text);">{{ dados.guilds }}</p>
+    </div>
+
+    <!-- Users -->
+    <div class="card" style="grid-column: 1 / -1; padding: 40px; text-align: center; border-radius: 16px; background: linear-gradient(135deg, rgba(240,135,66,0.1), var(--bg-1)); border: 1px solid var(--primary-border);">
+      <div style="width: 80px; height: 80px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px; background: var(--primary); color: white; box-shadow: 0 0 30px var(--primary-glow);">
+        <i data-lucide="users" style="width: 40px; height: 40px;"></i>
+      </div>
+      <h3 style="margin: 0 0 5px; font-size: 1.2rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;">Usuários Alcançados</h3>
+      <p style="margin: 0; font-size: 3rem; font-weight: 900; color: var(--primary); line-height: 1;">{{ "{:,}".format(dados.users).replace(",", ".") }}</p>
+    </div>
+
+  </div>
+</section>
+{% endblock %}

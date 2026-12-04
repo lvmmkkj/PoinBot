@@ -1,0 +1,2142 @@
+# bot/web.py
+"""Landing page + loja premium + dashboard do PoinBot."""
+from __future__ import annotations
+
+import asyncio
+import hmac
+import logging
+import os
+import re
+import uuid
+import markdown  # type: ignore
+import bleach  # type: ignore
+from bleach.css_sanitizer import CSSSanitizer  # type: ignore
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Any
+from flask import flash, url_for, send_from_directory
+from markupsafe import Markup
+from PIL import Image, ImageOps
+import time as _time
+from shared.cache import guild_cache
+
+import aiohttp
+import discord
+from flask import (
+    Blueprint, current_app, jsonify, redirect, render_template,
+    request, session,
+)
+
+from shared.command_utils import contar_comandos_folha, OWNER_ONLY
+from bot.docs_data import DOCS_DB
+from bot.rate_limit import _rate_limit
+from bot.rbac import require_guild_access
+
+logger = logging.getLogger(__name__)
+
+
+# ═══════════════════════════════════════════════════════════
+# Sanitização defensiva de campos do perfil (contra XSS via CSS)
+# ═══════════════════════════════════════════════════════════
+_ALLOWED_FONTS = {
+    "Segoe UI Gras 700.ttf", "Orbitron-Medium.ttf", "Orbitron-Black.ttf",
+    "Montserrat-Medium.ttf", "Fredoka-Medium.ttf", "PlayfairDisplay-Bold.ttf",
+    "MPLUSRounded1c-Bold.ttf", "Minecraftia-Regular.ttf", "DancingScript-Bold.ttf",
+    "Poppins-Bold.ttf", "PressStart2P-Regular.ttf", "UnifrakturCook-Bold.ttf",
+    "JetBrainsMono-Bold.ttf", "Baloo2-Bold.ttf", "Verdana Regular.ttf",
+    "DejaVuSerifCondensed.ttf",
+}
+
+_ALLOWED_DECOS = {
+    "anjinho_deco", "flores_deco", "ninja_deco", "rgb_deco", "gato_fome_deco",
+    "caveiras_azul_deco", "caveiras_vermelho_deco", "vampiro_deco", "olho_deco",
+    "fantasma_deco", "espinhos_preto_deco", "lua_branca_deco", "lua_vermelha_deco",
+    "tarot_deco", "dragao_rosa_deco", "nuvem_deco", "louros_deco",
+    "rosas_brancas_deco", "rosas_pretas_deco", "outono_deco", "folhas_outono_deco",
+    "borboletas_deco", "gatinho_listrado_deco", "gatinha_lacinho_deco",
+    "gatinho_rosa_deco", "coracoes_pixel_deco", "raiva_deco", "skill_issue_deco",
+}
+
+_ALLOWED_ANIMS = {"none", "fadeIn", "slideUp", "pulse", "float"}
+_HEX_RE = re.compile(r"^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")
+
+
+def _safe_hex_color(raw: str | None, fallback: str = "#3498DB") -> str:
+    """Valida cor HEX. Normaliza #FFF → #FFFFFF. Retorna fallback se inválida."""
+    if not raw:
+        return fallback
+    raw = str(raw).strip()
+    if _HEX_RE.match(raw):
+        if len(raw) == 4:
+            raw = "#" + raw[1] + raw[1] + raw[2] + raw[2] + raw[3] + raw[3]
+        return raw.upper()
+    return fallback
+
+
+def _safe_url(raw: str | None) -> str | None:
+    """Valida URL (http/https ou /static/). Retorna None se inválida."""
+    if not raw:
+        return None
+    raw = str(raw).strip()
+    if len(raw) > 500:
+        return None
+    # A URL vai parar dentro de CSS (url('...')) no perfil público:
+    # bloqueia caracteres que poderiam fechar a string/regra.
+    if any(c in raw for c in "'\"()\\<>{};") or any(c.isspace() for c in raw):
+        return None
+    if raw.startswith(("http://", "https://", "/static/")):
+        return raw
+    return None
+
+
+def _safe_slug(raw: str | None) -> str | None:
+    """Valida custom_slug (apenas a-z, 0-9, _ e -)."""
+    if not raw:
+        return None
+    raw = str(raw).strip().lower()
+    raw = re.sub(r"[^a-z0-9_-]", "", raw)
+    return raw[:30] or None
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+web_bp = Blueprint(
+    "web", __name__,
+    template_folder=str(BASE_DIR / "templates"),
+    static_folder=str(BASE_DIR / "static"),
+    static_url_path="/static",
+)
+
+# Dicionário com os emojis customizados do PoinBot
+POIN_EMOJIS = {
+    "positive": "1566274397466009691",
+    "negative": "1566274395603738634",
+    "warning": "1566274393787731978",
+    "staff": "1566274391774601277",
+    "bug_hunter": "1566274388846706788",
+    "beta_user": "1566274386892427284",
+    "premium": "1566274385025704088",
+    "homeicon": "1562655710813356052",
+    "searchicon": "1562655698314330112",
+    "devicon": "1562655706493227008",
+    "boostericon": "1562655715896856586",
+    "stafficon": "156265568483906600",
+    "plusicon": "1562655690542153748",
+    "minusicon": "156265568856767677",
+    "linkicon": "1562655693947805786",
+    "gifticon": "15626556855657564989",
+    "mediaicon": "1562655683231621160",
+    "ticketicon": "1562655692077142146",
+}
+
+
+def parse_emojis(text):
+    def replace_discord_emoji(match):
+        animated = match.group(1) == 'a'
+        name = match.group(2)
+        emoji_id = match.group(3)
+        ext = 'gif' if animated else 'png'
+        return f'<img class="discord-emoji" src="https://cdn.discordapp.com/emojis/{emoji_id}.{ext}?size=48" alt="{name}">'
+
+    text = re.sub(r'<(a?):([a-zA-Z0-9_]+):(\d+)>', replace_discord_emoji, text)
+
+    for shortcode, emoji_id in POIN_EMOJIS.items():
+        img_tag = f'<img class="discord-emoji" src="https://cdn.discordapp.com/emojis/{emoji_id}.png?size=48" alt="{shortcode}">'
+        text = text.replace(f":{shortcode}:", img_tag)
+
+    return text
+
+
+# Cache de invites por guild (id → (url, expires_at))
+_invite_cache: dict[str, tuple[str | None, float]] = {}
+_INVITE_CACHE_TTL = 3600  # 1 hora
+
+
+def _get_invite_cached(guild: discord.Guild) -> str | None:
+    """Retorna invite URL do cache ou busca (com TTL de 1h)."""
+    gid = str(guild.id)
+    now = _time.time()
+
+    cached = _invite_cache.get(gid)
+    if cached and cached[1] > now:
+        return cached[0]
+
+    url: str | None = None
+    me = guild.me
+
+    if me and me.guild_permissions.manage_guild:
+        invites = _run_async(guild.invites(), quiet=True)
+        if invites:
+            url = invites[0].url
+
+    if not url and me:
+        for ch in guild.text_channels:
+            if not ch.permissions_for(me).create_instant_invite:
+                continue
+            new_inv = _run_async(
+                ch.create_invite(max_age=0, max_uses=0, reason="Vitrine do site"),
+                quiet=True,
+            )
+            if new_inv:
+                url = new_inv.url
+                break
+
+    _invite_cache[gid] = (url, now + _INVITE_CACHE_TTL)
+    return url
+
+
+# ============================================================
+# Helpers
+# ============================================================
+@web_bp.app_template_global()
+def static_url(filename):
+    filepath = os.path.join(web_bp.static_folder or "", filename)
+    try:
+        mtime = int(os.path.getmtime(filepath))
+    except OSError:
+        mtime = 0
+    return url_for("web.static", filename=filename, v=mtime)
+
+
+DISCORD_INVITE = "https://discord.gg/Q8rsQkdvCy"
+GITBOOK_URL = "https://poinbot.discloud.dev/docs"
+BOT_INVITE = (
+    "https://discord.com/oauth2/authorize"
+    "?client_id=1545972933669818450"
+    "&permissions=8&scope=bot%20applications.commands"
+)
+
+from shared.constants import PREMIUM_PRICE  # noqa: E402
+MP_WEBHOOK_PATH = "/webhook/mercadopago"
+
+
+def _get_bot() -> Any:
+    return (
+        getattr(current_app, "discord_bot", None)
+        or getattr(current_app, "bot", None)
+        or current_app.extensions.get("discord_bot")
+    )
+
+
+def _run_async(coro, timeout: float = 20.0, quiet: bool = False) -> Any:
+    bot = _get_bot()
+    if bot is None:
+        return None
+    loop = getattr(bot, "_loop", None)
+    if loop is None or loop.is_closed():
+        if not quiet:
+            logger.warning("[web] _run_async: loop do bot indisponível")
+        return None
+    fut = asyncio.run_coroutine_threadsafe(coro, loop)
+    try:
+        return fut.result(timeout=timeout)
+    except Exception as e:
+        if not quiet:
+            logger.exception("[web] _run_async erro: %s", e)
+        return None
+
+
+def _check_csrf() -> bool:
+    enviado = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
+    esperado = session.get("csrf_token") or ""
+    # compare_digest: comparação em tempo constante
+    return bool(esperado) and hmac.compare_digest(str(enviado), str(esperado))
+
+
+def _get_settings_cached(guild_id: str) -> dict:
+    """Busca as guild_settings do cache (60s) ou do banco."""
+    cache_key = f"settings:{guild_id}"
+    cached = guild_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    bot = _get_bot()
+    if not bot:
+        return {}
+
+    try:
+        res = bot.supabase.table("guild_settings").select("*").eq("guild_id", guild_id).execute()
+        data = res.data[0] if res.data else {}
+        guild_cache.set(cache_key, data)
+        return data
+    except Exception as e:
+        logger.exception("[web] erro ao buscar settings (cache): %s", e)
+        return {}
+
+
+# ============================================================
+# Filtro de Markdown e Emojis para Templates (Jinja2)
+# ============================================================
+css_sanitizer = CSSSanitizer(allowed_css_properties=['color', 'background-color', 'border-color'])
+
+
+@web_bp.app_template_filter('markdown')
+def render_markdown(text):
+    """Converte Markdown, Emojis, Menções reais e limpa tags <p> soltas."""
+    if not text:
+        return Markup("")
+
+    text = str(text)
+
+    text = re.sub(r'</?p>', '', text)
+
+    bot = _get_bot()
+
+    def resolve_channel(match):
+        channel_id = int(match.group(1))
+        if bot:
+            channel = bot.get_channel(channel_id)
+            if channel:
+                return f'<span class="discord-mention channel">{channel.name}</span>'
+        return f'<span class="discord-mention channel">canal</span>'
+
+    def resolve_role(match):
+        role_id = int(match.group(1))
+        if bot:
+            for guild in bot.guilds:
+                role = guild.get_role(role_id)
+                if role:
+                    color_style = ""
+                    if role.color.value != 0:
+                        hex_color = f"#{role.color.value:06x}"
+                        color_style = f' style="color: {hex_color}; border-color: {hex_color}40; background-color: {hex_color}15;"'
+
+                    return f'<span class="discord-mention role"{color_style}>@{role.name}</span>'
+
+        return f'<span class="discord-mention role">@cargo</span>'
+
+    text = re.sub(r'<#(\d+)>', resolve_channel, text)
+    text = re.sub(r'<@&(\d+)>', resolve_role, text)
+    text = re.sub(r'<@!?(\d+)>', r'<span class="discord-mention user">@membro</span>', text)
+    text = re.sub(r'(?<!\w)#([a-zA-Z0-9_.-]+)', r'<span class="discord-mention channel">\1</span>', text)
+    text = re.sub(r'(?<!\w)@([a-zA-Z0-9_.-]+)', r'<span class="discord-mention role">\1</span>', text)
+
+    texto_com_emojis = parse_emojis(text)
+
+    html_bruto = markdown.markdown(
+        texto_com_emojis,
+        extensions=["fenced_code", "tables", "nl2br"]
+    )
+
+    tags_permitidas = [
+        "h1", "h2", "h3", "h4", "h5", "h6", "p", "b", "i", "strong", "em",
+        "ul", "ol", "li", "a", "img", "code", "pre", "blockquote", "table",
+        "thead", "tbody", "tr", "th", "td", "br", "hr", "span"
+    ]
+    atributos_permitidos = {
+        "a": ["href", "title", "target"],
+        "img": ["src", "alt", "title", "class"],
+        "code": ["class"],
+        "span": ["class", "style"]
+    }
+
+    html_limpo = bleach.clean(
+        html_bruto,
+        tags=tags_permitidas,
+        attributes=atributos_permitidos,
+        css_sanitizer=css_sanitizer,
+        strip=True
+    )
+
+    return Markup(html_limpo)
+
+
+# ============================================================
+# Headers de segurança
+# ============================================================
+@web_bp.after_app_request
+def _security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "interest-cohort=()")
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "img-src 'self' data: https: "
+            "https://*.googleusercontent.com "
+            "https://*.gstatic.com; "
+        "style-src 'self' 'unsafe-inline' "
+            "https://cdn.jsdelivr.net "
+            "https://unpkg.com "
+            "https://fonts.googleapis.com; "
+        "script-src 'self' 'unsafe-eval' 'unsafe-inline' "
+            "https://cdn.jsdelivr.net "
+            "https://unpkg.com; "
+        "font-src 'self' data: "
+            "https://cdn.jsdelivr.net "
+            "https://fonts.gstatic.com; "
+        "connect-src 'self' "
+            "https://unpkg.com; "
+        "frame-src 'none'; "
+        "form-action 'self' "
+            "https://www.mercadopago.com.br "
+            "https://www.mercadopago.com; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self';",
+    )
+    return resp
+
+
+# ============================================================
+# Contexto global
+# ============================================================
+@web_bp.app_context_processor
+def _inject_globals():
+    bot = _get_bot()
+    bot_avatar = "/static/img/favicon.ico"
+
+    if bot and getattr(bot, "user", None) and getattr(bot.user, "display_avatar", None):
+        bot_avatar = bot.user.display_avatar.url
+
+    return {
+        "discord_invite": DISCORD_INVITE,
+        "bot_invite": BOT_INVITE,
+        "gitbook_url": GITBOOK_URL,
+        "premium_price": PREMIUM_PRICE,
+        "current_year": datetime.now(timezone.utc).year,
+        "site_name": "PoinBot",
+        "csrf_token": session.get("csrf_token", ""),
+        "bot_avatar_url": bot_avatar,
+        "is_site_owner": _is_owner(),
+    }
+
+
+@web_bp.app_template_filter("brl")
+def _fmt_brl(valor) -> str:
+    """15.0 -> '15,00' / 1234.5 -> '1.234,50' (formato brasileiro)."""
+    try:
+        txt = f"{float(valor):,.2f}"
+    except (TypeError, ValueError):
+        return str(valor)
+    return txt.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+# ============================================================
+# Páginas principais
+# ============================================================
+@web_bp.route("/")
+def index():
+    bot = _get_bot()
+    stats = {"guilds": 0, "users": 0, "commands": 0}
+    if bot is not None and getattr(bot, "user", None):
+        try:
+            stats["guilds"] = len(bot.guilds)
+            stats["users"] = sum((g.member_count or 0) for g in bot.guilds)
+            stats["commands"] = contar_comandos_folha(bot.tree, exclude=OWNER_ONLY)
+        except Exception as e:
+            logger.exception("[web] erro montando stats: %s", e)
+
+    latest_posts = []
+    if bot:
+        try:
+            res = bot.supabase.table("blog_posts") \
+                .select("title, slug, cover_url") \
+                .order("created_at", desc=True).limit(3).execute()
+            latest_posts = res.data or []
+        except Exception as e:
+            logger.exception("[web] erro buscando posts da home: %s", e)
+
+    return render_template("index.html", stats=stats, latest_posts=latest_posts)
+
+
+@web_bp.route("/deco/<path:filename>")
+def serve_deco(filename):
+    return send_from_directory(str(BASE_DIR / "deco"), filename)
+
+
+@web_bp.route("/fonts/<path:filename>")
+def serve_fonts(filename):
+    return send_from_directory(str(BASE_DIR / "fonts"), filename)
+
+
+@web_bp.route("/calculadora")
+def calculadora():
+    return render_template("calculadora.html")
+
+
+def _agrupar_comandos(raw: dict | None = None) -> dict:
+    if not raw:
+        return {}
+    try:
+        from cogs.utility.help import DETALHES, PAIS
+    except Exception:
+        DETALHES, PAIS = {}, {}
+
+    grouped: dict[str, list[dict]] = {}
+    for cat, itens in raw.items():
+        por_base: dict[str, dict] = {}
+        for nome, desc, emoji in itens:
+            partes = nome.split(" ", 1)
+            base = partes[0]
+            sub = partes[1] if len(partes) > 1 else None
+            det = DETALHES.get(nome, {}) or {}
+
+            if base not in por_base:
+                por_base[base] = {
+                    "name": base, "emoji": emoji, "desc": PAIS.get(base) or desc,
+                    "resumo": det.get("resumo") or "",
+                    "explicacao": det.get("explicacao") or "",
+                    "args": det.get("args", []),
+                    "exemplos": det.get("exemplos", []),
+                    "notas": det.get("notas") or "",
+                    "subcommands": [],
+                }
+
+            if sub is not None:
+                por_base[base]["subcommands"].append({
+                    "name": sub, "desc": desc, "emoji": emoji, "full": nome,
+                    "resumo": det.get("resumo") or "",
+                    "explicacao": det.get("explicacao") or "",
+                    "args": det.get("args", []),
+                    "exemplos": det.get("exemplos", []),
+                    "notas": det.get("notas") or "",
+                })
+            else:
+                por_base[base].update({
+                    "emoji": emoji, "desc": desc,
+                    "resumo": det.get("resumo") or "",
+                    "explicacao": det.get("explicacao") or "",
+                    "args": det.get("args", []),
+                    "exemplos": det.get("exemplos", []),
+                    "notas": det.get("notas") or "",
+                })
+        grouped[cat] = list(por_base.values())
+    return grouped
+
+
+@web_bp.route("/comandos")
+def comandos():
+    try:
+        from cogs.utility.help import COMANDOS, CATEGORIAS
+        grupos = _agrupar_comandos(COMANDOS)
+        return render_template("comandos.html", grupos=grupos, categorias=CATEGORIAS)
+    except Exception as e:
+        logger.exception("[web] falha lendo help.py: %s", e)
+        return render_template("comandos.html", grupos={}, categorias={})
+
+
+@web_bp.route("/faq")
+def faq():
+    return render_template("faq.html")
+
+
+@web_bp.route("/termos")
+def termos():
+    return render_template("termos.html")
+
+
+@web_bp.route("/privacidade")
+def privacidade():
+    return render_template("privacidade.html")
+
+
+# ============================================================
+# API: calculadora
+# ============================================================
+@web_bp.route("/api/calc", methods=["POST"])
+@_rate_limit(limit=60, window=60)
+def api_calc():
+    data = request.get_json(silent=True) or {}
+    modo = str(data.get("modo") or "por_nivel").strip()
+
+    def _int(v, default=0):
+        try:
+            return int(v)
+        except Exception:
+            return default
+
+    if modo == "por_nivel":
+        nivel = max(0, _int(data.get("nivel")))
+        xp_no_nivel = max(0, _int(data.get("xp_no_nivel")))
+        total = 100 * nivel * (nivel + 1) + 500 * nivel + xp_no_nivel
+        restante = max(0, (nivel + 1) * 200 + 500 - xp_no_nivel)
+        return jsonify({"nivel": nivel, "xp_no_nivel": xp_no_nivel, "xp_total": total, "para_proximo": restante, "xp_total_proximo": total + restante})
+
+    if modo == "por_total":
+        total = max(0, _int(data.get("xp_total")))
+        import math
+        delta = 360_000 + 400 * total
+        lvl = int((-600 + math.isqrt(delta)) // 200)
+        while 100 * lvl * (lvl + 1) + 500 * lvl > total:
+            lvl -= 1
+        while 100 * (lvl + 1) * (lvl + 2) + 500 * (lvl + 1) <= total:
+            lvl += 1
+        inicio = 100 * lvl * (lvl + 1) + 500 * lvl
+        dentro = total - inicio
+        necessario = (lvl + 1) * 200 + 500
+        return jsonify({"nivel": lvl, "xp_no_nivel": dentro, "xp_total": total, "para_proximo": max(0, necessario - dentro), "xp_total_proximo": total + max(0, necessario - dentro)})
+
+    if modo == "para_nivel":
+        alvo = max(0, _int(data.get("nivel_alvo")))
+        total_alvo = 100 * alvo * (alvo + 1) + 500 * alvo
+        msgs = total_alvo / 20
+        horas = (msgs * 60) / 3600
+        return jsonify({"nivel_alvo": alvo, "xp_total_necessario": total_alvo, "mensagens_estimadas": int(msgs), "horas_estimadas": round(horas, 1)})
+
+    return jsonify({"error": "modo_invalido"}), 400
+
+
+# ============================================================
+# Ranking, Status e Perfil
+# ============================================================
+@web_bp.route("/ranking")
+def ranking():
+    bot = _get_bot()
+    if not bot:
+        return render_template("ranking.html", top_users=[], top_servers=[], total_servers=0, total_users=0)
+
+    try:
+        res = bot.supabase.table("global_ranking") \
+            .select("user_id, total_xp") \
+            .order("total_xp", desc=True).limit(10).execute()
+
+        top_users = res.data or []
+
+        for u in top_users:
+            uid = str(u["user_id"])
+
+            try:
+                user = bot.get_user(int(uid))
+                u["name"] = user.name if user else "Usuário Desconhecido"
+                u["avatar_url"] = user.display_avatar.url if user else "https://cdn.discordapp.com/embed/avatars/0.png"
+            except Exception:
+                u["name"] = "Usuário Desconhecido"
+                u["avatar_url"] = "https://cdn.discordapp.com/embed/avatars/0.png"
+
+            try:
+                res_guild = bot.supabase.table("user_levels") \
+                    .select("guild_id") \
+                    .eq("user_id", uid) \
+                    .order("exp", desc=True).limit(1).execute()
+
+                if res_guild.data:
+                    gid = res_guild.data[0]["guild_id"]
+                    guild = bot.get_guild(int(gid))
+                    if guild:
+                        u["guild_name"] = guild.name
+                        u["guild_icon_url"] = guild.icon.url if guild.icon else None
+                    else:
+                        u["guild_name"] = "Servidor Desconhecido"
+                        u["guild_icon_url"] = None
+                else:
+                    u["guild_name"] = "Sem servidor"
+                    u["guild_icon_url"] = None
+            except Exception:
+                u["guild_name"] = "—"
+                u["guild_icon_url"] = None
+
+            u["level"] = int((u["total_xp"] / 10) ** 0.5)
+            u["exp"] = u["total_xp"]
+
+    except Exception as e:
+        logger.exception("[web/ranking] Erro users: %s", e)
+        top_users = []
+
+    try:
+        res_ign = bot.supabase.table("featured_servers_ignore").select("guild_id").execute()
+        ignored_ids = {r["guild_id"] for r in res_ign.data} if res_ign.data else set()
+
+        valid_guilds = [g for g in bot.guilds if str(g.id) not in ignored_ids]
+        top_guilds = sorted(valid_guilds, key=lambda g: g.member_count or 0, reverse=True)[:6]
+
+        top_servers = [
+            {
+                "id": str(g.id),
+                "name": g.name,
+                "icon_url": g.icon.url if g.icon else None,
+                "members": g.member_count or 0,
+                "invite_url": _get_invite_cached(g),
+            }
+            for g in top_guilds
+        ]
+    except Exception as e:
+        logger.exception("[web/ranking] Erro top_servers: %s", e)
+        top_servers = []
+
+    total_servers = len(bot.guilds)
+    total_users = sum((g.member_count or 0) for g in bot.guilds)
+
+    return render_template(
+        "ranking.html",
+        top_users=top_users,
+        top_servers=top_servers,
+        total_servers=total_servers,
+        total_users=total_users,
+    )
+
+
+@web_bp.route("/status")
+def status():
+    bot = _get_bot()
+    dados = {"online": False, "ping": "0ms", "uptime": "Offline", "guilds": 0, "users": 0}
+
+    if bot and bot.is_ready():
+        dados["online"] = True
+        dados["ping"] = f"{round(bot.latency * 1000)}ms"
+        dados["guilds"] = len(bot.guilds)
+        dados["users"] = sum((g.member_count or 0) for g in bot.guilds)
+
+        if hasattr(bot, "_started_at"):
+            segs = int(datetime.now(timezone.utc).timestamp() - bot._started_at)
+            d, resto = divmod(segs, 86400)
+            h, resto = divmod(resto, 3600)
+            m, s = divmod(resto, 60)
+            partes = []
+            if d > 0: partes.append(f"{d}d")
+            if h > 0: partes.append(f"{h}h")
+            if m > 0: partes.append(f"{m}m")
+            dados["uptime"] = " ".join(partes) if partes else f"{s}s"
+
+    return render_template("status.html", dados=dados)
+
+
+# ============================================================
+# Perfil Público (Bio-Link)
+# ============================================================
+@web_bp.route("/perfil/<param>")
+def perfil_publico(param):
+    bot = _get_bot()
+    if not bot:
+        return render_template("404.html"), 404
+
+    user_id = None
+    perfil = {}
+
+    if param.isdigit():
+        user_id = param
+        try:
+            res_perfil = bot.supabase.table("user_profiles").select("*") \
+                .eq("user_id", user_id).eq("guild_id", "global").execute()
+            perfil = res_perfil.data[0] if res_perfil.data else {}
+        except Exception:
+            perfil = {}
+    else:
+        try:
+            res_perfil = bot.supabase.table("user_profiles").select("*") \
+                .eq("custom_slug", param.lower()).eq("guild_id", "global").execute()
+            if res_perfil.data:
+                perfil = res_perfil.data[0]
+                user_id = perfil.get("user_id")
+        except Exception:
+            pass
+
+    if not user_id:
+        return render_template("404.html"), 404
+
+    if "social_links" not in perfil or not isinstance(perfil["social_links"], dict):
+        perfil["social_links"] = {}
+
+    try:
+        res_lvl = bot.supabase.table("global_ranking").select("total_xp").eq("user_id", user_id).execute()
+        xp = res_lvl.data[0]["total_xp"] if res_lvl.data else 0
+    except Exception:
+        xp = 0
+
+    is_premium = False
+    try:
+        res_badge = bot.supabase.table("user_badges").select("badge_name").eq("user_id", user_id).eq("badge_name", "Premium").execute()
+        is_premium = bool(res_badge.data)
+    except Exception:
+        pass
+
+    try:
+        user = bot.get_user(int(user_id)) or _run_async(bot.fetch_user(int(user_id)))
+        nome = user.name if user else f"Usuário {user_id}"
+        avatar = user.display_avatar.url if user else "https://cdn.discordapp.com/embed/avatars/0.png"
+    except Exception:
+        nome = f"Usuário {user_id}"
+        avatar = "https://cdn.discordapp.com/embed/avatars/0.png"
+
+    viewer_id = str(session.get("discord_user", {}).get("id", ""))
+    if perfil and user_id != viewer_id:
+        vkey = f"pv_{user_id}"
+        now_ts = int(datetime.now(timezone.utc).timestamp())
+        if now_ts - session.get(vkey, 0) > 3600:
+            session[vkey] = now_ts
+            try:
+                bot.supabase.rpc("increment_profile_views", {"p_user_id": user_id}).execute()
+                perfil["views"] = (perfil.get("views") or 0) + 1
+            except Exception as e:
+                logger.exception("[perfil_publico] erro views: %s", e)
+
+    return render_template(
+        "perfil_publico.html",
+        usuario={"id": user_id, "name": nome, "avatar_url": avatar},
+        perfil=perfil,
+        xp=xp,
+        is_premium=is_premium
+    )
+
+
+# ============================================================
+# Premium via site
+# ============================================================
+@web_bp.route("/premium")
+def premium():
+    return render_template("premium.html")
+
+
+@web_bp.route("/premium/checkout", methods=["POST"])
+@_rate_limit(limit=5, window=60)
+def premium_checkout():
+    if not _check_csrf():
+        return render_template("premium.html", erro="Sessão expirada. Recarregue a página."), 400
+
+    user = session.get("discord_user")
+    token = session.get("discord_token")
+
+    if not user or not token:
+        return render_template("premium.html", erro="Você precisa fazer login com o Discord para continuar."), 401
+
+    guild_id = (request.form.get("guild_id") or "").strip()
+    user_id = str(user.get("id"))
+
+    if not guild_id.isdigit() or not (17 <= len(guild_id) <= 20):
+        return render_template("premium.html", erro="ID do servidor inválido.")
+
+    bot = _get_bot()
+    if bot is None or not getattr(bot, "db", None):
+        return render_template("premium.html", erro="Bot indisponível no momento.")
+
+    from bot.auth import _get_candidatas
+    try:
+        candidatas = _get_candidatas(token, bot)
+        has_perm = any(str(g["id"]) == str(guild_id) for g in candidatas)
+    except Exception as e:
+        logger.exception("[web/premium] Erro ao verificar permissões: %s", e)
+        return render_template("premium.html", erro="Erro ao verificar suas permissões. Tente novamente."), 500
+
+    if not has_perm:
+        return render_template("premium.html", erro="Você não tem permissão para gerenciar este servidor ou o bot não está nele."), 403
+
+    g = bot.get_guild(int(guild_id))
+    if not g:
+        return render_template("premium.html", erro="O PoinBot não está nesse servidor.", erro_invite=True), 400
+
+    mp_token = os.getenv("MP_ACCESS_TOKEN")
+    if not mp_token:
+        return render_template("premium.html", erro="Pagamento indisponível no momento.")
+
+    base_url = (os.getenv("BASE_URL") or "").rstrip("/")
+    guild_name = g.name
+    ext_ref = f"poin_web_{guild_id}_{uuid.uuid4().hex[:10]}"
+
+    payload = {
+        "items": [{"title": f"PoinBot Premium — {guild_name} (Vitalício)", "quantity": 1, "unit_price": float(PREMIUM_PRICE), "currency_id": "BRL"}],
+        "external_reference": ext_ref,
+        "metadata": {"guild_id": guild_id, "guild_name": guild_name, "user_id": user_id or None, "origem": "site"},
+        "back_urls": {
+            "success": f"{base_url}/premium/sucesso?ref={ext_ref}" if base_url else "https://discord.com",
+            "failure": f"{base_url}/premium?erro=1" if base_url else "https://discord.com",
+            "pending": f"{base_url}/premium/sucesso?ref={ext_ref}" if base_url else "https://discord.com",
+        },
+        "auto_return": "approved",
+    }
+    if base_url:
+        payload["notification_url"] = f"{base_url}{MP_WEBHOOK_PATH}"
+
+    headers = {"Authorization": f"Bearer {mp_token}", "Content-Type": "application/json"}
+
+    async def _criar():
+        async with aiohttp.ClientSession() as s:
+            async with s.post("https://api.mercadopago.com/checkout/preferences", json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=15)) as r:
+                if r.status != 201:
+                    body = (await r.text())[:200]
+                    logger.error("[web/premium] MP %s: %s", r.status, body)
+                    return None
+                return await r.json()
+
+    data = _run_async(_criar(), timeout=20)
+    if not data:
+        return render_template("premium.html", erro="Falha ao gerar pagamento. Tente novamente.")
+
+    init_point = data.get("init_point") or data.get("sandbox_init_point")
+    if not init_point:
+        return render_template("premium.html", erro="Pagamento não pôde ser iniciado.")
+
+    return redirect(init_point, code=302)
+
+
+@web_bp.route("/premium/sucesso")
+def premium_sucesso():
+    return render_template("premium_sucesso.html", ref=request.args.get("ref", "").strip())
+
+
+@web_bp.route("/meus-servidores")
+def meus_servidores():
+    from bot.auth import _get_candidatas
+    user = session.get("discord_user")
+    token = session.get("discord_token")
+
+    if not user or not token:
+        return redirect("/auth/discord")
+    bot = _get_bot()
+    if not bot:
+        return render_template("premium.html", erro="Bot indisponível."), 500
+
+    try:
+        candidatas = _get_candidatas(token, bot)
+    except Exception as e:
+        logger.exception("[meus-servidores] erro: %s", e)
+        return redirect("/auth/discord")
+
+    return render_template("premium_escolher_servidor.html", user=user, guilds=candidatas)
+
+
+# ============================================================
+# Dashboard — overview
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>", methods=["GET"])
+def dashboard(guild_id):
+    from bot.auth import _get_candidatas
+
+    user = session.get("discord_user")
+    token = session.get("discord_token")
+
+    if not user or not token:
+        return redirect("/auth/discord")
+
+    bot = _get_bot()
+    if not bot:
+        return "Bot offline.", 500
+
+    guilds_perm = _get_candidatas(token, bot)
+    guild_data = next((g for g in guilds_perm if str(g["id"]) == str(guild_id)), None)
+
+    if not guild_data:
+        return "Você não tem permissão para gerenciar este servidor.", 403
+
+    guild = bot.get_guild(int(guild_id))
+    if not guild:
+        return "O bot não está neste servidor.", 404
+
+    settings = _get_settings_cached(guild_id)
+
+    try:
+        res_rewards = bot.supabase.table("level_rewards").select("level_required, role_id").eq("guild_id", guild_id).order("level_required").execute()
+        rewards_db = res_rewards.data or []
+    except Exception as e:
+        logger.exception("[dashboard] Erro ao buscar rewards: %s", e)
+        rewards_db = []
+
+    log_channels_db = settings.get("log_channels") or {}
+    log_channels = {}
+    if isinstance(log_channels_db, dict):
+        log_channels = {k: str(v) for k, v in log_channels_db.items() if v is not None}
+
+    try:
+        premium_info = _run_async(bot.db.get_premium_info(guild_id)) or {}
+        if premium_info:
+            premium_info["status"] = bool(_run_async(bot.db.is_premium(guild_id)))
+    except Exception:
+        premium_info = {}
+
+    text_channels = list(guild.text_channels)
+    roles = [r for r in guild.roles if not r.is_default() and not r.managed]
+    role_dict = {str(r.id): r.name for r in roles}
+
+    return render_template(
+        "dashboard/overview.html",
+        guild=guild_data,
+        settings=settings,
+        premium_info=premium_info,
+        text_channels=text_channels,
+        roles=roles,
+        role_dict=role_dict,
+        rewards_db=rewards_db,
+        log_channels=log_channels,
+        active_page="overview",
+        title="Visão Geral",
+        page_icon="layout-dashboard",
+    )
+
+
+@web_bp.route("/dashboard/<guild_id>/", methods=["GET"])
+def dashboard_root(guild_id: str):
+    return redirect(f"/dashboard/{guild_id}")
+
+
+# ============================================================
+# Dashboard helpers
+# ============================================================
+def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, **extra):
+    bot = _get_bot()
+    if not bot:
+        return None, ("Bot offline", 500)
+    if not session.get("discord_user"):
+        return None, redirect("/auth/discord")
+    guild = require_guild_access(guild_id)
+    if not guild:
+        return None, ("Você não tem permissão para gerenciar este servidor.", 403)
+
+    premium_info = {}
+    try:
+        info = _run_async(bot.db.get_premium_info(guild_id)) or {}
+        is_prem = _run_async(bot.db.is_premium(guild_id)) or False
+        if info:
+            info["status"] = is_prem
+            premium_info = info
+    except Exception as e:
+        logger.exception("[Dashboard] Erro ao checar premium: %s", e)
+
+    ctx = {
+        "guild": guild, "premium_info": premium_info,
+        "active_page": active_page, "title": title, "page_icon": page_icon,
+    }
+    ctx.update(extra)
+    return ctx, None
+
+
+# ============================================================
+# Dashboard — XP & Níveis
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/levels", methods=["GET", "POST"])
+def dashboard_levels(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "levels", "XP & Níveis", "bar-chart-2")
+    if err:
+        return err
+    assert ctx is not None
+
+    bot = _get_bot()
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/levels")
+
+        form_type = request.form.get("form_type")
+
+        try:
+            if form_type == "general":
+                announce_type = (request.form.get("announce_type") or "embed").lower()
+                announce_channel = (request.form.get("announce_channel") or "").strip() or None
+
+                if announce_type == "text":
+                    announce_message = (request.form.get("announce_message_text") or "").strip() or None
+                else:
+                    announce_message = (request.form.get("announce_message") or "").strip() or None
+
+                field_names = request.form.getlist("field_name[]")
+                field_values = request.form.getlist("field_value[]")
+                field_inlines = request.form.getlist("field_inline[]")
+
+                fields = []
+                for i in range(len(field_names)):
+                    if field_names[i].strip():
+                        fields.append({
+                            "name": field_names[i].strip(),
+                            "value": field_values[i].strip() if i < len(field_values) else "",
+                            "inline": True if i < len(field_inlines) and field_inlines[i] == "true" else False
+                        })
+
+                payload = {
+                    "guild_id": guild_id,
+                    "min_xp": int(request.form.get("min_xp", 15)),
+                    "max_xp": int(request.form.get("max_xp", 25)),
+                    "cooldown": int(request.form.get("cooldown", 60)),
+                    "join_role_id": request.form.get("join_role_id") or None,
+                    "announce_type": announce_type,
+                    "announce_channel": announce_channel,
+                    "announce_mode": "canal" if announce_channel else "atual",
+                    "announce_message": announce_message,
+                    "announce_title": (request.form.get("announce_title") or "🎉 Level Up!"),
+                    "announce_color": _safe_hex_color(request.form.get("announce_color"), "#F08742"),
+                    "announce_author_name": request.form.get("announce_author_name") or None,
+                    "announce_author_icon": request.form.get("announce_author_icon") or None,
+                    "announce_thumbnail": request.form.get("announce_thumbnail") or None,
+                    "announce_image": request.form.get("announce_image") or None,
+                    "announce_footer_text": request.form.get("announce_footer_text") or "PoinBot • Sistema de Níveis",
+                    "announce_footer_icon": request.form.get("announce_footer_icon") or None,
+                    "announce_fields": fields,
+                }
+                bot.supabase.table("guild_settings").upsert(payload, on_conflict="guild_id").execute()
+                flash("Configurações salvas!", "success")
+
+            elif form_type == "reward_create":
+                level = int(request.form.get("level_required", 1))
+                role_id = request.form.get("role_id")
+                if role_id and level >= 1:
+                    bot.supabase.table("level_rewards").upsert({
+                        "guild_id": guild_id, "level_required": level, "role_id": role_id,
+                    }, on_conflict="guild_id,level_required").execute()
+                    flash("Recompensa adicionada!", "success")
+
+            elif form_type == "reward_delete":
+                level = int(request.form.get("level_required", 1))
+                bot.supabase.table("level_rewards").delete() \
+                    .eq("guild_id", guild_id).eq("level_required", level).execute()
+                flash("Recompensa removida.", "success")
+
+        except Exception as e:
+            logger.exception(
+                "[Dashboard/levels] erro ao salvar guild=%s form=%s: %s",
+                guild_id, form_type, e,
+            )
+            flash(f"Erro: {e}", "error")
+
+        from shared.cache import guild_cache
+        guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/levels")
+
+    settings = _get_settings_cached(guild_id)
+
+    rewards_db = bot.supabase.table("level_rewards").select("*") \
+        .eq("guild_id", guild_id).order("level_required").execute().data or []
+
+    guild_obj = bot.get_guild(int(guild_id))
+    roles_list = [{"id": str(r.id), "name": r.name}
+                  for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
+    text_channels = list(guild_obj.text_channels) if guild_obj else []
+
+    rewards = []
+    for r in rewards_db:
+        role = guild_obj.get_role(int(r["role_id"])) if guild_obj else None
+        color_hex = f"#{role.color.value:06x}" if role and role.color.value != 0 else "#99aab5"
+        rewards.append({
+            "level_required": r["level_required"],
+            "role_id": r["role_id"],
+            "role_exists": role is not None,
+            "role_name": role.name if role else "Desconhecido",
+            "role_color": color_hex,
+        })
+
+    return render_template(
+        "dashboard/levels.html",
+        settings=settings,
+        rewards=rewards,
+        roles=roles_list,
+        text_channels=text_channels,
+        **ctx,
+    )
+
+
+# ============================================================
+# Dashboard — Economia
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/economy", methods=["GET", "POST"])
+def dashboard_economy(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "economy", "Economia & Loja", "coins")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/economy")
+        form_type = request.form.get("form_type")
+        try:
+            if form_type == "config":
+                payload = {
+                    "guild_id": guild_id,
+                    "currency_symbol": request.form.get("currency_symbol", "🪙")[:4],
+                    "daily_amount": max(0, int(request.form.get("daily_amount", 100))),
+                    "work_amount": max(0, int(request.form.get("work_amount", 75))),
+                    "daily_cooldown_hours": max(1, int(request.form.get("daily_cooldown_hours", 24))),
+                    "work_cooldown_hours": max(1, int(request.form.get("work_cooldown_hours", 4))),
+                }
+                bot.supabase.table("guild_config").upsert(payload, on_conflict="guild_id").execute()
+                flash("Economia salva!", "success")
+            elif form_type == "shop_create":
+                payload = {
+                    "guild_id": guild_id,
+                    "name": (request.form.get("name") or "")[:50],
+                    "description": (request.form.get("description") or "")[:100],
+                    "price": int(request.form.get("price", 1)),
+                    "stock": int(request.form.get("stock", -1)),
+                    "role_id": request.form.get("role_id") or None,
+                    "icon": (request.form.get("icon") or "📦")[:4],
+                }
+                bot.supabase.table("shop_items").insert(payload).execute()
+                flash("Item adicionado à loja!", "success")
+            elif form_type == "shop_delete":
+                item_id = request.form.get("item_id")
+                if item_id:
+                    bot.supabase.table("shop_items").delete().eq("id", item_id).eq("guild_id", guild_id).execute()
+                    flash("Item removido.", "success")
+        except Exception as e:
+            logger.exception(
+                "[Dashboard/economy] erro guild=%s form=%s: %s",
+                guild_id, form_type, e,
+            )
+            flash(f"Erro: {e}", "error")
+
+        return redirect(f"/dashboard/{guild_id}/economy")
+
+    config_res = bot.supabase.table("guild_config").select("*").eq("guild_id", guild_id).execute().data or [{}]  # type: ignore
+    config = config_res[0] if isinstance(config_res, list) else {}
+
+    items = bot.supabase.table("shop_items").select("*").eq("guild_id", guild_id).execute().data or []
+    guild_obj = bot.get_guild(int(guild_id))
+
+    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
+
+    return render_template("dashboard/economy.html", config=config, items=items, roles=roles, **ctx)
+
+
+# ============================================================
+# Dashboard — Premium
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/premium", methods=["GET", "POST"])
+def dashboard_premium(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "premium", "Sistema Premium", "gem")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+
+    is_premium = ctx["premium_info"].get("status", False)
+
+    if not is_premium:
+        return render_template("dashboard/premium.html", settings={}, is_locked=True, **ctx)
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/premium")
+
+        role_ids = request.form.getlist("role_booster_id[]")
+        role_mults = request.form.getlist("role_booster_mult[]")
+        channel_ids = request.form.getlist("channel_booster_id[]")
+        channel_mults = request.form.getlist("channel_booster_mult[]")
+
+        role_boosters = []
+        for rid, mult in zip(role_ids, role_mults):
+            if rid and mult:
+                role_boosters.append({"role_id": str(rid), "multiplier": float(mult)})
+
+        channel_boosters = []
+        for cid, mult in zip(channel_ids, channel_mults):
+            if cid and mult:
+                channel_boosters.append({"channel_id": str(cid), "multiplier": float(mult)})
+
+        payload = {
+            "guild_id": guild_id,
+            "xp_multiplier": float(request.form.get("xp_multiplier", 1.0)),
+            "voice_enabled": request.form.get("voice_enabled") == "on",
+            "voice_multiplier": float(request.form.get("voice_multiplier", 1.0)),
+            "voice_min_users": request.form.get("voice_min_users", "2"),
+            "role_boosters": role_boosters,
+            "channel_boosters": channel_boosters,
+        }
+        bot.supabase.table("guild_settings").upsert(payload).execute()
+
+        from shared.cache import guild_cache
+        guild_cache.invalidate(f"settings:{guild_id}")
+        flash("Configurações Premium salvas!", "success")
+        return redirect(f"/dashboard/{guild_id}/premium")
+
+    settings = _get_settings_cached(guild_id)
+    guild_obj = bot.get_guild(int(guild_id))
+    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
+    channels = [{"id": str(c.id), "name": c.name} for c in guild_obj.text_channels] if guild_obj else []
+
+    return render_template("dashboard/premium.html", settings=settings, roles=roles, channels=channels, is_locked=False, **ctx)
+
+
+# ============================================================
+# Dashboard — Configurações (Logs e Blacklists)
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/settings", methods=["GET", "POST"])
+def dashboard_settings(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "settings", "Configurações de Logs", "settings-2")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/settings")
+
+        form_type = request.form.get("form_type")
+        try:
+            if form_type == "logs":
+                log_channels = {
+                    "mod": request.form.get("log_mod") or None,
+                    "timeout": request.form.get("log_timeout") or None,
+                    "msg_delete": request.form.get("log_msg_delete") or None,
+                    "msg_edit": request.form.get("log_msg_edit") or None,
+                    "msg_bulk": request.form.get("log_msg_bulk") or None,
+                    "mem_join": request.form.get("log_mem_join") or None,
+                    "mem_leave": request.form.get("log_mem_leave") or None,
+                    "mem_ban": request.form.get("log_mem_ban") or None,
+                    "mem_update": request.form.get("log_mem_update") or None,
+                    "srv_channel": request.form.get("log_srv_channel") or None,
+                    "srv_role": request.form.get("log_srv_role") or None,
+                    "srv_emoji": request.form.get("log_srv_emoji") or None,
+                    "voice": request.form.get("log_voice") or None,
+                    "leveling": request.form.get("log_leveling") or None,
+                }
+                bot.supabase.table("guild_settings").upsert({"guild_id": guild_id, "log_channels": log_channels}).execute()
+                flash("Logs configurados!", "success")
+
+            elif form_type == "blacklist":
+                bot.supabase.table("guild_settings").upsert({
+                    "guild_id": guild_id,
+                    "blacklisted_roles": request.form.getlist("bl_roles"),
+                    "blacklisted_text_channels": request.form.getlist("bl_channels"),
+                }).execute()
+                flash("Blacklist atualizada!", "success")
+        except Exception as e:
+            logger.exception(
+                "[Dashboard/settings] erro guild=%s form=%s: %s",
+                guild_id, form_type, e,
+            )
+            flash(f"Erro: {e}", "error")
+
+        from shared.cache import guild_cache
+        guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/settings")
+
+    settings = _get_settings_cached(guild_id)
+    guild_obj = bot.get_guild(int(guild_id))
+    text_channels = list(guild_obj.text_channels) if guild_obj else []
+    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default()] if guild_obj else []
+
+    return render_template("dashboard/settings.html", settings=settings, text_channels=text_channels, roles=roles, **ctx)
+
+
+# ============================================================
+# Dashboard — AutoMod
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/automod", methods=["GET", "POST"])
+def dashboard_automod(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "automod", "AutoMod & Proteção", "shield-alert")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/automod")
+
+        try:
+            def get_actions(mod_id):
+                actions = []
+                if request.form.get(f"mod_{mod_id}_action_delete"): actions.append("delete")
+                if request.form.get(f"mod_{mod_id}_action_warn"): actions.append("warn")
+                if request.form.get(f"mod_{mod_id}_action_timeout"): actions.append("timeout")
+                if request.form.get(f"mod_{mod_id}_action_kick"): actions.append("kick")
+                if request.form.get(f"mod_{mod_id}_action_ban"): actions.append("ban")
+                return actions
+
+            modules = {}
+            mod_ids = ["link", "invite", "caps", "emoji", "newlines", "mentions", "repeat", "zalgo", "phishing", "spam", "words"]
+
+            for m in mod_ids:
+                mod_data = {
+                    "enabled": request.form.get(f"mod_{m}_enabled") == "on",
+                    "actions": get_actions(m),
+                    "ignore_roles": request.form.getlist(f"mod_{m}_ignore_roles"),
+                    "ignore_channels": request.form.getlist(f"mod_{m}_ignore_channels"),
+                    "timeout_duration": int(request.form.get(f"mod_{m}_timeout_duration", 10) or 10),
+                }
+
+                if m in ["link", "invite"]:
+                    mod_data["whitelist"] = request.form.get(f"mod_{m}_whitelist", "")
+                if m in ["caps", "emoji", "newlines", "mentions"]:
+                    mod_data["limit"] = int(request.form.get(f"mod_{m}_limit", 5) or 5)
+                if m == "spam":
+                    mod_data["threshold"] = int(request.form.get("mod_spam_threshold", 5) or 5)
+                    mod_data["timeframe"] = int(request.form.get("mod_spam_timeframe", 3) or 3)
+                if m == "words":
+                    mod_data["banned"] = [w.strip().lower() for w in request.form.get("mod_words_banned", "").split(",") if w.strip()]
+                    mod_data["regex"] = request.form.get("mod_words_regex", "").strip()
+
+                modules[m] = mod_data
+
+            escalation_rules = []
+            if request.form.get("escalation_enabled") == "on":
+                warns_list = request.form.getlist("esc_warns[]")
+                time_list = request.form.getlist("esc_time[]")
+                time_unit_list = request.form.getlist("esc_time_unit[]")
+                action_list = request.form.getlist("esc_action[]")
+                dur_list = request.form.getlist("esc_duration[]")
+                dur_unit_list = request.form.getlist("esc_duration_unit[]")
+
+                for i in range(len(warns_list)):
+                    escalation_rules.append({
+                        "warns": int(warns_list[i]),
+                        "time": int(time_list[i]),
+                        "time_unit": time_unit_list[i],
+                        "action": action_list[i],
+                        "duration": int(dur_list[i]) if i < len(dur_list) else 10,
+                        "duration_unit": dur_unit_list[i] if i < len(dur_unit_list) else "minutes",
+                    })
+
+            automod_data = {
+                "enabled": request.form.get("automod_enabled") == "on",
+                "alert_channel_id": request.form.get("alert_channel_id") or None,
+                "log_channel_id": request.form.get("log_channel_id") or None,
+                "global_ignore_roles": request.form.getlist("global_ignore_roles"),
+                "global_ignore_channels": request.form.getlist("global_ignore_channels"),
+                "escalation_enabled": request.form.get("escalation_enabled") == "on",
+                "escalation_rules": escalation_rules,
+                "modules": modules
+            }
+
+            bot.supabase.table("guild_settings").upsert({
+                "guild_id": guild_id,
+                "automod_config": automod_data,
+            }, on_conflict="guild_id").execute()
+            flash("Configurações do AutoMod salvas!", "success")
+        except Exception as e:
+            logger.exception(
+                "[Dashboard/automod] erro guild=%s: %s", guild_id, e,
+            )
+            flash(f"Erro: {e}", "error")
+
+        from shared.cache import guild_cache
+        guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/automod")
+
+    settings = _get_settings_cached(guild_id)
+    guild_obj = bot.get_guild(int(guild_id))
+    text_channels = list(guild_obj.text_channels) if guild_obj else []
+    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default()] if guild_obj else []
+
+    return render_template(
+        "dashboard/automod.html",
+        settings=settings,
+        text_channels=text_channels,
+        roles=roles,
+        **ctx,
+    )
+
+
+# ============================================================
+# Dashboard — Moderação
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/moderation", methods=["GET", "POST"])
+def dashboard_moderation(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "moderation", "Moderação", "gavel")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/moderation")
+        poinmod_role_id = request.form.get("poinmod_role_id") or None
+        bot.supabase.table("guild_settings").upsert({
+            "guild_id": guild_id,
+            "poinmod_role_id": poinmod_role_id,
+        }).execute()
+        flash("Cargo de PoinMod configurado!", "success")
+
+        from shared.cache import guild_cache
+        guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/moderation")
+
+    infractions = bot.supabase.table("user_infractions").select("*") \
+        .eq("guild_id", guild_id).order("created_at", desc=True).limit(50).execute().data or []
+
+    guild_obj = bot.get_guild(int(guild_id))
+    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
+
+    user_cache = {}
+    for inf in infractions:
+        for k in ("user_id", "moderator_id"):
+            uid = str(inf.get(k, "") or "")
+            if uid and uid not in user_cache:
+                try:
+                    u = bot.get_user(int(uid))
+                    user_cache[uid] = u.name if u else f"User {uid}"
+                except Exception:
+                    user_cache[uid] = f"User {uid}"
+
+    settings = _get_settings_cached(guild_id)
+
+    return render_template("dashboard/moderation.html", infractions=infractions, user_cache=user_cache, roles=roles, settings=settings, **ctx)
+
+
+# ============================================================
+# API de insights (Overview)
+# ============================================================
+@web_bp.route("/api/guilds/<guild_id>/insights", methods=["GET"])
+def api_guild_insights(guild_id: str):
+    bot = _get_bot()
+    if not bot:
+        return jsonify({"error": "bot_offline"}), 503
+    if not session.get("discord_user"):
+        return jsonify({"error": "unauthorized"}), 401
+    if not require_guild_access(guild_id):
+        return jsonify({"error": "forbidden"}), 403
+
+    try:
+        guild = bot.get_guild(int(guild_id))
+        total_members = guild.member_count if guild else 0
+        online_members = sum(1 for m in guild.members if m.status != discord.Status.offline) if guild else 0
+
+        total_coins = 0
+        top_coins = []
+        try:
+            res_econ = bot.supabase.table("user_economy").select("balance").eq("guild_id", guild_id).execute()
+            total_coins = sum(int(r.get("balance", 0) or 0) for r in (res_econ.data or []))
+
+            res_top = bot.supabase.table("user_economy").select("user_id, balance") \
+                .eq("guild_id", guild_id).order("balance", desc=True).limit(5).execute()
+            top_coins = res_top.data or []
+        except Exception as e:
+            logger.exception("[Insights] Erro economia: %s", e)
+
+        total_bans = total_kicks = total_warns = 0
+        try:
+            res_inf = bot.supabase.table("user_infractions").select("type").eq("guild_id", guild_id).execute()
+            for i in (res_inf.data or []):
+                t = i.get("type")
+                if t == "BAN": total_bans += 1
+                elif t == "KICK": total_kicks += 1
+                elif t == "WARN": total_warns += 1
+        except Exception as e:
+            logger.exception("[Insights] Erro moderação: %s", e)
+
+        hoje = datetime.now(timezone.utc).date()
+        dias = [(hoje - timedelta(days=i)) for i in range(6, -1, -1)]
+        chart_labels = [d.strftime("%d/%m") for d in dias]
+
+        analytics_by_date: dict[str, dict] = {}
+        try:
+            res_an = bot.supabase.table("guild_analytics").select("*") \
+                .eq("guild_id", guild_id).order("date", desc=True).limit(7).execute()
+            for row in (res_an.data or []):
+                analytics_by_date[str(row.get("date", ""))[:10]] = row
+        except Exception as e:
+            logger.exception("[Insights] Erro analytics: %s", e)
+
+        chart_messages = []
+        chart_coins = []
+        for d in dias:
+            row = analytics_by_date.get(d.isoformat(), {})
+            chart_messages.append(int(row.get("messages_count", 0) or 0))
+            chart_coins.append(int(row.get("coins_earned", 0) or 0))
+
+        return jsonify({
+            "members": {"total": total_members, "online": online_members},
+            "economy": {"total_coins": total_coins, "top_coins": top_coins},
+            "moderation": {"bans": total_bans, "kicks": total_kicks, "warns": total_warns},
+            "charts": {"labels": chart_labels, "messages": chart_messages, "coins": chart_coins},
+        }), 200
+
+    except Exception as e:
+        logger.exception("[api/insights] erro crítico: %s", e)
+        return jsonify({"error": "internal_error"}), 500
+
+
+# ============================================================
+# Meu Perfil (editor do card de rank)
+# ============================================================
+@web_bp.route("/meu-perfil", methods=["GET", "POST"])
+def meu_perfil():
+    if not session.get("discord_user"):
+        return redirect("/auth/discord")
+
+    user_id = session["discord_user"]["id"]
+    guild_id = request.args.get("guild_id", "global")
+    user = session["discord_user"]
+
+    bot = _get_bot()
+    if not bot:
+        return "Bot offline.", 500
+
+    guild_data = {"id": "global", "name": "Global", "icon_url": None}
+    premium_info = {}
+    is_guild_premium = False
+
+    is_user_premium = False
+    try:
+        res_badge = bot.supabase.table("user_badges").select("badge_name").eq("user_id", str(user_id)).eq("badge_name", "Premium").execute()
+        is_user_premium = bool(res_badge.data)
+    except Exception:
+        pass
+
+    can_edit_profile = False
+
+    if guild_id != "global":
+        try:
+            guild_obj = bot.get_guild(int(guild_id))
+            if guild_obj:
+                guild_data = {
+                    "id": str(guild_obj.id),
+                    "name": guild_obj.name,
+                    "icon_url": guild_obj.icon.url if guild_obj.icon else None,
+                }
+                info = _run_async(bot.db.get_premium_info(guild_id)) or {}
+                if info:
+                    is_guild_premium = bool(_run_async(bot.db.is_premium(guild_id)))
+                    info["status"] = is_guild_premium
+                    premium_info = info
+
+                    if is_guild_premium and str(info.get("user_id")) == str(user_id):
+                        can_edit_profile = True
+        except Exception as e:
+            logger.exception("[meu-perfil] Erro ao buscar guild: %s", e)
+    else:
+        can_edit_profile = is_user_premium
+        is_guild_premium = True
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+
+        if not can_edit_profile:
+            flash("Apenas quem comprou o Premium para este servidor pode customizar o perfil.", "error")
+            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+
+        try:
+            bio = (request.form.get("bio") or "")[:120]
+
+            color = _safe_hex_color(request.form.get("color"), "#3498DB")
+            bg_url = _safe_url(request.form.get("bg_url"))
+            blur = max(0, min(20, int(request.form.get("blur", 0) or 0)))
+            opacity = max(0, min(100, int(request.form.get("opacity", 100) or 100)))
+            deco_raw = request.form.get("avatar_decoration", "none")
+            deco = deco_raw if deco_raw in _ALLOWED_DECOS else None
+
+            badges = request.form.getlist("badges")
+            badges_str = ",".join(badges) if badges else None
+
+            payload = {
+                "guild_id": str(guild_id),
+                "user_id": str(user_id),
+                "bio": bio,
+                "color": color,
+                "background_url": bg_url,
+                "blur": blur,
+                "opacity": opacity,
+                "avatar_decoration": deco,
+                "selected_badges": badges_str,
+            }
+
+            if guild_id == "global":
+                font = request.form.get("profile_font", "Poppins")
+                payload["profile_font"] = font if font in _ALLOWED_FONTS else "Poppins"
+
+                anim = request.form.get("profile_animation", "none")
+                payload["profile_animation"] = anim if anim in _ALLOWED_ANIMS else "none"
+
+                payload["show_view_counter"] = request.form.get("show_view_counter") == "true"
+                payload["custom_slug"] = _safe_slug(request.form.get("custom_slug"))
+
+                links = {}
+                platforms = ["twitter", "github", "youtube", "twitch", "tiktok", "instagram", "site"]
+                for p in platforms:
+                    url = request.form.get(f"social_{p}", "").strip()
+                    if url:
+                        links[p] = url
+                payload["social_links"] = links
+
+                if is_user_premium:
+                    cursor_file = request.files.get("cursor_file")
+                    remove_cursor = request.form.get("remove_cursor") == "true"
+
+                    if remove_cursor:
+                        payload["profile_cursor"] = "default"
+                    elif cursor_file and cursor_file.filename != "":
+                        cursor_file.seek(0, os.SEEK_END)
+                        file_size = cursor_file.tell()
+                        cursor_file.seek(0)
+
+                        if file_size > 1024 * 1024:
+                            flash("A imagem do cursor é muito grande (máx 1MB).", "error")
+                            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+
+                        ext = os.path.splitext(cursor_file.filename or "")[1].lower()
+                        if ext in [".png", ".cur", ".ico"]:
+                            upload_dir = os.path.join(web_bp.static_folder or "", "uploads", "cursors")
+                            os.makedirs(upload_dir, exist_ok=True)
+
+                            timestamp = int(datetime.now().timestamp())
+                            filename = f"{user_id}_cursor_{timestamp}.png"
+                            filepath = os.path.join(upload_dir, filename)
+
+                            try:
+                                with Image.open(cursor_file) as src:
+                                    if src.mode != "RGBA":
+                                        img = src.convert("RGBA")
+                                    else:
+                                        img = src.copy()
+
+                                if img.width > 32 or img.height > 32:
+                                    img.thumbnail((32, 32), Image.Resampling.LANCZOS)
+
+                                img.save(filepath, format="PNG")
+                                payload["profile_cursor"] = f"/static/uploads/cursors/{filename}"
+                            except Exception as e:
+                                logger.exception("[Cursor Error] Erro ao processar imagem: %s", e)
+                                flash("Erro ao processar a imagem. Certifique-se de que é uma imagem válida.", "error")
+                                return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+                    else:
+                        existing_cursor: str | None = None
+                        try:
+                            cur_res = bot.supabase.table("user_profiles") \
+                                .select("profile_cursor") \
+                                .eq("user_id", str(user_id)) \
+                                .eq("guild_id", str(guild_id)).execute()
+                            if cur_res.data:
+                                existing_cursor = cur_res.data[0].get("profile_cursor")
+                        except Exception as e:
+                            logger.exception("[Cursor Error] Falha ao ler cursor existente: %s", e)
+                        payload["profile_cursor"] = existing_cursor or "default"
+                else:
+                    payload["profile_cursor"] = "default"
+            else:
+                font = request.form.get("font", "Segoe UI Gras 700.ttf")
+                payload["font_style"] = font if font in _ALLOWED_FONTS else "Segoe UI Gras 700.ttf"
+
+            bot.supabase.table("user_profiles").upsert(payload, on_conflict="guild_id,user_id").execute()
+            flash("Perfil salvo com sucesso!", "success")
+            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+        except Exception as e:
+            if "duplicate key" in str(e).lower():
+                flash("Essa URL personalizada já está em uso. Escolha outra.", "error")
+            else:
+                logger.exception("Erro ao salvar perfil: %s", e)
+                flash(f"Erro ao salvar: {e}", "error")
+
+    perfil_res = bot.supabase.table("user_profiles").select("*") \
+        .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()
+    perfil_data = perfil_res.data[0] if perfil_res.data else {}
+
+    if "social_links" not in perfil_data or not isinstance(perfil_data["social_links"], dict):
+        perfil_data["social_links"] = {}
+
+    available_badges = []
+    try:
+        res_b = bot.supabase.table("user_badges").select("badge_name").eq("user_id", str(user_id)).execute()
+        available_badges = [b["badge_name"] for b in res_b.data] if res_b.data else []
+    except Exception:
+        pass
+
+    selected_badges = []
+    if perfil_data.get("selected_badges"):
+        selected_badges = [b.strip() for b in perfil_data["selected_badges"].split(",") if b.strip()]
+
+    stats = {"level": 1, "exp": 0, "rank_servidor": 1, "rank_semanal": 1, "streak": 0}
+    if guild_id == "global":
+        try:
+            res_global = bot.supabase.table("global_ranking").select("total_xp").eq("user_id", str(user_id)).execute()
+            if res_global.data:
+                stats["exp"] = res_global.data[0]["total_xp"]
+        except Exception:
+            pass
+    else:
+        try:
+            res_lvl = bot.supabase.table("user_levels").select("*") \
+                .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()
+            if res_lvl.data:
+                row = res_lvl.data[0]
+                stats["level"] = row.get("level", 1)
+                stats["exp"] = row.get("exp", 0)
+                stats["streak"] = row.get("streak", 0)
+        except Exception:
+            pass
+
+    template = (
+        "dashboard/profile_editor.html"
+        if guild_id == "global"
+        else "dashboard/profile_editor_server.html"
+    )
+
+    return render_template(
+        template,
+        perfil=perfil_data,
+        stats=stats,
+        user=user,
+        guild=guild_data,
+        premium_info=premium_info,
+        is_guild_premium=is_guild_premium,
+        can_edit_profile=can_edit_profile,
+        is_user_premium=is_user_premium,
+        available_badges=available_badges,
+        selected_badges=selected_badges,
+        active_page="profile",
+        title="Meu Perfil",
+        page_icon="user-cog",
+    )
+
+
+# ============================================================
+# Blog — CMS
+# ============================================================
+def _is_owner():
+    user = session.get("discord_user")
+    if not user:
+        return False
+    dono_id = os.getenv("BOT_OWNER_ID", "418195992605884427")
+    return str(user.get("id")) == str(dono_id)
+
+
+def _can_post():
+    if _is_owner():
+        return True
+    user = session.get("discord_user")
+    if not user:
+        return False
+    bot = _get_bot()
+    if not bot:
+        return False
+    try:
+        res = bot.supabase.table("blog_editors").select("user_id") \
+            .eq("user_id", str(user.get("id"))).execute()
+        return bool(res.data)
+    except Exception:
+        return False
+
+
+def _gerar_slug(texto):
+    texto = texto.lower()
+    texto = re.sub(r"[^a-z0-9]+", "-", texto)
+    return texto.strip("-")
+
+
+@web_bp.route("/admin/blog")
+def admin_blog():
+    if not _can_post():
+        return "Acesso Negado.", 403
+    bot = _get_bot()
+    if not bot:
+        return "Bot offline.", 500
+
+    res = bot.supabase.table("blog_posts").select("*").order("created_at", desc=True).execute()
+    posts = res.data or []
+    return render_template("admin_blog.html", posts=posts, is_owner=_is_owner())
+
+
+@web_bp.route("/admin/blog/novo", methods=["GET", "POST"])
+@web_bp.route("/admin/blog/editar/<post_id>", methods=["GET", "POST"])
+def admin_blog_editor(post_id=None):
+    if not _can_post():
+        return "Acesso Negado.", 403
+    bot = _get_bot()
+    if not bot:
+        return "Bot offline.", 500
+
+    post = None
+    if post_id:
+        res = bot.supabase.table("blog_posts").select("*").eq("id", post_id).execute()
+        if res.data:
+            post = res.data[0]
+
+        if post and not _is_owner() and str(post["author_id"]) != str(session["discord_user"]["id"]):
+            return "Você só pode editar seus próprios posts.", 403
+
+    if request.method == "POST":
+        if not _check_csrf():
+            return "Sessão expirada ou inválida.", 400
+
+        titulo = request.form.get("title", "").strip()
+        conteudo = request.form.get("content", "")
+        capa = request.form.get("cover_url", "").strip() or None
+        slug = _gerar_slug(titulo)
+
+        if not titulo or not slug:
+            return "O título é obrigatório.", 400
+
+        payload = {
+            "title": titulo, "slug": slug, "content": conteudo, "cover_url": capa,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        if not post_id:
+            # Só define o autor na criação: editar (ex.: o dono revisando o post
+            # de um redator) não deve "roubar" a autoria.
+            payload["author_id"] = session["discord_user"]["id"]
+
+        try:
+            if post_id:
+                bot.supabase.table("blog_posts").update(payload).eq("id", post_id).execute()
+            else:
+                bot.supabase.table("blog_posts").insert(payload).execute()
+            return redirect("/admin/blog")
+        except Exception as e:
+            logger.exception("[admin/blog] erro ao salvar post: %s", e)
+            return "Erro ao salvar o post. Verifique se já não existe um post com o mesmo título.", 500
+
+    return render_template("admin_editor.html", post=post)
+
+
+@web_bp.route("/admin/blog/deletar/<post_id>", methods=["POST"])
+def admin_blog_delete(post_id):
+    if not _can_post():
+        return "Acesso Negado.", 403
+    if not _check_csrf():
+        return "Sessão expirada ou inválida.", 400
+
+    bot = _get_bot()
+    if bot:
+        if not _is_owner():
+            res = bot.supabase.table("blog_posts").select("author_id").eq("id", post_id).execute()
+            if res.data and str(res.data[0]["author_id"]) != str(session["discord_user"]["id"]):
+                return "Você não tem permissão para apagar este post.", 403
+
+        bot.supabase.table("blog_posts").delete().eq("id", post_id).execute()
+    return redirect("/admin/blog")
+
+
+@web_bp.route("/admin/blog/redatores")
+def admin_blog_editors():
+    if not _is_owner():
+        return "Acesso Negado.", 403
+    bot = _get_bot()
+    if not bot:
+        return "Bot offline.", 500
+
+    res = bot.supabase.table("blog_editors").select("*").order("added_at", desc=True).execute()
+    return render_template("admin_editors.html", editors=res.data or [])
+
+
+@web_bp.route("/admin/blog/redatores/add", methods=["POST"])
+def admin_blog_editors_add():
+    if not _is_owner():
+        return "Acesso Negado.", 403
+    if not _check_csrf():
+        return "Sessão expirada.", 400
+
+    user_id = request.form.get("user_id", "").strip()
+    tag = request.form.get("tag", "Redator").strip() or "Redator"
+
+    if not user_id.isdigit():
+        return "ID inválido.", 400
+
+    bot = _get_bot()
+    if not bot:
+        return "Bot offline.", 500
+
+    username = "Desconhecido"
+    avatar_url = "https://cdn.discordapp.com/embed/avatars/0.png"
+    try:
+        user = _run_async(bot.fetch_user(int(user_id)))
+        if user:
+            username = user.global_name or user.name
+            avatar_url = user.display_avatar.url
+    except Exception as e:
+        logger.exception("[editors] Erro ao buscar user %s: %s", user_id, e)
+
+    payload = {
+        "user_id": user_id,
+        "username": username,
+        "avatar_url": avatar_url,
+        "tag": tag,
+    }
+
+    try:
+        bot.supabase.table("blog_editors").upsert(payload).execute()
+        return redirect("/admin/blog/redatores")
+    except Exception as e:
+        logger.exception("[admin/blog/editors] erro ao adicionar %s: %s", user_id, e)
+        return f"Erro ao adicionar: {e}", 500
+
+
+@web_bp.route("/admin/blog/redatores/remover/<user_id>", methods=["POST"])
+def admin_blog_editors_remove(user_id):
+    if not _is_owner():
+        return "Acesso Negado.", 403
+    if not _check_csrf():
+        return "Sessão expirada.", 400
+
+    bot = _get_bot()
+    if bot:
+        bot.supabase.table("blog_editors").delete().eq("user_id", user_id).execute()
+    return redirect("/admin/blog/redatores")
+
+
+# ============================================================
+# Blog — público
+# ============================================================
+@web_bp.route("/blog")
+def blog():
+    bot = _get_bot()
+    if not bot:
+        return render_template("blog.html", posts=[])
+
+    try:
+        res = bot.supabase.table("blog_posts") \
+            .select("title,slug,cover_url,created_at,author_id") \
+            .order("created_at", desc=True).limit(60).execute()
+        posts = res.data or []
+    except Exception as e:
+        # Banco fora do ar não deve derrubar a página inteira
+        logger.exception("[blog] erro ao listar posts: %s", e)
+        posts = []
+
+    for p in posts:
+        try:
+            dt = datetime.fromisoformat(p["created_at"].replace("Z", "+00:00"))
+            p["data_fmt"] = dt.strftime("%d/%m/%Y")
+        except Exception:
+            p["data_fmt"] = "Data Indefinida"
+
+        p["author_name"] = "PoinBot Team"
+        if p.get("author_id"):
+            try:
+                user = bot.get_user(int(p["author_id"]))
+                if user:
+                    p["author_name"] = user.global_name or user.name
+            except Exception:
+                pass
+
+    return render_template("blog.html", posts=posts)
+
+
+@web_bp.route("/api/blog/latest")
+def api_blog_latest():
+    bot = _get_bot()
+    if not bot:
+        return jsonify({"error": "bot_offline"}), 500
+
+    try:
+        res = bot.supabase.table("blog_posts") \
+            .select("title, slug, content, cover_url, created_at") \
+            .order("created_at", desc=True).limit(1).execute()
+
+        if not res.data:
+            return jsonify({"error": "no_posts"}), 404
+
+        post = res.data[0]
+
+        try:
+            dt = datetime.fromisoformat(post["created_at"].replace("Z", "+00:00"))
+            post["data_fmt"] = dt.strftime("%d/%m/%Y")
+        except Exception:
+            post["data_fmt"] = "Data Indefinida"
+
+        return jsonify(post), 200
+    except Exception as e:
+        logger.exception("[api/blog] erro: %s", e)
+        return jsonify({"error": "internal_error"}), 500
+
+
+@web_bp.route("/blog/<slug>")
+def ver_post(slug):
+    bot = _get_bot()
+    if not bot:
+        return render_template("404.html"), 404
+
+    res = bot.supabase.table("blog_posts").select("*").eq("slug", slug).execute()
+    if not res.data:
+        return render_template("404.html"), 404
+
+    post = res.data[0]
+    conteudo_com_emojis = parse_emojis(post["content"])
+    html_bruto = markdown.markdown(conteudo_com_emojis, extensions=["fenced_code", "tables", "nl2br"])
+    tags_permitidas = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "b", "i", "strong", "em", "ul", "ol", "li", "a", "img", "code", "pre", "blockquote", "table", "thead", "tbody", "tr", "th", "td", "br", "hr"]
+    atributos_permitidos = {
+        "a": ["href", "title", "target"],
+        "img": ["src", "alt", "title", "class"],
+        "code": ["class"]
+    }
+
+    post["html"] = bleach.clean(html_bruto, tags=tags_permitidas, attributes=atributos_permitidos, strip=True)
+
+    try:
+        dt = datetime.fromisoformat(post["created_at"].replace("Z", "+00:00"))
+        post["data_fmt"] = dt.strftime("%d/%m/%Y")
+    except Exception:
+        post["data_fmt"] = "Data Indefinida"
+
+    author_data = {
+        "name": "PoinBot Team",
+        "avatar": "https://cdn.discordapp.com/embed/avatars/0.png",
+        "post_count": 0,
+        "tag": "Membro",
+    }
+
+    if post.get("author_id"):
+        try:
+            res_editor = bot.supabase.table("blog_editors").select("*") \
+                .eq("user_id", str(post["author_id"])).execute()
+
+            if res_editor.data:
+                editor = res_editor.data[0]
+                author_data["name"] = editor.get("username") or author_data["name"]
+                author_data["avatar"] = editor.get("avatar_url") or author_data["avatar"]
+                author_data["tag"] = editor.get("tag") or author_data["tag"]
+            else:
+                user = bot.get_user(int(post["author_id"])) or _run_async(bot.fetch_user(int(post["author_id"])))
+                if user:
+                    author_data["name"] = user.global_name or user.name
+                    author_data["avatar"] = user.display_avatar.url
+
+            res_count = bot.supabase.table("blog_posts").select("id", count="exact") \
+                .eq("author_id", post["author_id"]).execute()
+            author_data["post_count"] = res_count.count if res_count.count else 0
+        except Exception as e:
+            logger.exception("[blog] erro ao buscar autor: %s", e)
+
+    post["author"] = author_data
+    return render_template("post.html", post=post)
+
+
+# ============================================================
+# Documentação
+# ============================================================
+@web_bp.route("/docs")
+@web_bp.route("/docs/<slug>")
+def docs(slug="inicio"):
+    raw = DOCS_DB.get(slug)
+    if not raw:
+        return render_template("404.html"), 404
+
+    page = {
+        "title": raw.get("title", ""),
+        "icon": raw.get("icon", ""),
+        "content": raw.get("content", ""),
+    }
+
+    html_content = markdown.markdown(page["content"], extensions=["fenced_code", "tables"])
+
+    keys = list(DOCS_DB.keys())
+    idx = keys.index(slug)
+
+    prev_page = None
+    next_page = None
+
+    if idx > 0:
+        prev_slug = keys[idx - 1]
+        prev_page = {"slug": prev_slug, "title": DOCS_DB[prev_slug].get("title", "")}
+
+    if idx < len(keys) - 1:
+        next_slug = keys[idx + 1]
+        next_page = {"slug": next_slug, "title": DOCS_DB[next_slug].get("title", "")}
+
+    return render_template(
+        "docs.html",
+        page=page,
+        html_content=html_content,
+        prev_page=prev_page,
+        next_page=next_page,
+        current_slug=slug,
+    )
+
+
+# ============================================================
+# Erros
+# ============================================================
+@web_bp.app_errorhandler(404)
+def _err_404(e):
+    if request.path.startswith("/internal/") or request.path.startswith("/api/"):
+        return jsonify({"error": "not_found"}), 404
+    return render_template("404.html"), 404
+
+
+@web_bp.app_errorhandler(500)
+def _err_500(e):
+    if request.path.startswith("/internal/") or request.path.startswith("/api/"):
+        return jsonify({"error": "internal_error"}), 500
+    return render_template("500.html"), 500
+
+
+@web_bp.app_errorhandler(502)
+def _err_502(e):
+    if request.path.startswith("/internal/") or request.path.startswith("/api/"):
+        return jsonify({"error": "bad_gateway"}), 502
+    return render_template("502.html"), 502

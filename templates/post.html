@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% set otter_emoji = "wave" %}
+{% block title %}{{ post.title }} — PoinBot{% endblock %}
+{% block content %}
+
+<section class="section" style="max-width: 1100px; padding-top: 40px; margin: 0 auto;">
+  <a href="/blog" style="color: var(--muted); font-size: 0.9rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 30px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--muted)'">
+    <i data-lucide="arrow-left" style="width: 16px;"></i> Voltar para o Blog
+  </a>
+
+  <div class="post-layout">
+    
+    <!-- Sidebar do Autor -->
+    <aside class="post-sidebar">
+      <img src="{{ post.author.avatar }}" alt="Avatar de {{ post.author.name }}" width="100" height="100" loading="lazy" decoding="async" style="width: 100px; height: 100px; border-radius: 50%; border: 3px solid var(--primary); box-shadow: 0 0 20px rgba(240,135,66,0.2); object-fit: cover; margin-bottom: 15px;">
+      <h3 style="margin: 0 0 5px; color: var(--text); font-size: 1.2rem;">{{ post.author.name }}</h3>
+      
+      <div style="display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 20px;">
+        {% for tag in post.author.tag.split(',') %}
+          <span style="background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: bold;">{{ tag.strip() }}</span>
+        {% endfor %}
+      </div>
+
+      <div style="border-top: 1px solid var(--border); padding-top: 15px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+          <span style="color: var(--muted);">Membro desde:</span>
+          <span style="color: var(--text); font-weight: 600;">{{ post.author.staff_since or "2024" }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+          <span style="color: var(--muted);">Publicações:</span>
+          <span style="color: var(--text); font-weight: 600;">{{ post.author.post_count }}</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Conteúdo do Post -->
+    <main class="post-content">
+      
+      {% if post.cover_url %}
+        <img src="{{ post.cover_url }}" alt="Capa do post: {{ post.title }}" width="800" height="300" loading="lazy" decoding="async" style="width: 100%; height: 300px; object-fit: cover; border-radius: 12px; margin-bottom: 30px; border: 1px solid var(--border);">
+      {% endif %}
+      
+      <h1 style="margin: 0 0 15px; font-size: 2.5rem; color: var(--text); line-height: 1.2;">{{ post.title }}</h1>
+      
+      <div style="color: var(--muted); font-size: 0.9rem; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        Publicado em {{ post.data_fmt }} por <strong>{{ post.author.name }}</strong>
+      </div>
+
+      <div class="markdown-body" style="color: #dbdee1; line-height: 1.7; font-size: 1.05rem;">
+        {{ post.html | safe }}
+      </div>
+    </main>
+    
+  </div>
+</section>
+
+<style>
+  /* Layout responsivo do post */
+  .post-layout { display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: start; }
+  .post-sidebar { position: sticky; top: 100px; background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 30px; text-align: center; }
+  .post-content { background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 40px; min-width: 0; }
+
+  @media (max-width: 900px) {
+    .post-layout { grid-template-columns: 1fr; gap: 20px; }
+    .post-sidebar { position: static; display: flex; align-items: center; text-align: left; padding: 20px; gap: 20px; flex-wrap: wrap; }
+    .post-sidebar img { width: 60px !important; height: 60px !important; margin-bottom: 0 !important; }
+    .post-content { padding: 24px; }
+    .post-content h1 { font-size: 1.8rem !important; }
+  }
+
+  .markdown-body h1, .markdown-body h2, .markdown-body h3 { color: var(--text); margin-top: 1.5em; }
+  .markdown-body p { margin-bottom: 1em; }
+  .markdown-body a { color: var(--primary); text-decoration: underline; }
+  .markdown-body img { max-width: 100%; border-radius: 8px; margin: 20px 0; }
+  .markdown-body pre { background: var(--bg-2); padding: 15px; border-radius: 8px; border: 1px solid var(--border); overflow-x: auto; }
+  .markdown-body code { background: var(--bg-2); padding: 2px 6px; border-radius: 4px; color: var(--honey); font-family: monospace; }
+  .markdown-body blockquote { border-left: 4px solid var(--primary); padding-left: 15px; color: var(--muted); margin-left: 0; background: var(--primary-soft); padding: 10px 15px; border-radius: 0 8px 8px 0; }
+  .markdown-body table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.95rem; }
+  .markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: 10px; text-align: left; }
+  .markdown-body th { background: var(--bg-2); color: var(--text); font-weight: 700; }
+  .markdown-body tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  
+  .discord-emoji {
+    height: 1.3em;
+    width: auto;
+    vertical-align: middle;
+    display: inline-block;
+    margin: 0 2px;
+    transform: translateY(-2px);
+  }
+</style>
+
+{% endblock %}

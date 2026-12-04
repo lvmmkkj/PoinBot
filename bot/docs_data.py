@@ -1,0 +1,374 @@
+# bot/docs_data.py
+"""Documentação oficial do PoinBot — PT-BR."""
+
+DOCS_DB = {
+    "inicio": {
+        "title": "Documentação Oficial",
+        "icon": "🦦",
+        "content": """
+Bem-vindo à documentação oficial do **PoinBot**, a lontra mais inteligente e fofinha do Discord.
+
+O Poin foi desenvolvido para transformar a sua comunidade em um ambiente altamente engajado, contando com um sistema robusto de níveis, economia dinâmica, rastreamento de voz, AutoMod inteligente e ferramentas administrativas modernas.
+
+### 🚀 Começando Rápido
+
+Se você acabou de adicionar o bot, siga estes passos para configurar tudo em menos de 2 minutos:
+
+1. **Adicione o bot:** Certifique-se de que o cargo do **PoinBot** está no topo da hierarquia do seu servidor.
+2. **Configure os Logs:** Use o comando `/logs` para criar canais de auditoria (moderação, mensagens, membros).
+3. **Painel de Controle:** Use `/painel` no Discord ou acesse o novo **Dashboard Web** no nosso site para ajustar XP, economia, AutoMod e muito mais.
+
+> **💡 Dica de Ouro:** O Poin é 100% baseado em *Slash Commands* (`/`). Digite `/` no chat do seu servidor para ver todos os comandos disponíveis.
+        """,
+    },
+    "primeiros-passos": {
+        "title": "Primeiros Passos",
+        "icon": "⚡",
+        "content": """
+Para que o bot funcione perfeitamente no seu servidor, siga este guia básico de configuração.
+
+### 1. Permissões Essenciais
+O Poin precisa de permissões para gerenciar cargos, enviar mensagens e moderar membros. O ideal é dar a permissão de **Administrador** (já inclusa no link de convite) ou garantir que o cargo do bot esteja acima dos cargos dos membros.
+
+### 2. Configuração Inicial Rápida
+Recomendamos que você faça a configuração inicial usando o nosso assistente automático:
+- Digite `/setup` no chat. O bot vai criar cargos de nível, canais de log e configurar o básico para você.
+- Ou use o painel interativo `/painel` para ajustar cada detalhe manualmente.
+
+### 3. Canais de Log
+Mantenha seu servidor seguro e auditável configurando os logs. Use `/logs` e defina onde o bot enviará avisos de:
+
+- Punições (Bans, Kicks, Warnings).
+- Mensagens apagadas e editadas.
+- Entradas e saídas de membros.
+- Ações do AutoMod.
+        """,
+    },
+    "moderacao": {
+        "title": "Moderação & AutoMod",
+        "icon": "🛡️",
+        "content": """
+Mantenha a ordem no servidor com comandos rápidos e eficientes. O Poin respeita rigorosamente a hierarquia de cargos: **você não pode punir alguém com cargo maior ou igual ao seu.**
+
+### AutoMod
+O Poin conta com um sistema automático de segurança para proteger seu servidor contra links maliciosos, spam e phishing. Você pode configurar as regras de punição automáticas diretamente pelo **Dashboard Web** (aba AutoMod).
+
+---
+
+### /banir e /desbanir
+Bane permanentemente um membro do servidor ou remove o banimento de um usuário pelo ID.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro/user_id` | Membro/Texto | ✅ | O alvo da punição ou o ID do banido. |
+| `motivo` | Texto | ❌ | Motivo registrado nos logs. |
+
+---
+
+### /expulsar
+Expulsa um membro do servidor (ele pode voltar por convite).
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro` | Membro | ✅ | Quem será expulso. |
+| `motivo` | Texto | ❌ | Motivo registrado nos logs. |
+
+---
+
+### /silenciar e /desilenciar
+Aplica ou remove um timeout (castigo temporário). O membro não pode falar, reagir ou entrar em calls.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro` | Membro | ✅ | Quem será silenciado/liberado. |
+| `minutos` | Número | ✅ | Duração do castigo (Máx: 40320 min). |
+| `motivo` | Texto | ❌ | Motivo do castigo. |
+
+---
+
+### /advertir e /advertencias
+Aplica uma advertência formal (warn) e envia uma DM ao membro, ou mostra o histórico de advertências de um usuário.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro` | Membro | ✅ | O alvo da advertência/consulta. |
+| `motivo` | Texto | ✅ | Descrição clara do ocorrido (Apenas para /advertir). |
+
+---
+
+### /remover-infracao
+Remove uma infração (Warn, Kick, Ban) do banco de dados usando o ID numérico dela.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `id_infracao` | Número | ✅ | O ID da infração mostrada no histórico. |
+
+---
+
+### /limpar
+Apaga mensagens do canal em massa. Pode filtrar por autor.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `quantidade` | Número | ✅ | De 1 a 100 mensagens. |
+| `usuario` | Membro | ❌ | Se informado, apaga só as mensagens deste usuário. |
+
+---
+
+### /bloquear-canal e /desbloquear-canal
+Tranca ou destranca o canal atual para o cargo @everyone, impedindo ou permitindo que todos enviem mensagens.
+
+---
+
+### /modolento
+Define o slowmode (modo lento) do canal, limitando o envio de mensagens.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `segundos` | Número | ✅ | 0 desliga. Máx 21600 (6h). |
+
+---
+
+### 🚨 Ações em Massa
+Punições aplicadas a vários usuários de uma só vez (requer IDs separados por vírgula).
+
+- **/massban** `membros:` `motivo:` — Bane múltiplos usuários.
+- **/masskick** `membros:` `motivo:` — Expulsa múltiplos usuários.
+- **/massmute** `membros:` `minutos:` `motivo:` — Silencia múltiplos usuários.
+- **/massrole** `acao:` `cargo:` `membros:` — Adiciona/remove um cargo de vários membros.
+
+---
+
+### /modlogs
+Mostra o histórico de ações de moderação que um staff aplicou.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `staff` | Membro | ✅ | O moderador a ser auditado. |
+
+        """,
+    },
+    "economia": {
+        "title": "Economia & Loja",
+        "icon": "💰",
+        "content": """
+O Poin possui um sistema de economia completo para recompensar a atividade e o engajamento dos seus membros!
+
+### /saldo
+Verifica quantas moedas você tem no servidor.
+
+### /daily
+Resgata a sua recompensa diária de moedas. O valor e o tempo de recarga (cooldown) são configuráveis pelos administradores.
+
+### /trabalhar
+Envia seu personagem para trabalhar e ganhar moedas. Possui um tempo de espera (cooldown) entre um trabalho e outro.
+
+### /pagar
+Transfere moedas para outro membro. **Atenção:** O bot cobra uma taxa de 5% por transferência (dreno econômico).
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro` | Membro | ✅ | Quem vai receber. |
+| `valor` | Número | ✅ | Quantidade de moedas a enviar. |
+
+---
+
+### 🛒 Loja do Servidor
+Os administradores podem configurar uma loja personalizada via **Dashboard Web**.
+
+- **/loja** — Abre o menu interativo da loja. Os membros podem gastar moedas para comprar cargos, itens e vantagens.
+- **/inventario** — Veja todos os itens que você já comprou no servidor.
+
+---
+
+### Gráficos de Economia
+Acompanhe a inflação, os membros mais ricos e o fluxo de moedas do seu servidor através dos gráficos interativos no **Dashboard Web**.
+        """,
+    },
+    "niveis-xp": {
+        "title": "Níveis, XP & Perfil",
+        "icon": "📊",
+        "content": """
+O coração do PoinBot. Recompense seus membros por participarem ativamente do servidor.
+
+### /perfil ver
+Mostra o perfil completo de um membro em formato de embed (nível, XP, ranking, badges).
+
+### /perfil rank
+Gera o card visual do seu rank em formato de imagem (PNG) altamente personalizável.
+
+> **💎 Premium:** Se você é o comprador do Premium no servidor, o card usa suas cores, fonte, moldura e fundo personalizados automaticamente. Para alterar, use os comandos abaixo (ou o Dashboard Web).
+
+### Comandos de Personalização (Premium)
+- `/perfil bio` — Altera sua biografia.
+- `/perfil badge` — Escolhe até 3 insígnias para exibir.
+- `/perfil cor` — Altera a cor principal do card (ex: `#FF5733`).
+- `/perfil fonte` — Altera a fonte do texto no card.
+- `/perfil moldura` — Adiciona uma moldura estilizada no avatar.
+- `/perfil opacidade` — Muda a transparência do plano de fundo.
+- `/perfil plano-de-fundo` — Define uma imagem de fundo (galeria ou URL própria).
+
+---
+
+### /lideres
+Mostra o ranking dos membros mais ativos do servidor (Top 10).
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `tipo` | Escolha | ❌ | Chat · Voz (Premium) · Semanal · Global |
+
+---
+
+### ⚙️ Comandos de Administração (XP)
+Estes comandos pertencem ao grupo `/xp` e exigem permissão de Admin ou PoinMod.
+
+- **/xp dar** `membro:` `nivel:` — Define manualmente o nível exato de um membro (não altera o XP).
+- **/xp modificar** `acao:` `quantidade:` `membro:` — Adiciona ou remove XP de um membro.
+- **/xp resetar** `membro:` `confirmar:` — Reseta o XP de um membro. Se deixar o membro vazio e colocar `confirmar:True`, reseta o servidor **inteiro** (irreversível).
+
+---
+
+### 🌐 Perfil Público (Bio-link)
+Compartilhe seu perfil com o mundo! Através do **Dashboard Web**, você pode gerar o seu link exclusivo (ex: `poinbot.xyz/perfil/seu-nome`) e personalizar sua página pública com suas cores e conquistas. *(Exclusivo para o comprador do Premium no servidor)*.
+        """,
+    },
+    "configuracoes": {
+        "title": "Configurações & Web",
+        "icon": "⚙️",
+        "content": """
+Aqui você encontra como configurar todos os recursos do **PoinBot**.
+
+### 🎛️ Dashboard Web
+A forma mais moderna e visual de configurar o bot! Acesse o site para gerenciar seus servidores. Pelo Dashboard, você pode:
+- Criar a **Embed de Level Up** (com autor, thumbnail, imagem, fields, etc).
+- Editar o **Perfil Público** (exclusivo Premium).
+- Ver **Gráficos** de atividade, economia e níveis.
+- Configurar o **AutoMod**, Logs e a **Loja de Economia**.
+
+---
+
+### /painel
+O painel interativo no Discord. Ele abre um menu com botões onde você pode alterar as configurações básicas de XP, cooldowns, cargos de nível, multiplicadores e sistema de voz.
+
+### /setup
+Cria automaticamente cargos padrão, canais de logs e configurações base para o seu servidor. Ideal para quem está começando.
+
+### /logs
+Configure os canais de auditoria do servidor. Você pode separar os logs por categoria:
+- 🛡️ Moderação · ✏️ Mensagens · 👥 Membros · ⚙️ Servidor · 📊 Níveis · 🔊 Voz
+
+### /setxp e /setcooldown
+- `/setxp` `minimo:` `maximo:` — Define a quantidade de XP dada por mensagem.
+- `/setcooldown` `segundos:` — Tempo de espera entre mensagens que dão XP.
+
+### /setanuncio
+Configura o visual do anúncio de level up.
+- `estilo:` Escolha entre Moderno (Components V2), Embed Clássico ou Texto Puro.
+- `cor:` Define a cor em HEX.
+- `imagem:` URL de uma imagem de fundo (banner).
+- `mostrar_avatar:` Se deve mostrar o avatar do usuário no anúncio.
+
+### /setmensagem
+Abre um Modal para você digitar o **Título** e a **Mensagem** customizada do level up (usando variáveis como `{mention}`, `{level}`, `{username}`).
+
+### /autorole
+Define o cargo automático que todos ganham ao entrar.
+- `/autorole definir` · `/autorole remover` · `/autorole ver`
+
+### /listanegra
+Abre o painel visual para bloquear XP para membros com cargos específicos (ex: @Muted, @Bot) ou em canais específicos.
+
+### /travas
+Bloqueie comandos em canais específicos. O painel `/travas painel` é a forma mais fácil de gerenciar. Você também pode usar subcomandos como `/travas adicionar` e `/travas listar`.
+
+### /verconfig e /resetconfig
+Mostram ou resetam toda a configuração atual do servidor (XP, cooldown, boosters, etc). Ação irreversível.
+        """,
+    },
+    "utilidades": {
+        "title": "Utilidades",
+        "icon": "🛠️",
+        "content": """
+Comandos gerais para consultar informações e facilitar o dia a dia.
+
+> **Nota:** Todos os comandos de informação agora estão agrupados sob o comando `/info`.
+
+### /info bot
+Mostra informações técnicas do bot (ping, uptime, servidores, memória).
+
+### /info user
+Mostra informações detalhadas de um usuário (ID, datas, cargos, nível, XP).
+
+### /info server
+Mostra informações do servidor atual (dono, criação, boosts, canais, emojis).
+
+### /info avatar
+Mostra o avatar de um usuário em alta resolução (1024x1024) com link de download.
+
+### /info emoji
+Mostra detalhes e link de download de um emoji customizado.
+
+### /info suporte e /info convite
+Receba o link do servidor oficial de suporte ou o link para adicionar o PoinBot em outros servidores.
+
+### /info votar
+Recebe o link para votar no bot no top.gg e ganhar recompensas.
+
+---
+
+### /ajuda
+Abre a central de ajuda interativa no Discord com menus e botões.
+Se você quiser ajuda específica, use `/ajuda comando: banir`.
+
+### /afk
+Marca você como ausente. O bot responderá automaticamente se te marcarem.
+- `/afk motivo: Estudando` ou `/afk todos_os_servidores: True`
+
+### /bug
+Reporta um bug direto para a equipe de desenvolvimento.
+
+### /testar-entrada
+**[Admin]** Simula a mensagem de boas-vindas no canal atual para você testar como ela fica.
+        """,
+    },
+    "premium": {
+        "title": "Premium",
+        "icon": "👑",
+        "content": """
+O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você ajuda a manter o bot online e garante vantagens para a sua comunidade e para você.
+
+### Vantagens Exclusivas
+
+| Recurso | Grátis | Premium |
+| :--- | :---: | :---: |
+| Sistema de XP por texto | ✅ | ✅ |
+| Cargos por Nível | ✅ | ✅ |
+| **XP por Voz** (Servidor) | ❌ | ✅ |
+| **Multiplicadores** (Servidor) | ❌ | ✅ |
+| **Ranking de Voz** (Servidor) | ❌ | ✅ |
+| **Personalização de Perfil** (Comprador) | ❌ | ✅ |
+| **Perfil Público / Bio-link** (Comprador) | ❌ | ✅ |
+
+> **⚠️ Importante:** Os recursos de *XP por Voz, Multiplicadores e Ranking* são aplicados para **todos os membros do servidor**. Já os recursos de *Personalização de Perfil e Perfil Público* são exclusivos para o **comprador do Premium**.
+
+### Comandos Premium
+
+- **/premium status** — Verifica o status do Premium no servidor.
+- **/premium comprar** — Gera o link/QR Code de pagamento do Mercado Pago (Pagamento Único e Vitalício).
+
+### Multiplicadores (Para todos os membros)
+
+- `/setmult` `valor:` — Multiplica TODO o XP do servidor (ex: `2.0`).
+- `/boost cargo` `cargo:` `valor:` — Membros com o cargo específico ganham mais XP.
+- `/boost canal` `canal:` `valor:` — Mensagens em um canal específico valem mais XP.
+- Para remover: use `/boost remover-cargo` ou `/boost remover-canal`.
+
+### Sistema de Voz (Para todos os membros)
+
+- `/setvoz` `ativado:True` — Ativa o rastreamento de XP em canais de voz.
+- `/setvoz` `multiplicador:5` `min_usuarios:3` — 5 XP por minuto, apenas se tiver 3+ pessoas na call.
+
+> 💳 **R$ 15,00 (Pagamento Único e Vitalício por servidor)** · Ative via `/premium comprar` ou pelo [site](/premium).
+        """,
+    },
+}

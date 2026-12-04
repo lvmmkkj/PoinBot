@@ -1,0 +1,508 @@
+# cogs/config/quick.py
+"""Comandos rápidos de configuração (um comando por ajuste)."""
+import logging
+import re
+
+import discord
+from discord import app_commands
+from discord.app_commands import locale_str
+from discord.ext import commands
+
+from utils import embeds
+from utils.checks import is_admin_or_poinmod
+from cogs.config.settings import LevelUpTextModal
+
+logger = logging.getLogger(__name__)
+
+_HEX_RE = re.compile(r"^#?[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?$")
+
+
+def _normalize_stack(raw) -> str:
+    """Normaliza stack_roles pra 'acumular' ou 'substituir'."""
+    if isinstance(raw, bool):
+        return "acumular" if raw else "substituir"
+    txt = str(raw or "substituir").strip().lower()
+    return "acumular" if txt in ("acumular", "acum", "true", "1") else "substituir"
+
+
+def _escape_codeblock(text: str) -> str:
+    """Evita que backticks quebrem o bloco ``` ``` do embed."""
+    return str(text or "").replace("```", "'''")
+
+
+def _valid_url(url: str | None) -> bool:
+    if not url:
+        return True
+    url = url.strip()
+    if not url:
+        return True
+    return url.startswith(("http://", "https://"))
+
+
+def _embed_config(guild: discord.Guild, cfg: dict, is_premium: bool, lang=None) -> discord.Embed:
+    emoji_prem = "💎" if is_premium else "🔓"
+    emb = discord.Embed(
+        title="⚙️ Configurações Atuais do Servidor",
+        color=embeds.PRIMARY if is_premium else embeds.NEUTRAL,
+    )
+    if guild.icon:
+        emb.set_thumbnail(url=guild.icon.url)
+
+    emb.add_field(name="⚡ Intervalo de XP", value=f"`{cfg.get('min_xp', 15)} - {cfg.get('max_xp', 25)}`", inline=True)
+    emb.add_field(name="⏱️ Cooldown", value=f"`{cfg.get('cooldown', 60)}s`", inline=True)
+
+    ch = cfg.get("announce_channel")
+    modo = cfg.get("announce_mode", "atual")
+    canal_str = f"<#{ch}>" if ch and str(ch).isdigit() else f"`{modo}`"
+    emb.add_field(name="📢 Canal de Anúncio", value=canal_str, inline=True)
+
+    estilo_raw = cfg.get("announce_type", "embed")
+    if estilo_raw == "modern":
+        estilo = "✨ Moderno (V2)"
+    elif estilo_raw == "embed":
+        estilo = "🖼️ Embed Clássico"
+    else:
+        estilo = "📝 Texto Puro"
+
+    emb.add_field(name="🎨 Estilo", value=f"`{estilo}`", inline=True)
+    emb.add_field(name="🌈 Cor", value=f"`{cfg.get('announce_color', '#F08742')}`", inline=True)
+
+    titulo = _escape_codeblock(cfg.get("announce_title", "🎉 Level Up!"))
+    msg_txt = _escape_codeblock(cfg.get("announce_message", "Parabéns {mention}, nível {level}!"))
+    emb.add_field(name="📝 Título", value=f"```{titulo}```", inline=False)
+    emb.add_field(name="💬 Mensagem", value=f"```{msg_txt}```", inline=False)
+
+    jr = cfg.get("join_role_id")
+    autorole = f"<@&{jr}>" if jr and jr != "Nenhum" else "`Nenhum`"
+    emb.add_field(name="🤖 Cargo ao Entrar (Autorole)", value=autorole, inline=True)
+
+    stack_txt = "Acumular" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Substituir"
+    emb.add_field(name="👥 Cargos de Nível", value=f"`{stack_txt}`", inline=True)
+
+    emb.add_field(name="📊 Sistema Semanal", value="Ativado" if cfg.get("weekly_system") else "Desativado", inline=True)
+    emb.add_field(name=f"{emoji_prem} Multiplicador Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
+    emb.add_field(name=f"{emoji_prem} Sistema de Voz", value="Ativado" if cfg.get("voice_enabled") else "Desativado", inline=True)
+    emb.add_field(name=f"{emoji_prem} Multiplicador de Voz", value=f"`{cfg.get('voice_multiplier', 1.0)}x`", inline=True)
+
+    br = len(cfg.get("role_boosters") or [])
+    bc = len(cfg.get("channel_boosters") or [])
+    bl_r = len(cfg.get("blacklisted_roles") or [])
+    bl_t = len(cfg.get("blacklisted_text_channels") or [])
+    bl_v = len(cfg.get("blacklisted_voice_channels") or [])
+
+    emb.add_field(name="🎁 Boosters", value=f"Cargos: `{br}` · Canais: `{bc}`", inline=True)
+    emb.add_field(name="🚫 Blacklists", value=f"Cargos: `{bl_r}` · Textos: `{bl_t}` · Voz: `{bl_v}`", inline=True)
+    return emb
+
+
+class ResetConfigView(discord.ui.View):
+    def __init__(self, author_id: int, lang=None):
+        super().__init__(timeout=60)
+        self.author_id = author_id
+        self.lang = lang
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                embed=embeds.error("Este painel não pertence a você."),
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(label="Confirmar Reset", style=discord.ButtonStyle.danger, emoji="⚠️")
+    async def confirm(self, interaction, button):
+        cog = interaction.client.get_cog("QuickConfig")
+        if not interaction.guild:
+            return await interaction.response.send_message(
+                embed=embeds.error("Só em servidores."), ephemeral=True,
+            )
+        try:
+            await cog.db.delete_guild_settings(str(interaction.guild.id))
+        except Exception as e:
+            logger.exception(
+                "ResetConfigView.confirm | delete_guild_settings falhou guild=%s: %s",
+                interaction.guild.id, e,
+            )
+            return await interaction.response.edit_message(
+                embed=embeds.error("Não foi possível resetar as configurações."),
+                view=None,
+            )
+        await interaction.response.edit_message(
+            embed=embeds.success("Todas as configurações do servidor foram resetadas para o padrão."),
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction, button):
+        await interaction.response.edit_message(
+            embed=embeds.info("Ação cancelada."), view=None,
+        )
+
+
+class QuickConfig(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.db = bot.db
+
+    @app_commands.command(name="setxp", description=locale_str("[Admin] XP min/max por mensagem.", en="[Admin] Min/max XP per message."))
+    @app_commands.describe(
+        minimo=locale_str("XP mínimo por mensagem (1-200)", en="Minimum XP (1-200)"),
+        maximo=locale_str("XP máximo por mensagem (1-200)", en="Maximum XP (1-200)"),
+    )
+    @app_commands.check(is_admin_or_poinmod)
+    async def setxp(self, interaction, minimo: int, maximo: int):
+        if not (1 <= minimo <= 200) or not (1 <= maximo <= 200):
+            return await interaction.response.send_message(
+                embed=embeds.error("Os valores devem estar entre 1 e 200."),
+                ephemeral=True,
+            )
+        if minimo > maximo:
+            return await interaction.response.send_message(
+                embed=embeds.error("O XP mínimo não pode ser maior que o máximo."),
+                ephemeral=True,
+            )
+
+        await self.db.upsert_guild_settings(
+            str(interaction.guild.id), {"min_xp": minimo, "max_xp": maximo},
+        )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Intervalo de XP por mensagem atualizado para **{minimo} - {maximo}**."),
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="setcooldown", description=locale_str("[Admin] Cooldown entre mensagens.", en="[Admin] Cooldown between messages."))
+    @app_commands.describe(segundos=locale_str("Segundos (2-3600)", en="Seconds (2-3600)"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def setcooldown(self, interaction, segundos: int):
+        if not (2 <= segundos <= 3600):
+            return await interaction.response.send_message(
+                embed=embeds.error("O cooldown deve estar entre 2 e 3600 segundos."),
+                ephemeral=True,
+            )
+
+        await self.db.upsert_guild_settings(
+            str(interaction.guild.id), {"cooldown": segundos},
+        )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Cooldown entre mensagens definido para **{segundos} segundos**."),
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="setcanal", description=locale_str("[Admin] Canal de anúncio de level up.", en="[Admin] Level-up announcement channel."))
+    @app_commands.describe(canal=locale_str("Canal", en="Channel"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def setcanal(self, interaction, canal: discord.TextChannel):
+        await self.db.upsert_guild_settings(
+            str(interaction.guild.id),
+            {"announce_channel": str(canal.id), "announce_mode": "canal"},
+        )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Canal de anúncios de level up definido para {canal.mention}."),
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="setmensagem", description=locale_str("[Admin] Edita o título e a mensagem de level up via Modal.", en="[Admin] Edit level up via Modal."))
+    @app_commands.check(is_admin_or_poinmod)
+    async def setmensagem(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return await interaction.response.send_message(
+                embed=embeds.error("Só em servidores."), ephemeral=True,
+            )
+        gid = str(interaction.guild.id)
+        cfg = await self.db.get_guild_settings(gid)
+        titulo = cfg.get("announce_title", "🎉 Level Up!")
+        msg = cfg.get("announce_message", "Parabéns {mention}, você avançou para o nível {level}!")
+        await interaction.response.send_modal(LevelUpTextModal(self, gid, titulo, msg))
+
+    @app_commands.command(name="setanuncio", description=locale_str("[Admin] Configura o visual do Level Up.", en="[Admin] Configures the Level Up visual."))
+    @app_commands.describe(
+        estilo=locale_str("Estilo da mensagem", en="Message style"),
+        cor=locale_str("Cor em HEX (ex: #F08742)", en="HEX Color"),
+        imagem=locale_str("URL de uma imagem de fundo", en="Background image URL"),
+        mostrar_avatar=locale_str("Mostrar o avatar?", en="Show avatar?"),
+    )
+    @app_commands.choices(estilo=[
+        app_commands.Choice(name="✨ Moderno (Components V2)", value="modern"),
+        app_commands.Choice(name="🖼️ Embed Clássico", value="embed"),
+        app_commands.Choice(name="📝 Texto Puro", value="text"),
+    ])
+    @app_commands.check(is_admin_or_poinmod)
+    async def setanuncio(
+        self, interaction: discord.Interaction,
+        estilo: app_commands.Choice[str] = None,
+        cor: str = None, imagem: str = None,
+        mostrar_avatar: bool = None,
+    ):
+        if not interaction.guild:
+            return await interaction.response.send_message(
+                embed=embeds.error("Este comando só pode ser usado em servidores."),
+                ephemeral=True,
+            )
+
+        payload = {}
+        if estilo:
+            payload["announce_type"] = estilo.value
+
+        if cor:
+            cor = cor.strip()
+            if not _HEX_RE.match(cor):
+                return await interaction.response.send_message(
+                    embed=embeds.error(
+                        "Cor HEX inválida! Use `#F08742` (6 dígitos) ou `#F08` (3 dígitos)."
+                    ),
+                    ephemeral=True,
+                )
+            if not cor.startswith("#"):
+                cor = "#" + cor
+            payload["announce_color"] = cor.upper()
+
+        if imagem is not None:
+            imagem = (imagem or "").strip()
+            if imagem and not _valid_url(imagem):
+                return await interaction.response.send_message(
+                    embed=embeds.error(
+                        "A URL da imagem deve começar com `http://` ou `https://`."
+                    ),
+                    ephemeral=True,
+                )
+            payload["announce_image"] = imagem or None
+
+        if mostrar_avatar is not None:
+            payload["announce_show_avatar"] = mostrar_avatar
+
+        if not payload:
+            return await interaction.response.send_message(
+                embed=embeds.error("Forneça pelo menos um parâmetro para atualizar."),
+                ephemeral=True,
+            )
+
+        await self.db.upsert_guild_settings(str(interaction.guild.id), payload)
+        await interaction.response.send_message(
+            embed=embeds.success(
+                "Configurações Visuais do Level Up atualizadas!\n"
+                "Use `/setmensagem` para editar o Título e o Texto."
+            ),
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="setmult", description=locale_str("[Premium] Multiplicador global de XP.", en="[Premium] Global XP multiplier."))
+    @app_commands.describe(valor=locale_str("Multiplicador (0.1–10.0)", en="Multiplier (0.1–10.0)"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def setmult(self, interaction, valor: float):
+        if not await self.db.is_premium(str(interaction.guild.id)):
+            return await interaction.response.send_message(
+                embed=embeds.error("Este recurso requer um servidor **Premium**."),
+                ephemeral=True,
+            )
+        if not (0.1 <= valor <= 10.0):
+            return await interaction.response.send_message(
+                embed=embeds.error("O multiplicador deve estar entre 0.1 e 10.0."),
+                ephemeral=True,
+            )
+
+        await self.db.upsert_guild_settings(
+            str(interaction.guild.id), {"xp_multiplier": valor},
+        )
+        await interaction.response.send_message(
+            embed=embeds.success(f"Multiplicador global de XP definido para **{valor}x**."),
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="setvoz", description=locale_str("[Premium] Configura XP por voz.", en="[Premium] Configures voice XP."))
+    @app_commands.describe(
+        ativado=locale_str("Liga/desliga", en="Enable/disable"),
+        multiplicador=locale_str("XP por minuto (0.1-100.0)", en="XP per minute"),
+        min_usuarios=locale_str("Mínimo de pessoas na call (1-10)", en="Min people"),
+    )
+    @app_commands.check(is_admin_or_poinmod)
+    async def setvoz(
+        self, interaction: discord.Interaction,
+        ativado: bool = None,
+        multiplicador: float = None,
+        min_usuarios: int = None,
+    ):
+        if not await self.db.is_premium(str(interaction.guild.id)):
+            return await interaction.response.send_message(
+                embed=embeds.error("Este recurso requer um servidor **Premium**."),
+                ephemeral=True,
+            )
+
+        payload, msgs = {}, []
+
+        if ativado is not None:
+            payload["voice_enabled"] = ativado
+            msgs.append(f"Status: **{'Ativado' if ativado else 'Desativado'}**")
+
+        if multiplicador is not None:
+            if not (0.1 <= multiplicador <= 100.0):
+                return await interaction.response.send_message(
+                    embed=embeds.error(
+                        "O multiplicador de voz deve estar entre 0.1 e 100.0 XP/min."
+                    ),
+                    ephemeral=True,
+                )
+            payload["voice_multiplier"] = float(multiplicador)
+            msgs.append(f"XP por minuto: **{multiplicador}**")
+
+        if min_usuarios is not None:
+            if not (1 <= min_usuarios <= 10):
+                return await interaction.response.send_message(
+                    embed=embeds.error("O número mínimo de usuários deve estar entre 1 e 10."),
+                    ephemeral=True,
+                )
+            payload["voice_min_users"] = int(min_usuarios)
+            msgs.append(f"Mínimo de usuários: **{min_usuarios}**")
+
+        if not payload:
+            return await interaction.response.send_message(
+                embed=embeds.error("Forneça pelo menos um parâmetro para atualizar."),
+                ephemeral=True,
+            )
+
+        await self.db.upsert_guild_settings(str(interaction.guild.id), payload)
+        await interaction.response.send_message(
+            embed=embeds.success("Configurações de voz atualizadas:\n> " + "\n> ".join(msgs)),
+            ephemeral=True,
+        )
+
+    boost_group = app_commands.Group(name="boost", description=locale_str("[Premium] Multiplicadores.", en="[Premium] Multipliers."))
+
+    @boost_group.command(name="cargo", description=locale_str("[Mod] Multiplicador pra um cargo.", en="[Mod] Multiplier for a role."))
+    @app_commands.describe(cargo=locale_str("Cargo", en="Role"), valor=locale_str("Multiplicador (0.1–10.0)", en="Multiplier"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def boost_cargo(self, interaction, cargo: discord.Role, valor: float):
+        if not await self.db.is_premium(str(interaction.guild.id)):
+            return await interaction.response.send_message(
+                embed=embeds.error("Este recurso requer um servidor **Premium**."),
+                ephemeral=True,
+            )
+        if not (0.1 <= valor <= 10.0):
+            return await interaction.response.send_message(
+                embed=embeds.error("O multiplicador deve estar entre 0.1 e 10.0."),
+                ephemeral=True,
+            )
+
+        gid = str(interaction.guild.id)
+        cfg = await self.db.get_guild_settings(gid)
+        novo = [b for b in (cfg.get("role_boosters") or []) if str(b.get("role_id")) != str(cargo.id)]
+        novo.append({"role_id": str(cargo.id), "multiplier": valor})
+        await self.db.upsert_guild_settings(gid, {"role_boosters": novo})
+
+        await interaction.response.send_message(
+            embed=embeds.success(f"Boost de XP configurado para o cargo {cargo.mention}: **{valor}x**"),
+            ephemeral=True,
+        )
+
+    @boost_group.command(name="canal", description=locale_str("Multiplicador pra um canal.", en="Multiplier for a channel."))
+    @app_commands.describe(canal=locale_str("Canal", en="Channel"), valor=locale_str("Multiplicador (0.1–10.0)", en="Multiplier"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def boost_canal(self, interaction, canal: discord.TextChannel, valor: float):
+        if not await self.db.is_premium(str(interaction.guild.id)):
+            return await interaction.response.send_message(
+                embed=embeds.error("Este recurso requer um servidor **Premium**."),
+                ephemeral=True,
+            )
+        if not (0.1 <= valor <= 10.0):
+            return await interaction.response.send_message(
+                embed=embeds.error("O multiplicador deve estar entre 0.1 e 10.0."),
+                ephemeral=True,
+            )
+
+        gid = str(interaction.guild.id)
+        cfg = await self.db.get_guild_settings(gid)
+        novo = [b for b in (cfg.get("channel_boosters") or []) if str(b.get("channel_id")) != str(canal.id)]
+        novo.append({
+            "channel_id": str(canal.id), "name": canal.name,
+            "type": 0, "multiplier": valor,
+        })
+        await self.db.upsert_guild_settings(gid, {"channel_boosters": novo})
+
+        await interaction.response.send_message(
+            embed=embeds.success(f"Boost de XP configurado para o canal {canal.mention}: **{valor}x**"),
+            ephemeral=True,
+        )
+
+    @boost_group.command(name="remover-cargo", description=locale_str("Remove boost de cargo.", en="Removes role boost."))
+    @app_commands.describe(cargo=locale_str("Cargo", en="Role"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def rm_boost_cargo(self, interaction, cargo: discord.Role):
+        gid = str(interaction.guild.id)
+        cfg = await self.db.get_guild_settings(gid)
+        boosters = [b for b in (cfg.get("role_boosters") or []) if str(b.get("role_id")) != str(cargo.id)]
+        await self.db.upsert_guild_settings(gid, {"role_boosters": boosters})
+        await interaction.response.send_message(
+            embed=embeds.success(f"Boost removido para o cargo {cargo.mention}."),
+            ephemeral=True,
+        )
+
+    @boost_group.command(name="remover-canal", description=locale_str("Remove boost de canal.", en="Removes channel boost."))
+    @app_commands.describe(canal=locale_str("Canal", en="Channel"))
+    @app_commands.check(is_admin_or_poinmod)
+    async def rm_boost_canal(self, interaction, canal: discord.TextChannel):
+        gid = str(interaction.guild.id)
+        cfg = await self.db.get_guild_settings(gid)
+        boosters = [b for b in (cfg.get("channel_boosters") or []) if str(b.get("channel_id")) != str(canal.id)]
+        await self.db.upsert_guild_settings(gid, {"channel_boosters": boosters})
+        await interaction.response.send_message(
+            embed=embeds.success(f"Boost removido para o canal {canal.mention}."),
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="verconfig", description=locale_str("Mostra toda a configuração atual.", en="Shows all current settings."))
+    @app_commands.check(is_admin_or_poinmod)
+    async def verconfig(self, interaction):
+        if not interaction.guild:
+            return await interaction.response.send_message(
+                embed=embeds.error("Só em servidores."), ephemeral=True,
+            )
+        gid = str(interaction.guild.id)
+        cfg = await self.db.get_guild_settings(gid)
+        is_premium = await self.db.is_premium(gid)
+        emb = _embed_config(interaction.guild, cfg, is_premium, interaction.locale)
+        await interaction.response.send_message(embed=emb, ephemeral=True)
+
+    @app_commands.command(name="resetconfig", description=locale_str("[Admin] Resetar TODA a config.", en="[Admin] Resets ALL settings."))
+    @app_commands.check(is_admin_or_poinmod)
+    async def resetconfig(self, interaction):
+        if not interaction.guild:
+            return await interaction.response.send_message(
+                embed=embeds.error("Só em servidores."), ephemeral=True,
+            )
+        view = ResetConfigView(interaction.user.id, interaction.locale)
+        await interaction.response.send_message(
+            embed=embeds.warn("Deseja realmente resetar **todas** as configurações do servidor para os valores padrão?"),
+            view=view,
+            ephemeral=True,
+        )
+
+    async def cog_app_command_error(self, interaction, error):
+        original = getattr(error, "original", error)
+
+        async def _avisar(texto: str):
+            try:
+                if interaction.response.is_done():
+                    await interaction.followup.send(embed=embeds.error(texto), ephemeral=True)
+                else:
+                    await interaction.response.send_message(embed=embeds.error(texto), ephemeral=True)
+            except discord.HTTPException:
+                pass
+
+        if isinstance(original, (app_commands.CheckFailure, app_commands.MissingPermissions)):
+            return await _avisar("Você não tem permissão para usar este comando.")
+        if isinstance(original, app_commands.CommandOnCooldown):
+            return await _avisar(f"Comando em cooldown. Tente em {original.retry_after:.1f}s.")
+
+        await _avisar("Ocorreu um erro ao executar este comando. A equipe já foi notificada.")
+        cmd = interaction.command.name if interaction.command else "?"
+        logger.exception(
+            "Cog: QuickConfig | Cmd: /%s | User: %s | Guild: %s | %s",
+            cmd,
+            interaction.user.id,
+            interaction.guild.id if interaction.guild else "DM",
+            original,
+        )
+
+
+async def setup(bot):
+    await bot.add_cog(QuickConfig(bot))

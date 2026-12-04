@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set otter_emoji = "blush" %}
+{% block title %}Política de Privacidade — PoinBot{% endblock %}
+{% block content %}
+
+<section class="page-head" style="padding: 60px 20px 30px; text-align: center;">
+  <h1 style="font-size: 2.5rem; margin-bottom: 10px; color: var(--text);">
+    <i data-lucide="lock" style="color: var(--primary);"></i> Política de Privacidade
+  </h1>
+  <p style="color: var(--muted); font-size: 1.1rem;">Última atualização: {{ current_year }}</p>
+</section>
+
+<section class="section" style="max-width: 800px; margin: 0 auto 80px; padding: 0 20px;">
+  <div class="card" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+    <div class="legal-content">
+      <h2>1. Dados que coletamos</h2>
+      <p>Para funcionar corretamente, o PoinBot armazena:</p>
+      <ul>
+        <li><strong>IDs públicos do Discord</strong> (servidores, canais, usuários, cargos);</li>
+        <li><strong>Configurações do servidor</strong> (XP por mensagem, canal de anúncio, etc.);</li>
+        <li><strong>Progresso de XP</strong> (nível, XP total, XP por voz);</li>
+        <li><strong>Perfis</strong> (bio, cor, fonte, fundo) quando o usuário configura;</li>
+        <li><strong>Infrações e advertências</strong> (para moderação);</li>
+        <li><strong>Pagamentos Premium</strong> (ID do pagamento MP e valor — nunca dados de cartão).</li>
+      </ul>
+
+      <h2>2. O que NÃO coletamos</h2>
+      <ul>
+        <li>Nunca lemos o conteúdo das suas mensagens privadas (fora do servidor).</li>
+        <li>Não acessamos DMs (mensagens diretas).</li>
+        <li>Não armazenamos dados de cartão de crédito — isso é feito apenas pelo Mercado Pago.</li>
+        <li>Não coletamos e-mail, telefone ou dados pessoais fora do Discord.</li>
+      </ul>
+
+      <h2>3. Como usamos os dados</h2>
+      <p>Os dados são usados exclusivamente para:</p>
+      <ul>
+        <li>Fazer o bot funcionar (XP, ranking, moderação);</li>
+        <li>Ativar e gerenciar o plano Premium Vitalício;</li>
+      </ul>
+
+      <h2>4. Compartilhamento</h2>
+      <p>Não vendemos nem compartilhamos seus dados com terceiros. Usamos o <strong>Supabase</strong> para armazenamento e o <strong>Mercado Pago</strong> para pagamentos — ambos possuem políticas próprias de segurança e conformidade.</p>
+
+      <h2>5. Remoção de dados</h2>
+      <p>Você pode solicitar a remoção dos seus dados a qualquer momento entrando no <a href="{{ discord_invite }}" target="_blank" rel="noopener">servidor de suporte</a>. Administradores também podem resetar dados via comandos <code>/resetar</code> e <code>/resetconfig</code>.</p>
+
+      <h2>6. Segurança</h2>
+      <p>Usamos HTTPS, autenticação por chave de API, validação de assinatura do Mercado Pago, rate limiting e boas práticas de segurança para proteger seus dados.</p>
+
+      <h2>7. Contato</h2>
+      <p>Dúvidas sobre privacidade? Entre em contato pelo <a href="{{ discord_invite }}" target="_blank" rel="noopener">servidor de suporte</a>.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .legal-content h2 { color: var(--text); font-size: 1.3rem; margin: 30px 0 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .legal-content h2:first-child { margin-top: 0; }
+  .legal-content p, .legal-content li { color: var(--muted); font-size: 1rem; line-height: 1.7; margin-bottom: 15px; }
+  .legal-content ul { padding-left: 20px; margin-bottom: 20px; }
+  .legal-content a { color: var(--primary); text-decoration: underline; }
+  .legal-content strong { color: var(--text); }
+</style>
+
+{% endblock %}

@@ -1,0 +1,433 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .am-section { background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 25px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+  .am-header { background: var(--bg-2); padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .am-title { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); }
+  .am-body { padding: 20px; }
+  
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: stretch; }
+  
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-control { background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; outline: none; transition: border 0.2s; font-family: inherit; width: 100%; box-sizing: border-box; }
+  .form-control:focus { border-color: var(--primary); }
+  
+  select[multiple] { height: 120px; padding: 6px; user-select: none; }
+  select[multiple] option { padding: 8px; border-radius: 6px; margin-bottom: 2px; cursor: pointer; }
+  select[multiple] option:checked { background: var(--primary) !important; color: #fff !important; font-weight: bold; }
+
+  .mini-select { height: 80px; font-size: 0.8rem; padding: 4px; }
+  .mini-select option { padding: 4px; margin-bottom: 1px; }
+
+  select[multiple]::-webkit-scrollbar { width: 8px; }
+  select[multiple]::-webkit-scrollbar-track { background: var(--bg-1); border-radius: 4px; }
+  select[multiple]::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  select[multiple]::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #3d2a1d; border-radius: 24px; transition: .3s; border: 1px solid rgba(255,255,255,0.05); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: #a89684; border-radius: 50%; transition: .3s; }
+  input:checked + .slider { background-color: var(--primary); border-color: var(--primary); }
+  input:checked + .slider:before { transform: translateX(20px); background-color: #fff; }
+
+  .toggle-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 15px; transition: 0.2s; display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
+  .toggle-box:hover { border-color: var(--primary-border); }
+  .toggle-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .toggle-title { font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .toggle-desc { font-size: 0.75rem; color: var(--muted); margin: 8px 0 0 0; line-height: 1.3; }
+  
+  .toggle-content { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; flex-grow: 1; }
+  
+  .module-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 15px; }
+  
+  .action-pill {
+    display: flex; align-items: center; gap: 4px;
+    background: var(--bg-1); border: 1px solid var(--border);
+    padding: 4px 8px; border-radius: 50px;
+    cursor: pointer; font-size: 0.7rem; font-weight: 600; color: var(--muted);
+    transition: all 0.2s; user-select: none;
+  }
+  .action-pill:hover { background: rgba(255,255,255,0.02); border-color: var(--primary-border); }
+  .action-pill input[type="checkbox"] { display: none; }
+  .action-pill i { width: 12px; height: 12px; transition: color 0.2s; }
+  .action-pill.active { background: var(--primary-soft); border-color: var(--primary); color: var(--text); }
+  .action-pill.active i { color: var(--primary); }
+
+  .timeout-config { display: none; align-items: center; gap: 6px; background: var(--bg-1); padding: 6px 10px; border-radius: 8px; border: 1px dashed var(--primary-border); margin-bottom: 15px; font-size: 0.7rem; color: var(--muted); }
+  .timeout-config input { width: 40px; background: var(--bg-2); border: 1px solid var(--border); color: var(--primary); font-weight: bold; padding: 4px; border-radius: 4px; text-align: center; outline: none; font-size: 0.7rem; }
+
+  .exemption-area { margin-top: auto; padding-top: 15px; border-top: 1px dashed var(--border); }
+  .exemption-area label { font-size: 0.7rem; margin-bottom: 5px; display: block; color: var(--muted); text-transform: uppercase; font-weight: bold; }
+
+  .escalation-box { background: linear-gradient(90deg, rgba(240,135,66,0.05), var(--bg-2)); border: 1px solid var(--primary-border); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+  .escalation-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.9rem; background: var(--bg-1); padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+  .inline-input { width: 60px; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 6px; border-radius: 6px; text-align: center; font-weight: bold; color: var(--primary); font-size: 0.9rem; }
+  .inline-select { width: auto; padding: 6px; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; outline: none; font-size: 0.9rem; }
+  
+  .btn-remove { background: transparent; border: none; color: #f87171; cursor: pointer; padding: 5px; border-radius: 6px; transition: 0.2s; display: flex; align-items: center; justify-content: center; }
+  .btn-remove:hover { background: rgba(248, 113, 113, 0.1); }
+  .btn-add { background: transparent; border: 1px dashed var(--primary); color: var(--primary); padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; margin-top: 10px; }
+  .btn-add:hover { background: var(--primary-soft); }
+</style>
+
+<form method="POST">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% set am = settings.get('automod_config', {}) %}
+
+  <div class="am-section">
+    <div class="am-header">
+      <h3 class="am-title"><i data-lucide="settings" style="color: var(--primary);"></i> Configurações Globais do AutoMod</h3>
+      <label class="switch"><input type="checkbox" name="automod_enabled" {% if am.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
+    </div>
+    <div class="am-body">
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Canal de Alerta (Aviso Rápido)</label>
+          <select name="alert_channel_id" class="form-control">
+            <option value="current" {% if am.get('alert_channel_id') == 'current' %}selected{% endif %}>No mesmo canal da infração</option>
+            <option value="" {% if not am.get('alert_channel_id') %}selected{% endif %}>Não enviar aviso</option>
+            {% for c in text_channels %}
+              <option value="{{ c.id }}" {% if am.get('alert_channel_id') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Canal de Registros (Logs)</label>
+          <select name="log_channel_id" class="form-control">
+            <option value="">Desativado</option>
+            {% for c in text_channels %}
+              <option value="{{ c.id }}" {% if am.get('log_channel_id') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="am-section">
+    <div class="am-header">
+      <h3 class="am-title"><i data-lucide="gavel" style="color: var(--primary);"></i> Escalonamento de Punições</h3>
+      <label class="switch"><input type="checkbox" name="escalation_enabled" {% if am.get('escalation_enabled') %}checked{% endif %}><span class="slider"></span></label>
+    </div>
+    <div class="am-body">
+      <p style="font-size: 0.85rem; color: var(--muted); margin-top: 0; margin-bottom: 15px;">Pune automaticamente membros que acumulam advertências em pouco tempo.</p>
+      
+      <div class="escalation-box" id="escalation-container">
+        {% for rule in am.get('escalation_rules', []) %}
+        <div class="escalation-rule">
+          <span>Se receber</span>
+          <input type="number" name="esc_warns[]" class="inline-input" value="{{ rule.get('warns', 3) }}">
+          <span>advertências em</span>
+          <input type="number" name="esc_time[]" class="inline-input" value="{{ rule.get('time', 24) }}">
+          <select name="esc_time_unit[]" class="inline-select">
+            <option value="minutes" {% if rule.get('time_unit') == 'minutes' %}selected{% endif %}>Minutos</option>
+            <option value="hours" {% if rule.get('time_unit', 'hours') == 'hours' %}selected{% endif %}>Horas</option>
+            <option value="days" {% if rule.get('time_unit') == 'days' %}selected{% endif %}>Dias</option>
+          </select>
+          <span>Aplicar:</span>
+          <select name="esc_action[]" class="inline-select action-type" onchange="togglePunish(this)">
+            <option value="timeout" {% if rule.get('action', 'timeout') == 'timeout' %}selected{% endif %}>Castigo Temporário</option>
+            <option value="kick" {% if rule.get('action') == 'kick' %}selected{% endif %}>Expulsar</option>
+            <option value="ban" {% if rule.get('action') == 'ban' %}selected{% endif %}>Banir</option>
+          </select>
+          <div class="duration-group" style="display: {{ 'flex' if rule.get('action', 'timeout') == 'timeout' else 'none' }}; align-items:center; gap:10px;">
+            <span>de</span>
+            <input type="number" name="esc_duration[]" class="inline-input" value="{{ rule.get('duration', 1) }}">
+            <select name="esc_duration_unit[]" class="inline-select">
+              <option value="minutes" {% if rule.get('duration_unit') == 'minutes' %}selected{% endif %}>Minutos</option>
+              <option value="hours" {% if rule.get('duration_unit', 'hours') == 'hours' %}selected{% endif %}>Horas</option>
+              <option value="days" {% if rule.get('duration_unit') == 'days' %}selected{% endif %}>Dias</option>
+            </select>
+          </div>
+          <button type="button" class="btn-remove" onclick="this.parentElement.remove()"><i data-lucide="trash-2"></i></button>
+        </div>
+        {% else %}
+        <div class="escalation-rule">
+          <span>Se receber</span>
+          <input type="number" name="esc_warns[]" class="inline-input" value="3">
+          <span>advertências em</span>
+          <input type="number" name="esc_time[]" class="inline-input" value="24">
+          <select name="esc_time_unit[]" class="inline-select"><option value="minutes">Minutos</option><option value="hours" selected>Horas</option><option value="days">Dias</option></select>
+          <span>Aplicar:</span>
+          <select name="esc_action[]" class="inline-select action-type" onchange="togglePunish(this)">
+            <option value="timeout" selected>Castigo Temporário</option><option value="kick">Expulsar</option><option value="ban">Banir</option>
+          </select>
+          <div class="duration-group" style="display:flex; align-items:center; gap:10px;">
+            <span>de</span>
+            <input type="number" name="esc_duration[]" class="inline-input" value="1">
+            <select name="esc_duration_unit[]" class="inline-select"><option value="minutes">Minutos</option><option value="hours" selected>Horas</option><option value="days">Dias</option></select>
+          </div>
+          <button type="button" class="btn-remove" onclick="this.parentElement.remove()"><i data-lucide="trash-2"></i></button>
+        </div>
+        {% endfor %}
+      </div>
+      
+      <button type="button" class="btn-add" onclick="addEscalationRule()"><i data-lucide="plus"></i> Adicionar Regra de Escalonamento</button>
+    </div>
+  </div>
+
+  <div class="am-section">
+    <div class="am-header">
+      <h3 class="am-title"><i data-lucide="user-check" style="color: var(--primary);"></i> Isenções Globais</h3>
+    </div>
+    <div class="am-body">
+      <p style="font-size: 0.85rem; color: var(--muted); margin-top: 0; margin-bottom: 15px;">Cargos e canais abaixo ignoram todos os filtros.</p>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Cargos Imunes</label>
+          <select name="global_ignore_roles" multiple class="form-control">
+            {% for r in roles %}
+              <option value="{{ r.id }}" {% if r.id|string in am.get('global_ignore_roles', []) %}selected{% endif %}>@{{ r.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Canais Imunes</label>
+          <select name="global_ignore_channels" multiple class="form-control">
+            {% for c in text_channels %}
+              <option value="{{ c.id }}" {% if c.id|string in am.get('global_ignore_channels', []) %}selected{% endif %}>#{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="am-section">
+    <div class="am-header">
+      <h3 class="am-title"><i data-lucide="filter" style="color: var(--primary);"></i> Módulos de Filtro</h3>
+    </div>
+    <div class="am-body">
+      
+      <div class="grid-2" style="margin-bottom: 20px;">
+        
+        {% macro module_card(id, title, desc, icon, config) %}
+          {% set mod_actions = config.get('actions', ['delete']) %}
+          {% set is_timeout = 'timeout' in mod_actions %}
+          <div class="toggle-box">
+            <div>
+              <div class="toggle-header">
+                <div class="toggle-title"><i data-lucide="{{ icon }}"></i> {{ title }}</div>
+                <label class="switch"><input type="checkbox" name="mod_{{ id }}_enabled" {% if config.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
+              </div>
+              <p class="toggle-desc">{{ desc }}</p>
+            </div>
+            <div class="toggle-content">
+              <div class="module-actions">
+                <label class="action-pill {% if 'delete' in mod_actions %}active{% endif %}">
+                  <input type="checkbox" name="mod_{{ id }}_action_delete" {% if 'delete' in mod_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)">
+                  <i data-lucide="trash-2"></i> Apagar
+                </label>
+                <label class="action-pill {% if 'warn' in mod_actions %}active{% endif %}">
+                  <input type="checkbox" name="mod_{{ id }}_action_warn" {% if 'warn' in mod_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)">
+                  <i data-lucide="alert-triangle"></i> Advertir
+                </label>
+                <label class="action-pill {% if is_timeout %}active{% endif %}">
+                  <input type="checkbox" name="mod_{{ id }}_action_timeout" class="timeout-check" {% if is_timeout %}checked{% endif %} 
+                    onchange="this.parentElement.classList.toggle('active', this.checked); toggleTimeoutUI(this)">
+                  <i data-lucide="clock"></i> Castigo
+                </label>
+                <label class="action-pill {% if 'kick' in mod_actions %}active{% endif %}">
+                  <input type="checkbox" name="mod_{{ id }}_action_kick" {% if 'kick' in mod_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)">
+                  <i data-lucide="user-minus"></i> Expulsar
+                </label>
+                <label class="action-pill {% if 'ban' in mod_actions %}active{% endif %}">
+                  <input type="checkbox" name="mod_{{ id }}_action_ban" {% if 'ban' in mod_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)">
+                  <i data-lucide="user-x"></i> Banir
+                </label>
+              </div>
+              <div class="timeout-config" style="display: {{ 'flex' if is_timeout else 'none' }};">
+                <span>Duração:</span>
+                <input type="number" name="mod_{{ id }}_timeout_duration" value="{{ config.get('timeout_duration', 10) }}">
+                <span>min</span>
+              </div>
+
+              {% if id in ['link', 'invite'] %}
+                <label style="font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; display: block;">Lista Branca (Permitidos)</label>
+                <input type="text" name="mod_{{ id }}_whitelist" class="form-control" placeholder="youtube.com, twitch.tv" value="{{ config.get('whitelist', '') }}" style="margin-bottom: 15px;">
+              {% endif %}
+
+              {% if id in ['caps', 'emoji', 'newlines', 'mentions'] %}
+                {% set limits = {'caps': 'Maiúsculas (%)', 'emoji': 'Emojis', 'newlines': 'Quebras', 'mentions': 'Menções'} %}
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+                  <label style="font-size: 0.75rem; color: var(--muted); margin: 0;">Máx. de {{ limits[id] }}:</label>
+                  <input type="number" name="mod_{{ id }}_limit" class="form-control" value="{{ config.get('limit', 70 if id == 'caps' else (6 if id == 'emoji' else (10 if id == 'newlines' else 5))) }}" style="width: 80px; padding: 6px; text-align: center;"> 
+                </div>
+              {% endif %}
+
+              {% if id == 'spam' %}
+                <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-bottom: 15px;">
+                  <input type="number" name="mod_spam_threshold" class="form-control" value="{{ config.get('threshold', 5) }}" style="width: 60px; padding: 6px; text-align: center;">
+                  <span style="font-size:0.75rem; color:var(--muted);">msgs em</span>
+                  <input type="number" name="mod_spam_timeframe" class="form-control" value="{{ config.get('timeframe', 3) }}" style="width: 60px; padding: 6px; text-align: center;">
+                  <span style="font-size:0.75rem; color:var(--muted);">segundos</span>
+                </div>
+              {% endif %}
+
+              <div class="exemption-area">
+                <label>Imune apenas neste módulo</label>
+                <div class="grid-2">
+                  <select name="mod_{{ id }}_ignore_roles" multiple class="form-control mini-select">
+                    {% for r in roles %}<option value="{{ r.id }}" {% if r.id|string in config.get('ignore_roles', []) %}selected{% endif %}>@{{ r.name }}</option>{% endfor %}
+                  </select>
+                  <select name="mod_{{ id }}_ignore_channels" multiple class="form-control mini-select">
+                    {% for c in text_channels %}<option value="{{ c.id }}" {% if c.id|string in config.get('ignore_channels', []) %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endmacro %}
+
+        {% set mods = am.get('modules', {}) %}
+
+        {{ module_card('link', 'Anti-Link', 'Remove mensagens com links externos.', 'link', mods.get('link', {})) }}
+        {{ module_card('invite', 'Anti-Convite', 'Bloqueia convites de outros servidores.', 'message-square', mods.get('invite', {})) }}
+        {{ module_card('caps', 'Anti-Caps Lock', 'Impede o uso excessivo de letras maiúsculas.', 'type', mods.get('caps', {})) }}
+        {{ module_card('emoji', 'Anti-Spam Emojis', 'Limita a quantidade de emojis por mensagem.', 'smile', mods.get('emoji', {})) }}
+        {{ module_card('mentions', 'Anti-Spam Menção', 'Pune quem marca muitas pessoas de uma vez.', 'at-sign', mods.get('mentions', {})) }}   
+        {{ module_card('repeat', 'Anti-Mensagem Repetida', 'Pune quem envia a mesma mensagem várias vezes.', 'copy', mods.get('repeat', {})) }}             
+        {{ module_card('newlines', 'Anti-Quebra de Linha', 'Bloqueia mensagens com excesso de quebras de linha.', 'align-left', mods.get('newlines', {})) }}
+        {{ module_card('zalgo', 'Anti-Zalgo', 'Remove textos corrompidos (letras sobrepostas).', 'alert-triangle', mods.get('zalgo', {})) }}
+
+      </div>
+
+      <div class="grid-3">
+        {{ module_card('phishing', 'Anti-Phishing', 'Bloqueia links maliciosos (Steam, Nitro).', 'shield-x', mods.get('phishing', {})) }}
+        {{ module_card('spam', 'Anti-Spam', 'Pune quem envia várias mensagens em segundos.', 'zap-off', mods.get('spam', {})) }}
+      </div>
+
+    </div>
+  </div>
+
+  {% set words_config = mods.get('words', {}) %}
+  {% set words_actions = words_config.get('actions', ['delete']) %}
+  {% set words_timeout = 'timeout' in words_actions %}
+  <div class="am-section">
+    <div class="am-header">
+      <h3 class="am-title"><i data-lucide="shield-ban" style="color: var(--primary);"></i> Palavras Proibidas e Expressões Regulares (Regex)</h3>
+      <label class="switch"><input type="checkbox" name="mod_words_enabled" {% if words_config.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
+    </div>
+    <div class="am-body">
+      
+      <div class="toggle-content" style="margin-top: 0; padding-top: 0; border-top: none;">
+        
+        <div class="module-actions">
+          <label class="action-pill {% if 'delete' in words_actions %}active{% endif %}">
+            <input type="checkbox" name="mod_words_action_delete" {% if 'delete' in words_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)"><i data-lucide="trash-2"></i> Apagar
+          </label>
+          <label class="action-pill {% if 'warn' in words_actions %}active{% endif %}">
+            <input type="checkbox" name="mod_words_action_warn" {% if 'warn' in words_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)"><i data-lucide="alert-triangle"></i> Advertir
+          </label>
+          <label class="action-pill {% if words_timeout %}active{% endif %}">
+            <input type="checkbox" name="mod_words_action_timeout" class="timeout-check" {% if words_timeout %}checked{% endif %} 
+              onchange="this.parentElement.classList.toggle('active', this.checked); toggleTimeoutUI(this)"><i data-lucide="clock"></i> Castigo
+          </label>
+          <label class="action-pill {% if 'kick' in words_actions %}active{% endif %}">
+            <input type="checkbox" name="mod_words_action_kick" {% if 'kick' in words_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)"><i data-lucide="user-minus"></i> Expulsar
+          </label>
+          <label class="action-pill {% if 'ban' in words_actions %}active{% endif %}">
+            <input type="checkbox" name="mod_words_action_ban" {% if 'ban' in words_actions %}checked{% endif %} onchange="this.parentElement.classList.toggle('active', this.checked)"><i data-lucide="user-x"></i> Banir
+          </label>
+        </div>
+        <div class="timeout-config" style="display: {{ 'flex' if words_timeout else 'none' }};">
+          <span>Duração:</span><input type="number" name="mod_words_timeout_duration" value="{{ words_config.get('timeout_duration', 10) }}"><span>min</span>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 20px;">
+          <label>Termos Bloqueados (separados por vírgula)</label>
+          <textarea name="mod_words_banned" class="form-control" rows="2" placeholder="ex: palavrão, xingamento, @everyone">{{ words_config.get('banned', []) | join(', ') }}</textarea>
+        </div>
+        <div class="form-group" style="margin-bottom: 20px;">
+          <label>Filtro Regex Avançado (Opcional)</label>
+          <input type="text" name="mod_words_regex" class="form-control" placeholder="ex: (https?://)?(www\.)?(discord\.gg|bit\.ly)/\w+" value="{{ words_config.get('regex', '') }}">
+        </div>
+
+        <div class="exemption-area">
+          <label>Isenções deste módulo (Palavras/Regex)</label>
+          <div class="grid-2">
+            <select name="mod_words_ignore_roles" multiple class="form-control mini-select">
+              {% for r in roles %}<option value="{{ r.id }}" {% if r.id|string in words_config.get('ignore_roles', []) %}selected{% endif %}>@{{ r.name }}</option>{% endfor %}
+            </select>
+            <select name="mod_words_ignore_channels" multiple class="form-control mini-select">
+              {% for c in text_channels %}<option value="{{ c.id }}" {% if c.id|string in words_config.get('ignore_channels', []) %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: flex-end; padding-bottom: 50px;">
+    <button type="submit" class="btn btn-primary" style="padding: 14px 30px; font-size: 1rem; border-radius: 8px; display: flex; align-items: center; gap: 8px;">
+      <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Configurações
+    </button>
+  </div>
+
+</form>
+
+<script>
+  lucide.createIcons();
+
+  document.querySelectorAll('select[multiple]').forEach(select => {
+    select.addEventListener('mousedown', function(e) {
+      if (e.target.tagName === 'OPTION') {
+        e.preventDefault();
+        e.target.selected = !e.target.selected;
+      }
+    });
+  });
+
+  // FIX: recebe o checkbox DIRETAMENTE (não mais setTimeout hack)
+  function toggleTimeoutUI(checkbox) {
+    const container = checkbox.closest('.toggle-content') || checkbox.closest('.am-body');
+    if (!container) return;
+    const timeoutDiv = container.querySelector('.timeout-config');
+    if (timeoutDiv) {
+      timeoutDiv.style.display = checkbox.checked ? 'flex' : 'none';
+    }
+  }
+
+  function togglePunish(selectElement) {
+    const rule = selectElement.closest('.escalation-rule');
+    const durationGroup = rule.querySelector('.duration-group');
+    if (selectElement.value === 'timeout') {
+      durationGroup.style.display = 'flex';
+    } else {
+      durationGroup.style.display = 'none';
+    }
+  }
+
+  function addEscalationRule() {
+    const container = document.getElementById('escalation-container');
+    const rule = document.createElement('div');
+    rule.className = 'escalation-rule';
+    rule.innerHTML = `
+      <span>Se receber</span>
+      <input type="number" name="esc_warns[]" class="inline-input" value="5">
+      <span>advertências em</span>
+      <input type="number" name="esc_time[]" class="inline-input" value="24">
+      <select name="esc_time_unit[]" class="inline-select"><option value="minutes">Minutos</option><option value="hours" selected>Horas</option><option value="days">Dias</option></select>
+      <span>Aplicar:</span>
+      <select name="esc_action[]" class="inline-select action-type" onchange="togglePunish(this)">
+        <option value="timeout" selected>Castigo Temporário</option>
+        <option value="kick">Expulsar</option>
+        <option value="ban">Banir</option>
+      </select>
+      <div class="duration-group" style="display:flex; align-items:center; gap:10px;">
+        <span>de</span>
+        <input type="number" name="esc_duration[]" class="inline-input" value="1">
+        <select name="esc_duration_unit[]" class="inline-select"><option value="minutes">Minutos</option><option value="hours" selected>Horas</option><option value="days">Dias</option></select>
+      </div>
+      <button type="button" class="btn-remove" onclick="this.parentElement.remove()"><i data-lucide="trash-2"></i></button>
+    `;
+    container.appendChild(rule);
+    lucide.createIcons();
+  }
+</script>
+{% endblock %}

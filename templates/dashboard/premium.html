@@ -1,0 +1,177 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #3d2a1d; border-radius: 24px; transition: .3s; border: 1px solid rgba(255,255,255,0.05); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: #a89684; border-radius: 50%; transition: .3s; }
+  input:checked + .slider { background-color: var(--primary); border-color: var(--primary); }
+  input:checked + .slider:before { transform: translateX(20px); background-color: #fff; }
+  .booster-row { display: flex; gap: 10px; align-items: center; background: var(--bg-2); padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px; }
+</style>
+
+{% if is_locked %}
+  <div style="text-align: center; padding: 60px 20px; background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px; max-width: 600px; margin: 40px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+    <div style="width: 80px; height: 80px; background: rgba(240, 135, 66, 0.1); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px; color: var(--primary);">
+      <i data-lucide="lock" style="width: 40px; height: 40px;"></i>
+    </div>
+    <h2 style="color: var(--text); margin-bottom: 10px;">Recurso Exclusivo Premium</h2>
+    <p style="color: var(--muted); margin-bottom: 30px; line-height: 1.5;">Este servidor ainda não possui o <strong>PoinBot Premium</strong> ativo. Desbloqueie os multiplicadores de XP, o sistema de voz e muito mais.</p>
+    <a href="/premium" class="btn btn-primary" style="padding: 14px 30px; font-size: 1rem;">
+      <i data-lucide="gem" style="width: 18px; height: 18px;"></i> Ativar Premium Agora
+    </a>
+  </div>
+{% else %}
+  <div style="background: linear-gradient(90deg, rgba(240,135,66,0.15), transparent); border: 1px solid rgba(240,135,66,0.3); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 15px; margin-bottom: 30px;">
+    <div style="width: 50px; height: 50px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0;">
+      <i data-lucide="gem" style="width: 24px; height: 24px;"></i>
+    </div>
+    <div>
+      <h2 style="margin: 0 0 4px; font-size: 1.2rem; color: var(--text);">Servidor Premium</h2>
+      <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">Seu servidor tem acesso a todos os multiplicadores e recursos exclusivos.</p>
+    </div>
+    <div style="background: rgba(87, 242, 135, 0.15); color: #57F287; border: 1px solid rgba(87, 242, 135, 0.3); padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; display: flex; align-items: center; gap: 6px; margin-left: auto;">
+      <i data-lucide="check-circle" style="width: 16px; height: 16px;"></i> Ativo
+    </div>
+  </div>
+
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    
+    <div class="grid grid-2" style="gap: 30px; align-items: start;">
+      
+      <!-- COLUNA 1 -->
+      <div style="display: flex; flex-direction: column; gap: 24px;">
+        <div class="card" style="padding: 25px; border-radius: 16px;">
+          <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="sparkles"></i> Multiplicador Global
+          </h3>
+          <label style="display: block; margin-top: 15px;">
+            <span style="font-size: 0.85rem; color: var(--muted); font-weight: bold;">Multiplicador de XP (Ex: 1.5)</span>
+            <input type="number" step="0.1" name="xp_multiplier" value="{{ settings.get('xp_multiplier', 1.0) }}" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin-top: 5px;">
+          </label>
+          <div style="background: rgba(240, 135, 66, 0.05); border-left: 3px solid var(--primary); padding: 12px 15px; border-radius: 4px; display: flex; gap: 10px; align-items: flex-start; font-size: 0.8rem; color: var(--muted); margin-top: 15px;">
+            <i data-lucide="info" style="width: 16px; height: 16px; flex-shrink: 0; color: var(--primary);"></i>
+            <span>Aplica-se a todas as mensagens de texto no servidor.</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 25px; border-radius: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+              <i data-lucide="mic"></i> XP por Voz (Call)
+            </h3>
+            <label class="toggle-switch">
+              <input type="checkbox" name="voice_enabled" {% if settings.get('voice_enabled') %}checked{% endif %}>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="grid grid-2" style="gap: 15px; margin-top: 15px;">
+            <label>
+              <span style="font-size: 0.85rem; color: var(--muted); font-weight: bold;">XP por Minuto</span>
+              <input type="number" step="0.1" name="voice_multiplier" value="{{ settings.get('voice_multiplier', 1.0) }}" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin-top: 5px;">
+            </label>
+            <label>
+              <span style="font-size: 0.85rem; color: var(--muted); font-weight: bold;">Mín. Pessoas</span>
+              <input type="number" name="voice_min_users" value="{{ settings.get('voice_min_users', 2) }}" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin-top: 5px;">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUNA 2 -->
+      <div style="display: flex; flex-direction: column; gap: 24px;">
+        
+        <!-- Cargo Booster -->
+        <div class="card" style="padding: 25px; border-radius: 16px;">
+          <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="shield"></i> Multiplicadores de Cargo
+          </h3>
+          <div id="role-boosters-container">
+            {% for rb in settings.get('role_boosters', []) %}
+            <div class="booster-row">
+              <select name="role_booster_id[]" style="flex: 1; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+                <option value="">Selecione um Cargo</option>
+                {% for r in roles %}
+                  <option value="{{ r.id }}" {% if str(rb.get('role_id')) == r.id %}selected{% endif %}>@{{ r.name }}</option>
+                {% endfor %}
+              </select>
+              <input type="number" step="0.1" name="role_booster_mult[]" value="{{ rb.get('multiplier', 1.0) }}" style="width: 80px; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+              <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; color: #f87171; cursor: pointer;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+            </div>
+            {% endfor %}
+          </div>
+          <button type="button" onclick="addRoleBooster()" class="btn btn-ghost" style="width: 100%; border-color: var(--primary); color: var(--primary); margin-top: 10px;">+ Adicionar Cargo</button>
+        </div>
+
+        <!-- Canal Booster -->
+        <div class="card" style="padding: 25px; border-radius: 16px;">
+          <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="hash"></i> Multiplicadores de Canal
+          </h3>
+          <div id="channel-boosters-container">
+            {% for cb in settings.get('channel_boosters', []) %}
+            <div class="booster-row">
+              <select name="channel_booster_id[]" style="flex: 1; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+                <option value="">Selecione um Canal</option>
+                {% for c in channels %}
+                  <option value="{{ c.id }}" {% if str(cb.get('channel_id')) == c.id %}selected{% endif %}>#{{ c.name }}</option>
+                {% endfor %}
+              </select>
+              <input type="number" step="0.1" name="channel_booster_mult[]" value="{{ cb.get('multiplier', 1.0) }}" style="width: 80px; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+              <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; color: #f87171; cursor: pointer;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+            </div>
+            {% endfor %}
+          </div>
+          <button type="button" onclick="addChannelBooster()" class="btn btn-ghost" style="width: 100%; border-color: var(--primary); color: var(--primary); margin-top: 10px;">+ Adicionar Canal</button>
+        </div>
+
+      </div>
+    </div>
+
+    <div style="margin-top: 30px; display: flex; justify-content: flex-end;">
+      <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem;">Salvar Alterações</button>
+    </div>
+  </form>
+{% endif %}
+
+<template id="role-booster-template">
+  <div class="booster-row">
+    <select name="role_booster_id[]" style="flex: 1; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+      <option value="">Selecione um Cargo</option>
+      {% for r in roles %}<option value="{{ r.id }}">@{{ r.name }}</option>{% endfor %}
+    </select>
+    <input type="number" step="0.1" name="role_booster_mult[]" value="1.0" style="width: 80px; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+    <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; color: #f87171; cursor: pointer;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+  </div>
+</template>
+
+<template id="channel-booster-template">
+  <div class="booster-row">
+    <select name="channel_booster_id[]" style="flex: 1; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+      <option value="">Selecione um Canal</option>
+      {% for c in channels %}<option value="{{ c.id }}">#{{ c.name }}</option>{% endfor %}
+    </select>
+    <input type="number" step="0.1" name="channel_booster_mult[]" value="1.0" style="width: 80px; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px;">
+    <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; color: #f87171; cursor: pointer;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
+  </div>
+</template>
+{% endblock %}
+
+{% block dash_scripts %}
+<script>
+  function addRoleBooster() {
+    const container = document.getElementById('role-boosters-container');
+    const template = document.getElementById('role-booster-template');
+    container.appendChild(template.content.cloneNode(true));
+    lucide.createIcons();
+  }
+  function addChannelBooster() {
+    const container = document.getElementById('channel-boosters-container');
+    const template = document.getElementById('channel-booster-template');
+    container.appendChild(template.content.cloneNode(true));
+    lucide.createIcons();
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% set otter_emoji = "star" %}
+{% block title %}Ranking Global — PoinBot{% endblock %}
+{% block content %}
+
+<section class="page-head" style="padding-bottom: 30px; text-align: center; background: radial-gradient(circle at 50% 0%, rgba(240,135,66,0.1) 0%, transparent 70%); padding-top: 60px;">
+  <h1 style="font-size: 2.5rem; margin-bottom: 10px;"><i data-lucide="trophy" style="color: var(--honey);"></i> Ranking Global</h1>
+  <p style="color: var(--muted); font-size: 1.1rem;">Top membros e servidores do PoinBot.</p>
+</section>
+
+<!-- Servidores em Destaque -->
+{% if top_servers %}
+<section class="section" style="max-width: 1000px; margin: 0 auto 40px; padding: 0 20px;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
+    <h2 style="font-size: 1.2rem; color: var(--text); margin: 0; display: flex; align-items: center; gap: 8px;">
+      <i data-lucide="star" style="color: var(--honey); fill: var(--honey);"></i> Servidores em Destaque
+    </h2>
+    <span class="muted" style="font-size: 0.85rem; background: var(--bg-2); padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border);">Top 6</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px;">
+    {% for s in top_servers %}
+    <div class="card" style="display: flex; align-items: center; gap: 12px; padding: 16px; background: linear-gradient(145deg, var(--bg-2), var(--card)); border-color: var(--border); transition: all 0.2s;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='var(--border)'; this.style.transform='translateY(0)'">
+      {% if s.icon_url %}
+        <img src="{{ s.icon_url }}" alt="{{ s.name }}" onerror="this.style.display='none'" style="width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0;">
+      {% else %}
+        <div style="width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-hover)); display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; font-size: 1.2rem; border: 2px solid var(--border); flex-shrink: 0;">{{ s.name[0] | upper }}</div>
+      {% endif %}
+      <div style="overflow: hidden; flex: 1;">
+        <div title="{{ s.name }}" style="font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text);">{{ s.name }}</div>
+        <div style="font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 4px; margin-top: 2px;">
+          <i data-lucide="users" style="width: 12px; height: 12px;"></i> {{ "{:,}".format(s.members).replace(",", ".") }}
+        </div>
+      </div>
+      {% if s.invite_url %}
+        <a href="{{ s.invite_url }}" target="_blank" class="btn btn-ghost" style="padding: 6px 12px; font-size: 0.75rem; border-color: var(--primary); color: var(--primary);">Entrar</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Pódio Top 3 -->
+{% if top_users %}
+<section class="section" style="max-width: 900px; margin: 0 auto 40px; padding: 0 20px;">
+  <div style="display: flex; align-items: flex-end; justify-content: center; gap: 20px; padding-top: 40px;">
+    
+    <!-- 2º Lugar -->
+    {% if top_users|length > 1 %}
+    {% set u = top_users[1] %}
+    <div onclick="window.location='/perfil/{{ u.user_id }}'" style="cursor: pointer; flex: 1; max-width: 200px; text-align: center; background: linear-gradient(180deg, rgba(192, 192, 192, 0.1), transparent); border-radius: 16px 16px 0 0; padding: 20px 10px; border: 1px solid var(--border); border-bottom: none; position: relative; transition: transform 0.2s, border-color 0.2s;" onmouseover="this.style.transform='translateY(-5px)'; this.style.borderColor='#C0C0C0'" onmouseout="this.style.transform='translateY(0)'; this.style.borderColor='var(--border)'">
+      <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); width: 40px; height: 40px; background: var(--bg-2); border: 2px solid #C0C0C0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; z-index: 2;">🥈</div>
+      <img src="{{ u.avatar_url }}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid #C0C0C0; margin-bottom: 15px; background: var(--bg-1); object-fit: cover;">
+      <h3 style="margin: 0 0 5px; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ u.name }}</h3>
+      <div style="color: var(--muted); font-size: 0.85rem;">Nv {{ u.level }} · {{ "{:,}".format(u.total_xp).replace(",", ".") }} XP</div>
+    </div>
+    {% endif %}
+
+    <!-- 1º Lugar -->
+    {% if top_users|length > 0 %}
+    {% set u = top_users[0] %}
+    <div onclick="window.location='/perfil/{{ u.user_id }}'" style="cursor: pointer; flex: 1; max-width: 240px; text-align: center; background: linear-gradient(180deg, rgba(240, 135, 66, 0.15), transparent); border-radius: 16px 16px 0 0; padding: 30px 15px; border: 1px solid var(--primary-border); border-bottom: none; box-shadow: 0 -10px 40px rgba(240,135,66,0.1); position: relative; transform: scale(1.05); z-index: 1; transition: transform 0.2s, border-color 0.2s;" onmouseover="this.style.transform='scale(1.08)'; this.style.borderColor='var(--primary)'" onmouseout="this.style.transform='scale(1.05)'; this.style.borderColor='var(--primary-border)'">
+      <div style="position: absolute; top: -25px; left: 50%; transform: translateX(-50%); width: 50px; height: 50px; background: var(--bg-2); border: 2px solid var(--honey); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; z-index: 2; box-shadow: 0 0 15px var(--honey);">🥇</div>
+      <img src="{{ u.avatar_url }}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" style="width: 100px; height: 100px; border-radius: 50%; border: 3px solid var(--primary); margin-bottom: 15px; background: var(--bg-1); box-shadow: 0 0 20px var(--primary-glow); object-fit: cover;">
+      <h3 style="margin: 0 0 5px; font-size: 1.2rem; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ u.name }}</h3>
+      <div style="color: var(--text); font-weight: bold; font-size: 0.95rem;">Nv {{ u.level }} · {{ "{:,}".format(u.total_xp).replace(",", ".") }} XP</div>
+    </div>
+    {% endif %}
+
+    <!-- 3º Lugar -->
+    {% if top_users|length > 2 %}
+    {% set u = top_users[2] %}
+    <div onclick="window.location='/perfil/{{ u.user_id }}'" style="cursor: pointer; flex: 1; max-width: 200px; text-align: center; background: linear-gradient(180deg, rgba(205, 127, 50, 0.1), transparent); border-radius: 16px 16px 0 0; padding: 20px 10px; border: 1px solid var(--border); border-bottom: none; position: relative; transition: transform 0.2s, border-color 0.2s;" onmouseover="this.style.transform='translateY(-5px)'; this.style.borderColor='#CD7F32'" onmouseout="this.style.transform='translateY(0)'; this.style.borderColor='var(--border)'">
+      <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); width: 40px; height: 40px; background: var(--bg-2); border: 2px solid #CD7F32; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; z-index: 2;">🥉</div>
+      <img src="{{ u.avatar_url }}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid #CD7F32; margin-bottom: 15px; background: var(--bg-1); object-fit: cover;">
+      <h3 style="margin: 0 0 5px; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ u.name }}</h3>
+      <div style="color: var(--muted); font-size: 0.85rem;">Nv {{ u.level }} · {{ "{:,}".format(u.total_xp).replace(",", ".") }} XP</div>
+    </div>
+    {% endif %}
+
+  </div>
+</section>
+{% endif %}
+
+<!-- Tabela Geral (A partir do 4º) -->
+<section class="section" style="max-width: 950px; margin: 0 auto 80px; padding: 0 20px;">
+  <div style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+      <thead style="background: var(--bg-2); border-bottom: 1px solid var(--border);">
+        <tr>
+          <th style="padding: 16px 20px; color: var(--muted); font-size: 0.85rem; font-weight: 600; width: 80px; text-align: center;">Posição</th>
+          <th style="padding: 16px 20px; color: var(--muted); font-size: 0.85rem; font-weight: 600;">Usuário</th>
+          <th style="padding: 16px 20px; color: var(--muted); font-size: 0.85rem; font-weight: 600;">Servidor Principal</th>
+          <th style="padding: 16px 20px; color: var(--muted); font-size: 0.85rem; font-weight: 600; text-align: right;">Nível</th>
+          <th style="padding: 16px 20px; color: var(--muted); font-size: 0.85rem; font-weight: 600; text-align: right;">Total XP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in top_users %}
+          {% if loop.index > 3 %}
+          <tr onclick="window.location='/perfil/{{ u.user_id }}'" style="cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.2s;" onmouseover="this.style.background='var(--bg-2)'" onmouseout="this.style.background='transparent'">
+            <td style="padding: 16px 20px; text-align: center; font-weight: 800; color: var(--muted);">#{{ loop.index }}</td>
+            <td style="padding: 16px 20px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <img src="{{ u.avatar_url }}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); object-fit: cover;">
+                <strong style="color: var(--text);">{{ u.name }}</strong>
+              </div>
+            </td>
+            <td style="padding: 16px 20px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                {% if u.guild_icon_url %}
+                  <img src="{{ u.guild_icon_url }}" onerror="this.style.display='none'" style="width: 20px; height: 20px; border-radius: 50%;">
+                {% else %}
+                  <i data-lucide="home" style="width: 16px; color: var(--muted);"></i>
+                {% endif %}
+                <span style="color: var(--muted); font-size: 0.9rem;">{{ u.guild_name }}</span>
+              </div>
+            </td>
+            <td style="padding: 16px 20px; text-align: right; color: var(--muted);">Nv {{ u.level }}</td>
+            <td style="padding: 16px 20px; text-align: right; font-weight: 800; color: var(--primary);">{{ "{:,}".format(u.total_xp).replace(",", ".") }} XP</td>
+          </tr>
+          {% endif %}
+        {% else %}
+          <tr>
+            <td colspan="5" style="padding: 30px; text-align: center; color: var(--muted);">Nenhum usuário no ranking ainda.</td>
+          </tr>
+        {% endfor %}
+        
+        {% if top_users and top_users|length <= 3 %}
+          <tr>
+            <td colspan="5" style="padding: 30px; text-align: center; color: var(--muted);">Apenas os 3 primeiros colocados estão no pódio.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

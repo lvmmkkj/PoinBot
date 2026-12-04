@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set otter_emoji = "blush" %}
+{% block title %}Termos de Uso — PoinBot{% endblock %}
+{% block content %}
+
+<section class="page-head" style="padding: 60px 20px 30px; text-align: center;">
+  <h1 style="font-size: 2.5rem; margin-bottom: 10px; color: var(--text);">
+    <i data-lucide="scroll" style="color: var(--primary);"></i> Termos de Uso
+  </h1>
+  <p style="color: var(--muted); font-size: 1.1rem;">Última atualização: {{ current_year }}</p>
+</section>
+
+<section class="section" style="max-width: 800px; margin: 0 auto 80px; padding: 0 20px;">
+  <div class="card" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+    <div class="legal-content">
+      <h2>1. Aceitação</h2>
+      <p>Ao adicionar o PoinBot ao seu servidor Discord ou utilizar qualquer um dos seus comandos, você concorda com estes Termos de Uso. Se não concordar, remova o bot do seu servidor.</p>
+
+      <h2>2. Uso aceitável</h2>
+      <p>Você concorda em não utilizar o bot para:</p>
+      <ul>
+        <li>Praticar qualquer atividade ilegal;</li>
+        <li>Assediar, perseguir ou prejudicar outros usuários;</li>
+        <li>Explorar bugs ou vulnerabilidades de forma maliciosa;</li>
+        <li>Sobrecarregar intencionalmente a infraestrutura do bot.</li>
+      </ul>
+
+      <h2>3. Pagamento Premium</h2>
+      <p>O plano Premium é um pagamento único (vitalício) por servidor, cobrado via Mercado Pago. Após o pagamento ser aprovado, o premium é ativado permanentemente no servidor. Não realizamos reembolsos após a ativação, exceto em casos previstos pelo Código de Defesa do Consumidor.</p>
+
+      <h2>4. Disponibilidade</h2>
+      <p>Nos esforçamos para manter o bot online 24/7, mas não garantimos disponibilidade ininterrupta. Manutenções programadas e quedas imprevistas podem ocorrer.</p>
+
+      <h2>5. Limitação de responsabilidade</h2>
+      <p>O PoinBot é fornecido "como está". Não nos responsabilizamos por danos diretos ou indiretos decorrentes do uso do bot ou de interrupções no serviço.</p>
+
+      <h2>6. Alterações</h2>
+      <p>Podemos atualizar estes termos a qualquer momento. O uso contínuo do bot após alterações implica na aceitação dos novos termos.</p>
+
+      <h2>7. Contato</h2>
+      <p>Dúvidas sobre os termos? Entre no <a href="{{ discord_invite }}" target="_blank" rel="noopener">servidor de suporte</a>.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .legal-content h2 { color: var(--text); font-size: 1.3rem; margin: 30px 0 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .legal-content h2:first-child { margin-top: 0; }
+  .legal-content p, .legal-content li { color: var(--muted); font-size: 1rem; line-height: 1.7; margin-bottom: 15px; }
+  .legal-content ul { padding-left: 20px; margin-bottom: 20px; }
+  .legal-content a { color: var(--primary); text-decoration: underline; }
+  .legal-content strong { color: var(--text); }
+</style>
+
+{% endblock %}

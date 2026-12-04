@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% set otter_emoji = "sleep" %}
+{% block title %}FAQ — PoinBot{% endblock %}
+{% block content %}
+
+<section class="page-head" style="padding: 60px 20px 40px; text-align: center; background: radial-gradient(circle at 50% 0%, rgba(240,135,66,0.1) 0%, transparent 70%);">
+  <h1 style="font-size: 2.5rem; margin-bottom: 10px; color: var(--text);"><i data-lucide="help-circle" style="color: var(--primary);"></i> Perguntas Frequentes</h1>
+  <p style="color: var(--muted); font-size: 1.1rem;">Tire suas dúvidas sobre como o PoinBot funciona.</p>
+</section>
+
+<section class="section" style="max-width: 800px; margin: 0 auto 80px; padding: 0 20px;">
+  <div style="display: flex; flex-direction: column; gap: 15px;">
+    
+    {% set faqs = [
+      ('Como adiciono o bot?', 'Clique no botão "Adicionar ao Discord" na página inicial. Certifique-se de dar as permissões necessárias e colocar o cargo do PoinBot acima dos outros cargos no seu servidor.'),
+      ('Como configuro o bot?', 'Você pode configurar tudo de forma rápida usando o comando `/painel` no Discord ou acessando o novo Dashboard Web em nosso site. Lá você ajusta XP, logs, AutoMod, economia e muito mais.'),
+      ('O bot não está dando XP', 'Verifique se o canal ou o cargo do membro não está bloqueado na blacklist usando `/listanegra`. Também confira se o cooldown configurado no servidor não está muito alto.'),
+      ('O que é o sistema de Economia?', 'É o novo sistema de recompensas do Poin! Seus membros podem usar `/daily` e `/trabalhar` para ganhar moedas, além de comprar itens e cargos automáticos na loja configurável do servidor.'),
+      ('Como funciona o Perfil Público?', 'Agora você pode ter um bio-link exclusivo (ex: `poinbot.xyz/perfil/seu-nome`). O Perfil Público e a personalização avançada do card (cores, fundos, molduras) são benefícios exclusivos para quem adquiriu o Premium no servidor.'),
+      ('O que é o Premium?', 'É um plano que desbloqueia o potencial do servidor. Ele garante vantagens para todos os membros (como XP por voz e multiplicadores) e vantagens individuais exclusivas para o comprador (como a customização avançada do perfil).'),
+      ('Como funciona o pagamento do Premium?', 'O Premium do PoinBot é um pagamento único e vitalício no valor de R$ 15,00 por servidor. Você paga apenas uma vez via Mercado Pago (Pix, cartão ou boleto) e o servidor fica com os benefícios para sempre. Se quiser ativar em outro servidor, será necessário fazer uma nova compra.'),
+      ('O que é o AutoMod?', 'É o nosso sistema automático de segurança! Ele protege seu servidor contra spam, links maliciosos e conteúdos indesejados de forma inteligente. Você pode gerenciá-lo pelo painel.'),
+      ('Encontrei um bug, como reportar?', 'Use o comando `/bug` com uma descrição clara do problema ou entre no nosso servidor de suporte (Toca do Poin). Nossa equipe vai analisar o mais breve possível!')
+    ] %}
+
+    {% for question, answer in faqs %}
+    <details class="faq-item" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: border-color 0.2s;">
+      <summary style="padding: 20px; font-weight: 600; font-size: 1.05rem; color: var(--text); cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none;">
+        {{ question }}
+        <div style="background: var(--bg-2); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <i data-lucide="chevron-down" style="width: 16px; color: var(--primary); transition: transform 0.3s;"></i>
+        </div>
+      </summary>
+      <div style="padding: 0 22px 22px; color: var(--muted); font-size: 0.95rem; line-height: 1.6;" class="markdown-body">
+        {{ answer | markdown | safe }}
+      </div>
+    </details>
+    {% endfor %}
+
+  </div>
+</section>
+
+<style>
+  details[open] .faq-item { border-color: var(--primary); }
+  details[open] summary i { transform: rotate(180deg); }
+  details summary::-webkit-details-marker { display: none; }
+</style>
+
+{% endblock %}

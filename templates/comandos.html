@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% set otter_emoji = "star" %}
+{% block title %}Comandos — PoinBot{% endblock %}
+{% block content %}
+
+<section class="cmds-page" style="display: flex; max-width: 1200px; margin: 40px auto; gap: 30px; padding: 0 20px; align-items: flex-start;">
+  
+  <!-- Sidebar de Filtros -->
+  <aside class="cmds-sidebar" style="width: 260px; flex-shrink: 0; position: sticky; top: 100px;">
+    
+    <!-- Busca -->
+    <div style="position: relative; margin-bottom: 20px;">
+      <i data-lucide="search" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); width: 18px;"></i>
+      <input type="text" id="cmdSearch" placeholder="Buscar comando..." autocomplete="off" spellcheck="false" aria-label="Buscar comando" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 14px 14px 14px 44px; border-radius: 12px; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
+    </div>
+
+    <!-- Filtros -->
+    <nav id="cmdsFilters" style="display: flex; flex-direction: column; gap: 8px;">
+      <button class="cmds-filter active" data-cat="all" type="button" style="text-align: left; padding: 12px 16px; border-radius: 10px; border: none; background: var(--primary); color: white; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px;">
+        <i data-lucide="layout-grid" style="width: 18px;"></i> Todos os comandos
+      </button>
+      
+      <!-- Mapeamento de nomes das categorias -->
+      {% set cat_names = {
+        'mod': 'Moderação',
+        'xp': 'Níveis & XP',
+        'config': 'Configurações',
+        'util': 'Utilidades',
+        'prem': 'Premium',
+        'economy': 'Economia',
+        'eco': 'Economia'
+      } %}
+      
+      {% for key, info in categorias.items() %}
+        {% if key != "inicio" %}
+          <button class="cmds-filter" data-cat="{{ key }}" type="button" style="text-align: left; padding: 12px 16px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px;" onmouseover="if(!this.classList.contains('active')) this.style.background='var(--bg-1)'; this.style.color='var(--text)'" onmouseout="if(!this.classList.contains('active')) this.style.background='transparent'; this.style.color='var(--muted)'">
+            <span style="font-size: 1.2rem;">{{ info.emoji }}</span> 
+            {{ cat_names.get(key, key|capitalize) }}
+          </button>
+        {% endif %}
+      {% endfor %}
+    </nav>
+  </aside>
+
+  <!-- Lista de Comandos -->
+  <main class="cmds-main" style="flex: 1; min-width: 0;">
+    <header style="margin-bottom: 30px;">
+      <h1 style="font-size: 2rem; margin: 0 0 10px; color: var(--text);"><i data-lucide="library" style="color: var(--primary);"></i> Central de Comandos</h1>
+      <p style="color: var(--muted); margin: 0;">Encontre todos os comandos disponíveis para configurar e usar o PoinBot.</p>
+    </header>
+
+    <div class="cmds-list" id="cmdsList" style="display: flex; flex-direction: column; gap: 16px;">
+      
+      {% for cat_key, cards in grupos.items() %}
+        {% for cmd in cards %}
+        {# data-subs via join filter: evita quebra de HTML por aspas/espaços #}
+        {% set subs_join = (cmd.subcommands | map(attribute='name') | join(' ')) | lower if cmd.subcommands else '' %}
+        <article class="cmd-card" data-category="{{ cat_key }}" data-name="{{ cmd.name|lower }}" data-desc="{{ (cmd.desc or '')|lower }}" data-subs="{{ subs_join }}" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; transition: border-color 0.2s;">
+          
+          <!-- Cabeçalho do Card (clicável + acessível por teclado) -->
+          <button class="cmd-head" type="button" aria-expanded="false" style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 20px; background: transparent; border: none; cursor: pointer; text-align: left; font-family: inherit; color: inherit;">
+            <div class="cmd-head-info">
+              <h3 style="margin: 0 0 4px; font-size: 1.2rem; color: var(--text); display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.3rem;">{{ cmd.emoji }}</span> /{{ cmd.name }}
+              </h3>
+              <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">{{ cmd.desc }}</p>
+            </div>
+            <span class="cmd-chev" aria-hidden="true" style="color: var(--muted); transition: transform 0.25s ease;"><i data-lucide="chevron-down"></i></span>
+          </button>
+
+          <!-- Corpo do Card (subcomandos) -->
+          <div class="cmd-body" style="max-height: 0; overflow: hidden; transition: max-height 0.35s ease; border-top: 1px solid var(--border); background: var(--bg-2);">
+            <div style="padding: 20px;">
+            {% if cmd.subcommands %}
+              <div style="display: flex; flex-direction: column; gap: 20px;">
+              {% for sub in cmd.subcommands %}
+                <div class="cmd-sub" style="background: var(--bg-1); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
+                  <p style="margin: 0 0 5px; font-weight: 600; color: var(--text);">{{ sub.desc }}</p>
+                  {% if sub.explicacao %}<p style="margin: 0 0 10px; color: var(--muted); font-size: 0.85rem;">{{ sub.explicacao }}</p>{% endif %}
+                  <code class="cmd-syntax" style="display: inline-block; background: var(--bg-2); color: var(--primary); padding: 6px 12px; border-radius: 6px; font-family: monospace; font-size: 0.9rem; margin-bottom: 10px;">/{{ sub.full }}</code>
+                  
+                  <!-- Argumentos -->
+                  {% if sub.args %}
+                    <div style="margin-top: 10px;">
+                      <h4 style="margin: 0 0 8px; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; display: flex; align-items: center; gap: 6px;"><i data-lucide="settings" style="width: 14px;"></i> Argumentos</h4>
+                      <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
+                        {% for arg in sub.args %}
+                        <li style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; flex-wrap: wrap;">
+                          <code style="color: var(--honey); background: rgba(251,191,36,0.1); padding: 2px 6px; border-radius: 4px;">{{ arg.nome }}</code>
+                          <span style="color: var(--muted); font-size: 0.8rem;">{{ arg.tipo }}</span>
+                          {% if arg.obrigatorio %}<span style="color: #ED4245; font-size: 0.75rem; font-weight: bold;">(obrigatório)</span>{% else %}<span style="color: var(--muted); font-size: 0.75rem;">(opcional)</span>{% endif %}
+                          <span style="color: var(--text);">{{ arg.desc }}</span>
+                        </li>
+                        {% endfor %}
+                      </ul>
+                    </div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+              </div>
+            {% else %}
+              <div class="cmd-sub cmd-sub-simple">
+                {% if cmd.explicacao %}<p style="color: var(--muted); font-size: 0.9rem; margin-top: 0;">{{ cmd.explicacao }}</p>{% endif %}
+                <code class="cmd-syntax" style="display: inline-block; background: var(--bg-1); color: var(--primary); padding: 6px 12px; border-radius: 6px; font-family: monospace; font-size: 0.9rem;">/{{ cmd.name }}</code>
+              </div>
+            {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    <!-- Empty state (aparece quando o filtro não encontra nada) -->
+    <div id="cmdsNoResult" style="display: none; text-align: center; padding: 60px 20px; color: var(--muted);">
+      <i data-lucide="search-x" style="width: 48px; height: 48px; opacity: 0.5; margin-bottom: 15px;"></i>
+      <p style="margin: 0; font-size: 1.1rem;">Nenhum comando encontrado.</p>
+      <p style="margin: 5px 0 0 0; font-size: 0.85rem; opacity: 0.7;">Tente outro termo ou categoria.</p>
+    </div>
+  </main>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+
+  const list = document.getElementById("cmdsList");
+  if (!list) return;
+
+  const searchInput = document.getElementById("cmdSearch");
+  const filters = document.getElementById("cmdsFilters");
+  const noResult = document.getElementById("cmdsNoResult");
+  const cards = Array.from(list.querySelectorAll(".cmd-card"));
+
+  let activeCat = "all";
+  let query = "";
+
+  // ── Normaliza texto (remove acentos) ──
+  function norm(s) {
+    return (s || "").toString().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  // ── Expansão/colapso dos cards (max-height suave) ──
+  list.addEventListener("click", (e) => {
+    const head = e.target.closest(".cmd-head");
+    if (!head) return;
+    const card = head.closest(".cmd-card");
+    const body = card.querySelector(".cmd-body");
+    const chev = card.querySelector(".cmd-chev");
+    const isOpen = card.classList.toggle("open");
+    head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+
+    if (isOpen) {
+      body.style.maxHeight = body.scrollHeight + 40 + "px";
+      if (chev) chev.style.transform = "rotate(180deg)";
+    } else {
+      body.style.maxHeight = "0";
+      if (chev) chev.style.transform = "rotate(0deg)";
+    }
+  });
+
+  // ── Teclado: Enter/Espaço nos cards ──
+  list.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      const head = e.target.closest(".cmd-head");
+      if (head) {
+        e.preventDefault();
+        head.click();
+      }
+    }
+  });
+
+  // ── Filtro + busca ──
+  function apply() {
+    const q = norm(query);
+    let visiveis = 0;
+
+    cards.forEach((card) => {
+      const cat = card.dataset.category;
+      const matchCat = activeCat === "all" || cat === activeCat;
+      const haystack = norm(
+        (card.dataset.name || "") + " " +
+        (card.dataset.desc || "") + " " +
+        (card.dataset.subs || "")
+      );
+      const matchQuery = !q || haystack.includes(q);
+      const show = matchCat && matchQuery;
+      card.classList.toggle("hidden", !show);
+      if (show) visiveis++;
+    });
+
+    if (noResult) noResult.style.display = visiveis > 0 ? "none" : "block";
+  }
+
+  // ── Sincroniza o hash da URL (deep-link) ──
+  function syncHash() {
+    const h = activeCat !== "all" ? `#/cmd/${activeCat}` : "#/cmd";
+    if (location.hash !== h) {
+      history.replaceState(null, "", h);
+    }
+  }
+
+  function readHash() {
+    const m = location.hash.match(/^#\/cmd\/([a-z_]+)/i);
+    if (m) {
+      activeCat = m[1];
+      filters.querySelectorAll(".cmds-filter").forEach((b) => {
+        const isActive = b.dataset.cat === activeCat;
+        b.classList.toggle("active", isActive);
+        b.style.background = isActive ? "var(--primary)" : "transparent";
+        b.style.color = isActive ? "white" : "var(--muted)";
+        b.style.borderColor = isActive ? "var(--primary)" : "transparent";
+      });
+    }
+  }
+
+  // ── Busca (com debounce) ──
+  if (searchInput) {
+    let debounce;
+    searchInput.addEventListener("input", (e) => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        query = e.target.value.trim();
+        apply();
+      }, 120);
+    });
+  }
+
+  // ── Filtros ──
+  if (filters) {
+    filters.addEventListener("click", (e) => {
+      const btn = e.target.closest(".cmds-filter");
+      if (!btn) return;
+      filters.querySelectorAll(".cmds-filter").forEach((b) => {
+        const isActive = b === btn;
+        b.classList.toggle("active", isActive);
+        b.style.background = isActive ? "var(--primary)" : "transparent";
+        b.style.color = isActive ? "white" : "var(--muted)";
+        b.style.borderColor = isActive ? "var(--primary)" : "transparent";
+      });
+      activeCat = btn.dataset.cat || "all";
+      apply();
+      syncHash();
+    });
+  }
+
+  // ── Inicialização ──
+  readHash();
+  apply();
+
+  if (typeof lucide !== "undefined") lucide.createIcons();
+})();
+</script>
+{% endblock %}
