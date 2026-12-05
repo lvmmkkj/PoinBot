@@ -212,7 +212,8 @@ class ModeracaoCog(commands.Cog):
 
     @app_commands.command(name="desbanir", description="Desbane um usuário pelo ID.")
     @app_commands.guild_only()
-    @app_commands.describe(user_id="ID do usuário banido", motivo="Motivo")
+    @app_commands.describe(user_id="ID ou menção do usuário banido", motivo="Motivo")
+    @app_commands.rename(user_id="usuario")
     @app_commands.default_permissions(ban_members=True)
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.checks.bot_has_permissions(ban_members=True)
@@ -630,7 +631,7 @@ class ModeracaoCog(commands.Cog):
         view.add_item(c)
         await interaction.response.send_message(view=view)
 
-    @app_commands.command(name="modlogs", description="Histórico de punições aplicadas por um staff.")
+    @app_commands.command(name="historico-staff", description="Histórico de punições aplicadas por um membro da equipe.")
     @app_commands.guild_only()
     @app_commands.describe(staff="Staff a auditar")
     @app_commands.default_permissions(manage_messages=True)

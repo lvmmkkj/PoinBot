@@ -62,29 +62,30 @@ COMANDOS = {
         ("bloquear-canal", "Bloqueia o canal atual", "🔒"),
         ("desbloquear-canal", "Desbloqueia o canal atual", "🔓"),
         ("modolento", "Define o slowmode do canal", "🐌"),
-        ("modlogs", "Histórico de ações de um staff", "📜"),
-        ("massban", "Bane múltiplos usuários de uma vez", "🔨"),
-        ("masskick", "Expulsa múltiplos usuários", "👢"),
-        ("massmute", "Silencia múltiplos usuários", "🔇"),
-        ("massrole", "Adiciona/remove cargo de vários", "🏷️"),
+        ("historico-staff", "Punições aplicadas por um membro da equipe", "📜"),
+        ("massa banir", "Bane vários usuários de uma vez", "🔨"),
+        ("massa expulsar", "Expulsa vários usuários de uma vez", "👢"),
+        ("massa silenciar", "Silencia vários usuários de uma vez", "🔇"),
+        ("massa cargo", "Dá ou tira um cargo de vários usuários", "🏷️"),
     ],
     "xp": [
         ("perfil ver", "Exibe o perfil completo em embed", "👤"),
         ("perfil rank", "Gera o card visual de rank em PNG", "🖼️"),
         ("perfil bio", "Altera a biografia do perfil", "📝"),
         ("perfil badge", "Seleciona insígnias ativas", "🏅"),
-        ("lideres", "Exibe o ranking de XP do servidor", "🏆"),
-        ("xp dar", "[Admin] Define o nível exato de um membro", "🎚️"),
-        ("xp modificar", "[Admin] Adiciona ou remove XP", "➕"),
+        ("ranking", "Ranking de XP do servidor (chat, voz, semanal)", "🏆"),
+        ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
+        ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
+        ("xp remover", "[Admin] Tira XP de um membro", "➖"),
         ("xp resetar", "[Admin] Reseta XP de membro/geral", "🔄"),
     ],
     "config": [
         ("painel", "Painel interativo de configuração", "🎛️"),
-        ("setxp", "Define o intervalo de XP por mensagem", "📊"),
-        ("setcooldown", "Cooldown entre mensagens com XP", "⏱️"),
-        ("setcanal", "Canal de anúncios de level up", "📢"),
-        ("setmensagem", "Mensagem personalizada de level up", "💬"),
-        ("setanuncio", "Configura o visual do level up", "🎨"),
+        ("niveis xp", "XP mínimo e máximo por mensagem", "📊"),
+        ("niveis cooldown", "Tempo entre mensagens que dão XP", "⏱️"),
+        ("niveis canal", "Canal dos anúncios de level up", "📢"),
+        ("niveis mensagem", "Título e mensagem do level up", "💬"),
+        ("niveis visual", "Estilo, cor e imagem do level up", "🎨"),
         ("autorole definir", "Define cargo automático de entrada", "🤖"),
         ("autorole remover", "Remove o autorole", "🗑️"),
         ("autorole ver", "Mostra o autorole atual", "👁️"),
@@ -96,8 +97,8 @@ COMANDOS = {
         ("travas limpar", "Remove todos os bloqueios de um canal", "🧹"),
         ("travas ignorar-admins", "Alterna bypass de admins/PoinMod", "🔓"),
         ("travas modo", "Alterna entre blacklist e whitelist num canal", "🔁"),
-        ("verconfig", "Mostra todas as configurações ativas", "📋"),
-        ("resetconfig", "Reseta configurações do servidor", "⚠️"),
+        ("config ver", "Mostra todas as configurações ativas", "📋"),
+        ("config resetar", "Volta todas as configurações ao padrão", "⚠️"),
         ("logs", "Configura canais de auditoria de logs", "📋"),
         ("setup", "Configuração guiada do bot em 1 clique", "⚡"),
     ],
@@ -112,8 +113,8 @@ COMANDOS = {
     "util": [
         ("ajuda", "Abre a central de ajuda interativa", "❓"),
         ("info bot", "Informações técnicas e status", "🤖"),
-        ("info user", "Informações detalhadas de um usuário", "👤"),
-        ("info server", "Informações do servidor atual", "🏰"),
+        ("info usuario", "Informações detalhadas de um usuário", "👤"),
+        ("info servidor", "Informações do servidor atual", "🏰"),
         ("info avatar", "Mostra o avatar em alta resolução", "🖼️"),
         ("info emoji", "Detalhes de um emoji personalizado", "😀"),
         ("info suporte", "Link para o servidor de suporte", "🛠️"),
@@ -126,8 +127,8 @@ COMANDOS = {
     "prem": [
         ("premium status", "Verifica o estado da assinatura", "📊"),
         ("premium comprar", "Gera o pagamento para ativar o Premium", "💳"),
-        ("setmult", "Multiplicador global de XP", "🌟"),
-        ("setvoz", "Configura o ganho de XP por voz", "🎙️"),
+        ("niveis multiplicador", "Multiplicador global de XP", "🌟"),
+        ("niveis voz", "Ganho de XP por tempo em call", "🎙️"),
         ("boost cargo", "Multiplicador de XP por cargo", "🛡️"),
         ("boost canal", "Multiplicador de XP por canal", "📝"),
         ("boost remover-cargo", "Remove o boost de cargo", "🗑️"),
@@ -148,6 +149,9 @@ PAIS: dict[str, str] = {
     "autorole": "Configure cargos automáticos entregues na entrada de membros.",
     "travas": "Restrinja o uso de comandos em canais específicos do servidor.",
     "xp": "Gerencie o nível e o XP dos membros manualmente.",
+    "niveis": "Configure como o servidor ganha XP e como o level up aparece.",
+    "config": "Veja ou volte ao padrão todas as configurações do servidor.",
+    "massa": "Ações de moderação em vários membros de uma vez.",
     "info": "Consulte informações detalhadas e links úteis.",
 }
 
@@ -164,7 +168,7 @@ DETALHES: dict[str, dict] = {
         ],
         "notas": "Requer a permissão de **Banir Membros**.",
     },
-    "massban": {
+    "massa banir": {
         "resumo": "Bane múltiplos usuários simultaneamente.",
         "explicacao": "Separe os IDs por vírgula. O bot pedirá uma confirmação antes de aplicar.",
         "args": [
@@ -172,11 +176,11 @@ DETALHES: dict[str, dict] = {
             {"nome": "motivo", "tipo": "Texto", "obrigatorio": False, "desc": "Motivo aplicado a todos."},
         ],
         "exemplos": [
-            {"cmd": "/massban membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
+            {"cmd": "/massa banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
         ],
         "notas": "Requer **Banir Membros**. Ação limitada a 100 membros por vez.",
     },
-    "massrole": {
+    "massa cargo": {
         "resumo": "Adiciona ou remove um cargo de vários usuários.",
         "explicacao": "Útil para dar cargos em massa ou limpar cargos de punição.",
         "args": [
@@ -185,7 +189,7 @@ DETALHES: dict[str, dict] = {
             {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
         ],
         "exemplos": [
-            {"cmd": "/massrole acao:Adicionar cargo:@Membro membros:123,456", "desc": "Dá o cargo @Membro aos usuários."},
+            {"cmd": "/massa cargo acao:Adicionar cargo:@Membro membros:123,456", "desc": "Dá o cargo @Membro aos usuários."},
         ],
     },
     "perfil ver": {
@@ -207,25 +211,25 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/perfil rank", "desc": "Gera seu card de rank."}],
         "notas": "Se você tem **Premium**, o card usa suas cores, fonte e fundo personalizados automaticamente.",
     },
-    "lideres": {
+    "ranking": {
         "resumo": "Mostra o ranking de XP do servidor (Top 10).",
         "explicacao": "Design de pódio com medalhas 🥇🥈🥉 + posições do 4º ao 10º. Você pode alternar entre **Chat**, **Voz**, **Semanal** e **Global**.",
         "args": [
             {"nome": "tipo", "tipo": "Escolha", "obrigatorio": False, "desc": "chat · voz · semanal · global"},
         ],
         "exemplos": [
-            {"cmd": "/lideres tipo: Voz", "desc": "Ranking de quem mais fala em call (Premium)."},
-            {"cmd": "/lideres tipo: Global", "desc": "Ranking global do site."},
+            {"cmd": "/ranking tipo: Voz", "desc": "Ranking de quem mais fala em call (Premium)."},
+            {"cmd": "/ranking tipo: Global", "desc": "Ranking global do site."},
         ],
     },
-    "xp dar": {
+    "xp definir-nivel": {
         "resumo": "[Admin] Define o nível de um membro.",
         "explicacao": "O XP não é alterado, apenas o nível exibido.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": True, "desc": "Quem vai receber o nível."},
             {"nome": "nivel", "tipo": "Número", "obrigatorio": True, "desc": "Novo nível."},
         ],
-        "exemplos": [{"cmd": "/xp dar membro:@Usuario nivel:50", "desc": "Coloca o usuário no nível 50."}],
+        "exemplos": [{"cmd": "/xp definir-nivel membro:@Usuario nivel:50", "desc": "Coloca o usuário no nível 50."}],
     },
     "saldo": {
         "resumo": "Verifica seu saldo atual de moedas.",
@@ -280,13 +284,13 @@ DETALHES: dict[str, dict] = {
             {"cmd": "/ajuda banir", "desc": "Mostra a ajuda de /banir."},
         ],
     },
-    "info user": {
+    "info usuario": {
         "resumo": "Informações detalhadas de um usuário.",
         "explicacao": "ID, datas, boost, cargos e — se estiver no servidor — nível, XP e progresso.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mostra as suas infos."},
         ],
-        "exemplos": [{"cmd": "/info user @Usuario", "desc": "Vê infos do usuário."}],
+        "exemplos": [{"cmd": "/info usuario @Usuario", "desc": "Vê infos do usuário."}],
     },
     "afk": {
         "resumo": "Marca você como ausente.",
@@ -307,7 +311,7 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/premium comprar", "desc": "Gera o QR Code de assinatura."}],
         "notas": "💳 Custo único de **R$ 15,00**. Ativação vitalícia automática após confirmação.",
     },
-    "setvoz": {
+    "niveis voz": {
         "resumo": "[Premium] Configura o sistema de XP por voz.",
         "explicacao": "Ativa/desativa XP por tempo em call, define quanto XP por minuto e quantos usuários mínimo na call pra contar.",
         "args": [
@@ -316,7 +320,7 @@ DETALHES: dict[str, dict] = {
             {"nome": "min_usuarios", "tipo": "Número", "obrigatorio": False, "desc": "Mínimo de pessoas na call."},
         ],
         "exemplos": [
-            {"cmd": "/setvoz ativado:True multiplicador:5 min_usuarios:3", "desc": "5 XP/min a partir de 3 pessoas."},
+            {"cmd": "/niveis voz ativado:True multiplicador:5 min_usuarios:3", "desc": "5 XP/min a partir de 3 pessoas."},
         ],
         "notas": "Exige **Premium** ativo.",
     },

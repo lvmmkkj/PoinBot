@@ -140,8 +140,14 @@ class MassActions(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(
-        name="massban",
+    massa = app_commands.Group(
+        name="massa",
+        description="Ações de moderação em vários membros de uma vez.",
+        guild_only=True,
+    )
+
+    @massa.command(
+        name="banir",
         description="Bane múltiplos usuários. (IDs separados por vírgula)",
     )
     @app_commands.guild_only()
@@ -188,8 +194,8 @@ class MassActions(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(
-        name="masskick",
+    @massa.command(
+        name="expulsar",
         description="Expulsa múltiplos usuários. (IDs separados por vírgula)",
     )
     @app_commands.guild_only()
@@ -232,8 +238,8 @@ class MassActions(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(
-        name="massmute",
+    @massa.command(
+        name="silenciar",
         description="Silencia múltiplos usuários. (IDs separados por vírgula)",
     )
     @app_commands.guild_only()
@@ -288,8 +294,8 @@ class MassActions(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(
-        name="massrole",
+    @massa.command(
+        name="cargo",
         description="Adiciona ou remove um cargo de múltiplos usuários.",
     )
     @app_commands.guild_only()

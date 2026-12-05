@@ -139,7 +139,7 @@ class InfoCog(commands.Cog):
         await interaction.followup.send(view=view)
 
     @group.command(
-        name="user",
+        name="usuario",
         description="Mostra o perfil detalhado, estatísticas de nível e cargos de um utilizador.",
     )
     @app_commands.describe(membro="Utilizador alvo (deixe vazio para consultar o seu próprio perfil)")
@@ -214,7 +214,7 @@ class InfoCog(commands.Cog):
         await interaction.followup.send(view=view)
 
     @group.command(
-        name="server",
+        name="servidor",
         description="Exibe informações completas e estatísticas do servidor atual.",
     )
     @app_commands.guild_only()

@@ -1,5 +1,5 @@
 # cogs/commands/leaderboard.py
-"""Comando /lideres — Ranking de XP do servidor."""
+"""Comando /ranking — Ranking de XP do servidor."""
 from __future__ import annotations
 import logging
 
@@ -24,7 +24,7 @@ class LeaderboardCog(commands.Cog):
         self.db = bot.db
 
     @app_commands.command(
-        name="lideres",
+        name="ranking",
         description="Exibe o ranking de XP do servidor (Top 10).",
     )
     @app_commands.guild_only()
@@ -82,7 +82,7 @@ class LeaderboardCog(commands.Cog):
             res = await self.db._run(lambda: query.execute())
             data = res.data or []
         except Exception as e:
-            logger.error(f"Cog: Leaderboard | Cmd: /lideres | Guild: {gid}", exc_info=e)
+            logger.error(f"Cog: Leaderboard | Cmd: /ranking | Guild: {gid}", exc_info=e)
             return await interaction.followup.send(
                 embed=embeds.error("Erro ao carregar o ranking."),
                 ephemeral=True,

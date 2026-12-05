@@ -145,7 +145,18 @@ class QuickConfig(commands.Cog):
         self.bot = bot
         self.db = bot.db
 
-    @app_commands.command(name="setxp", description=locale_str("[Admin] XP min/max por mensagem.", en="[Admin] Min/max XP per message."))
+    niveis_group = app_commands.Group(
+        name="niveis",
+        description=locale_str("[Admin] Configura o sistema de níveis.", en="[Admin] Configures the level system."),
+        guild_only=True,
+    )
+    config_group = app_commands.Group(
+        name="config",
+        description=locale_str("[Admin] Ver ou resetar as configurações do servidor.", en="[Admin] View or reset server settings."),
+        guild_only=True,
+    )
+
+    @niveis_group.command(name="xp", description=locale_str("[Admin] XP min/max por mensagem.", en="[Admin] Min/max XP per message."))
     @app_commands.describe(
         minimo=locale_str("XP mínimo por mensagem (1-200)", en="Minimum XP (1-200)"),
         maximo=locale_str("XP máximo por mensagem (1-200)", en="Maximum XP (1-200)"),
@@ -171,7 +182,7 @@ class QuickConfig(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="setcooldown", description=locale_str("[Admin] Cooldown entre mensagens.", en="[Admin] Cooldown between messages."))
+    @niveis_group.command(name="cooldown", description=locale_str("[Admin] Cooldown entre mensagens.", en="[Admin] Cooldown between messages."))
     @app_commands.describe(segundos=locale_str("Segundos (2-3600)", en="Seconds (2-3600)"))
     @app_commands.check(is_admin_or_poinmod)
     async def setcooldown(self, interaction, segundos: int):
@@ -189,7 +200,7 @@ class QuickConfig(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="setcanal", description=locale_str("[Admin] Canal de anúncio de level up.", en="[Admin] Level-up announcement channel."))
+    @niveis_group.command(name="canal", description=locale_str("[Admin] Canal de anúncio de level up.", en="[Admin] Level-up announcement channel."))
     @app_commands.describe(canal=locale_str("Canal", en="Channel"))
     @app_commands.check(is_admin_or_poinmod)
     async def setcanal(self, interaction, canal: discord.TextChannel):
@@ -202,7 +213,7 @@ class QuickConfig(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="setmensagem", description=locale_str("[Admin] Edita o título e a mensagem de level up via Modal.", en="[Admin] Edit level up via Modal."))
+    @niveis_group.command(name="mensagem", description=locale_str("[Admin] Edita o título e a mensagem de level up via Modal.", en="[Admin] Edit level up via Modal."))
     @app_commands.check(is_admin_or_poinmod)
     async def setmensagem(self, interaction: discord.Interaction):
         if not interaction.guild:
@@ -215,7 +226,7 @@ class QuickConfig(commands.Cog):
         msg = cfg.get("announce_message", "Parabéns {mention}, você avançou para o nível {level}!")
         await interaction.response.send_modal(LevelUpTextModal(self, gid, titulo, msg))
 
-    @app_commands.command(name="setanuncio", description=locale_str("[Admin] Configura o visual do Level Up.", en="[Admin] Configures the Level Up visual."))
+    @niveis_group.command(name="visual", description=locale_str("[Admin] Configura o visual do Level Up.", en="[Admin] Configures the Level Up visual."))
     @app_commands.describe(
         estilo=locale_str("Estilo da mensagem", en="Message style"),
         cor=locale_str("Cor em HEX (ex: #F08742)", en="HEX Color"),
@@ -281,12 +292,12 @@ class QuickConfig(commands.Cog):
         await interaction.response.send_message(
             embed=embeds.success(
                 "Configurações Visuais do Level Up atualizadas!\n"
-                "Use `/setmensagem` para editar o Título e o Texto."
+                "Use `/niveis mensagem` para editar o Título e o Texto."
             ),
             ephemeral=True,
         )
 
-    @app_commands.command(name="setmult", description=locale_str("[Premium] Multiplicador global de XP.", en="[Premium] Global XP multiplier."))
+    @niveis_group.command(name="multiplicador", description=locale_str("[Premium] Multiplicador global de XP.", en="[Premium] Global XP multiplier."))
     @app_commands.describe(valor=locale_str("Multiplicador (0.1–10.0)", en="Multiplier (0.1–10.0)"))
     @app_commands.check(is_admin_or_poinmod)
     async def setmult(self, interaction, valor: float):
@@ -309,7 +320,7 @@ class QuickConfig(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="setvoz", description=locale_str("[Premium] Configura XP por voz.", en="[Premium] Configures voice XP."))
+    @niveis_group.command(name="voz", description=locale_str("[Premium] Configura XP por voz.", en="[Premium] Configures voice XP."))
     @app_commands.describe(
         ativado=locale_str("Liga/desliga", en="Enable/disable"),
         multiplicador=locale_str("XP por minuto (0.1-100.0)", en="XP per minute"),
@@ -449,7 +460,7 @@ class QuickConfig(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="verconfig", description=locale_str("Mostra toda a configuração atual.", en="Shows all current settings."))
+    @config_group.command(name="ver", description=locale_str("Mostra toda a configuração atual.", en="Shows all current settings."))
     @app_commands.check(is_admin_or_poinmod)
     async def verconfig(self, interaction):
         if not interaction.guild:
@@ -462,7 +473,7 @@ class QuickConfig(commands.Cog):
         emb = _embed_config(interaction.guild, cfg, is_premium, interaction.locale)
         await interaction.response.send_message(embed=emb, ephemeral=True)
 
-    @app_commands.command(name="resetconfig", description=locale_str("[Admin] Resetar TODA a config.", en="[Admin] Resets ALL settings."))
+    @config_group.command(name="resetar", description=locale_str("[Admin] Resetar TODA a config.", en="[Admin] Resets ALL settings."))
     @app_commands.check(is_admin_or_poinmod)
     async def resetconfig(self, interaction):
         if not interaction.guild:

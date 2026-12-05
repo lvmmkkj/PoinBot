@@ -27,11 +27,11 @@ class AdminXP(commands.Cog):
     )
 
     # ═══════════════════════════════════════════════════════
-    # /xp dar
+    # /xp definir-nivel
     # ═══════════════════════════════════════════════════════
     @group.command(
-        name="dar",
-        description="[Admin] Define o nível exato de um membro.",
+        name="definir-nivel",
+        description="[Admin] Coloca um membro em um nível exato.",
     )
     @app_commands.guild_only()
     @app_commands.describe(
@@ -77,34 +77,44 @@ class AdminXP(commands.Cog):
                 ephemeral=True,
             )
         except Exception as e:
-            logger.error(f"Cog: AdminXP | Cmd: /xp dar | Autor: {interaction.user.id}", exc_info=e)
+            logger.error(f"Cog: AdminXP | Cmd: /xp definir-nivel | Autor: {interaction.user.id}", exc_info=e)
             await interaction.followup.send(
                 embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."),
                 ephemeral=True,
             )
 
     # ═══════════════════════════════════════════════════════
-    # /xp modificar
+    # /xp adicionar · /xp remover
     # ═══════════════════════════════════════════════════════
     @group.command(
-        name="modificar",
-        description="[Admin] Adiciona ou remove XP de um membro.",
+        name="adicionar",
+        description="[Admin] Dá XP a um membro.",
     )
     @app_commands.guild_only()
-    @app_commands.describe(
-        acao="Adicionar ou remover",
-        quantidade="Quantidade (positiva)",
-        membro="Membro alvo",
-    )
-    @app_commands.choices(acao=[
-        app_commands.Choice(name="Adicionar", value="adicionar"),
-        app_commands.Choice(name="Remover", value="remover"),
-    ])
+    @app_commands.describe(membro="Membro que vai receber o XP", quantidade="Quanto XP adicionar")
     @app_commands.check(is_admin_or_poinmod)
-    async def modificar(
+    async def adicionar(
         self, interaction: discord.Interaction,
-        acao: app_commands.Choice[str],
-        quantidade: int, membro: discord.Member,
+        membro: discord.Member, quantidade: app_commands.Range[int, 1, 10_000_000],
+    ):
+        await self._alterar_xp(interaction, "adicionar", quantidade, membro)
+
+    @group.command(
+        name="remover",
+        description="[Admin] Tira XP de um membro.",
+    )
+    @app_commands.guild_only()
+    @app_commands.describe(membro="Membro que vai perder o XP", quantidade="Quanto XP remover")
+    @app_commands.check(is_admin_or_poinmod)
+    async def remover(
+        self, interaction: discord.Interaction,
+        membro: discord.Member, quantidade: app_commands.Range[int, 1, 10_000_000],
+    ):
+        await self._alterar_xp(interaction, "remover", quantidade, membro)
+
+    async def _alterar_xp(
+        self, interaction: discord.Interaction,
+        acao: str, quantidade: int, membro: discord.Member,
     ):
         if not interaction.guild:
             return
@@ -124,7 +134,7 @@ class AdminXP(commands.Cog):
             xp_atual = int(dados.get("exp") or 0) if dados else 0
             weekly_atual = int(dados.get("weekly_exp") or 0) if dados else 0
 
-            if acao.value == "adicionar":
+            if acao == "adicionar":
                 novo_xp = xp_atual + quantidade
             else:
                 novo_xp = max(0, xp_atual - quantidade)
@@ -138,7 +148,7 @@ class AdminXP(commands.Cog):
                 "weekly_exp": weekly_atual,
             })
 
-            sinal = "+" if acao.value == "adicionar" else "-"
+            sinal = "+" if acao == "adicionar" else "-"
             await interaction.followup.send(
                 embed=embeds.success(
                     f"XP de {membro.mention} alterado ({sinal}{quantidade:,}).\n"
@@ -147,7 +157,7 @@ class AdminXP(commands.Cog):
                 ephemeral=True,
             )
         except Exception as e:
-            logger.error(f"Cog: AdminXP | Cmd: /xp modificar | Autor: {interaction.user.id}", exc_info=e)
+            logger.error(f"Cog: AdminXP | Cmd: /xp {acao} | Autor: {interaction.user.id}", exc_info=e)
             await interaction.followup.send(
                 embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."),
                 ephemeral=True,

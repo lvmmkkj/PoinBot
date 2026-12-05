@@ -82,6 +82,27 @@ def _set_list(settings: dict, channel_id: str, mode: str, lista: List[str]) -> d
 # ═══════════════════════════════════════════════════════════
 # Modal adaptativo (blacklist = bloquear / whitelist = permitir)
 # ═══════════════════════════════════════════════════════════
+
+# Nomes antigos dos comandos (antes da reorganização de 12/2026). Travas salvas
+# com o nome antigo continuam valendo para o comando novo.
+NOMES_ANTIGOS: Dict[str, tuple] = {
+    "niveis xp": ("setxp",), "niveis cooldown": ("setcooldown",), "niveis canal": ("setcanal",),
+    "niveis mensagem": ("setmensagem",), "niveis visual": ("setanuncio",),
+    "niveis multiplicador": ("setmult",), "niveis voz": ("setvoz",),
+    "config ver": ("verconfig",), "config resetar": ("resetconfig",),
+    "massa banir": ("massban",), "massa expulsar": ("masskick",),
+    "massa silenciar": ("massmute",), "massa cargo": ("massrole",),
+    "ranking": ("lideres",), "historico-staff": ("modlogs",),
+    "info usuario": ("info user",), "info servidor": ("info server",),
+    "xp definir-nivel": ("xp dar",), "xp adicionar": ("xp modificar",), "xp remover": ("xp modificar",),
+}
+
+
+def _nomes_do_comando(qualified: str, root: str) -> set:
+    nomes = {qualified, root, *NOMES_ANTIGOS.get(qualified, ())}
+    return nomes
+
+
 class AddComandoModal(ui.Modal):
     def __init__(self, *, cog: "CommandBlockCog", channel: discord.TextChannel, mode: str) -> None:
         title = "🚫 Bloquear Comando" if mode == "blacklist" else "✅ Permitir Comando"
@@ -701,7 +722,7 @@ class CommandBlockCog(commands.Cog):
             wl = settings.get("whitelisted_channels") or {}
             lista = wl.get(channel_id) or []
 
-            if qualified in lista or root in lista:
+            if _nomes_do_comando(qualified, root) & set(lista):
                 return True
 
             return await self._rejeitar(interaction, whitelist=True, comando=qualified)
@@ -715,7 +736,7 @@ class CommandBlockCog(commands.Cog):
         if "*" in blocked_list:
             return await self._rejeitar(interaction, tudo=True)
 
-        if qualified in blocked_list or root in blocked_list:
+        if _nomes_do_comando(qualified, root) & set(blocked_list):
             return await self._rejeitar(interaction, comando=qualified)
 
         return True

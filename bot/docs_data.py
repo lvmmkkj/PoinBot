@@ -132,14 +132,14 @@ Define o slowmode (modo lento) do canal, limitando o envio de mensagens.
 ### 🚨 Ações em Massa
 Punições aplicadas a vários usuários de uma só vez (requer IDs separados por vírgula).
 
-- **/massban** `membros:` `motivo:` — Bane múltiplos usuários.
-- **/masskick** `membros:` `motivo:` — Expulsa múltiplos usuários.
-- **/massmute** `membros:` `minutos:` `motivo:` — Silencia múltiplos usuários.
-- **/massrole** `acao:` `cargo:` `membros:` — Adiciona/remove um cargo de vários membros.
+- **/massa banir** `membros:` `motivo:` — Bane múltiplos usuários.
+- **/massa expulsar** `membros:` `motivo:` — Expulsa múltiplos usuários.
+- **/massa silenciar** `membros:` `minutos:` `motivo:` — Silencia múltiplos usuários.
+- **/massa cargo** `acao:` `cargo:` `membros:` — Adiciona/remove um cargo de vários membros.
 
 ---
 
-### /modlogs
+### /historico-staff
 Mostra o histórico de ações de moderação que um staff aplicou.
 
 | Argumento | Tipo | Obrigatório | Descrição |
@@ -210,7 +210,7 @@ Gera o card visual do seu rank em formato de imagem (PNG) altamente personalizá
 
 ---
 
-### /lideres
+### /ranking
 Mostra o ranking dos membros mais ativos do servidor (Top 10).
 
 | Argumento | Tipo | Obrigatório | Descrição |
@@ -222,8 +222,8 @@ Mostra o ranking dos membros mais ativos do servidor (Top 10).
 ### ⚙️ Comandos de Administração (XP)
 Estes comandos pertencem ao grupo `/xp` e exigem permissão de Admin ou PoinMod.
 
-- **/xp dar** `membro:` `nivel:` — Define manualmente o nível exato de um membro (não altera o XP).
-- **/xp modificar** `acao:` `quantidade:` `membro:` — Adiciona ou remove XP de um membro.
+- **/xp definir-nivel** `membro:` `nivel:` — Define manualmente o nível exato de um membro (não altera o XP).
+- **/xp adicionar** e **/xp remover** `membro:` `quantidade:` — Dá ou tira XP de um membro.
 - **/xp resetar** `membro:` `confirmar:` — Reseta o XP de um membro. Se deixar o membro vazio e colocar `confirmar:True`, reseta o servidor **inteiro** (irreversível).
 
 ---
@@ -257,18 +257,18 @@ Cria automaticamente cargos padrão, canais de logs e configurações base para 
 Configure os canais de auditoria do servidor. Você pode separar os logs por categoria:
 - 🛡️ Moderação · ✏️ Mensagens · 👥 Membros · ⚙️ Servidor · 📊 Níveis · 🔊 Voz
 
-### /setxp e /setcooldown
-- `/setxp` `minimo:` `maximo:` — Define a quantidade de XP dada por mensagem.
-- `/setcooldown` `segundos:` — Tempo de espera entre mensagens que dão XP.
+### /niveis xp e /niveis cooldown
+- `/niveis xp` `minimo:` `maximo:` — Define a quantidade de XP dada por mensagem.
+- `/niveis cooldown` `segundos:` — Tempo de espera entre mensagens que dão XP.
 
-### /setanuncio
+### /niveis visual
 Configura o visual do anúncio de level up.
 - `estilo:` Escolha entre Moderno (Components V2), Embed Clássico ou Texto Puro.
 - `cor:` Define a cor em HEX.
 - `imagem:` URL de uma imagem de fundo (banner).
 - `mostrar_avatar:` Se deve mostrar o avatar do usuário no anúncio.
 
-### /setmensagem
+### /niveis mensagem
 Abre um Modal para você digitar o **Título** e a **Mensagem** customizada do level up (usando variáveis como `{mention}`, `{level}`, `{username}`).
 
 ### /autorole
@@ -281,7 +281,7 @@ Abre o painel visual para bloquear XP para membros com cargos específicos (ex: 
 ### /travas
 Bloqueie comandos em canais específicos. O painel `/travas painel` é a forma mais fácil de gerenciar. Você também pode usar subcomandos como `/travas adicionar` e `/travas listar`.
 
-### /verconfig e /resetconfig
+### /config ver e /config resetar
 Mostram ou resetam toda a configuração atual do servidor (XP, cooldown, boosters, etc). Ação irreversível.
         """,
     },
@@ -296,10 +296,10 @@ Comandos gerais para consultar informações e facilitar o dia a dia.
 ### /info bot
 Mostra informações técnicas do bot (ping, uptime, servidores, memória).
 
-### /info user
+### /info usuario
 Mostra informações detalhadas de um usuário (ID, datas, cargos, nível, XP).
 
-### /info server
+### /info servidor
 Mostra informações do servidor atual (dono, criação, boosts, canais, emojis).
 
 ### /info avatar
@@ -358,15 +358,15 @@ O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você aju
 
 ### Multiplicadores (Para todos os membros)
 
-- `/setmult` `valor:` — Multiplica TODO o XP do servidor (ex: `2.0`).
+- `/niveis multiplicador` `valor:` — Multiplica TODO o XP do servidor (ex: `2.0`).
 - `/boost cargo` `cargo:` `valor:` — Membros com o cargo específico ganham mais XP.
 - `/boost canal` `canal:` `valor:` — Mensagens em um canal específico valem mais XP.
 - Para remover: use `/boost remover-cargo` ou `/boost remover-canal`.
 
 ### Sistema de Voz (Para todos os membros)
 
-- `/setvoz` `ativado:True` — Ativa o rastreamento de XP em canais de voz.
-- `/setvoz` `multiplicador:5` `min_usuarios:3` — 5 XP por minuto, apenas se tiver 3+ pessoas na call.
+- `/niveis voz` `ativado:True` — Ativa o rastreamento de XP em canais de voz.
+- `/niveis voz` `multiplicador:5` `min_usuarios:3` — 5 XP por minuto, apenas se tiver 3+ pessoas na call.
 
 > 💳 **R$ 15,00 (Pagamento Único e Vitalício por servidor)** · Ative via `/premium comprar` ou pelo [site](/premium).
         """,
