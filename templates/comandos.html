@@ -3,7 +3,7 @@
 {% block title %}Comandos — PoinBot{% endblock %}
 {% block content %}
 {% from "_ui.html" import page_hero %}
-{% set cat_names = {'mod': 'Moderação', 'xp': 'Níveis & XP', 'config': 'Configurações', 'util': 'Utilidades', 'prem': 'Premium', 'economy': 'Economia', 'eco': 'Economia'} %}
+{% set cat_names = {'mod': 'Moderação', 'xp': 'Níveis & XP', 'config': 'Configurações', 'util': 'Utilidades', 'prem': 'Premium', 'economy': 'Economia', 'eco': 'Economia', 'fun': 'Diversão'} %}
 {% set total = namespace(n=0) %}
 {% for cards in grupos.values() %}{% set total.n = total.n + cards|length %}{% endfor %}
 

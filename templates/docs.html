@@ -22,7 +22,7 @@
       </div>
       <div class="side-group">
         <p class="side-group-title">Sistemas</p>
-        {% set docs_menu = [('moderacao', 'shield', 'Moderação'), ('niveis-xp', 'bar-chart-2', 'Níveis & XP'), ('configuracoes', 'settings', 'Configurações'), ('utilidades', 'wrench', 'Utilidades'), ('premium', 'gem', 'Premium')] %}
+        {% set docs_menu = [('moderacao', 'shield', 'Moderação'), ('niveis-xp', 'bar-chart-2', 'Níveis & XP'), ('configuracoes', 'settings', 'Configurações'), ('utilidades', 'wrench', 'Utilidades'), ('diversao', 'party-popper', 'Diversão'), ('premium', 'gem', 'Premium')] %}
         {% for slug, icon, label in docs_menu %}
         <a href="/docs/{{ slug }}" class="side-link {% if current_slug == slug %}active{% endif %}"><i data-lucide="{{ icon }}"></i> {{ label }}</a>
         {% endfor %}

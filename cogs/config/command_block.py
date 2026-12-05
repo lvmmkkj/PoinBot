@@ -98,8 +98,14 @@ NOMES_ANTIGOS: Dict[str, tuple] = {
 }
 
 
+# "diversao" numa trava vale para todos os comandos de diversão de uma vez
+COMANDOS_DIVERSAO = frozenset({"aura", "mog", "medidor", "ship", "f", "interagir", "sorte"})
+
+
 def _nomes_do_comando(qualified: str, root: str) -> set:
     nomes = {qualified, root, *NOMES_ANTIGOS.get(qualified, ())}
+    if root in COMANDOS_DIVERSAO:
+        nomes.add("diversao")
     return nomes
 
 

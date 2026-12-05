@@ -46,6 +46,7 @@ CATEGORIAS = {
     "economy": {"nome": "Economia", "emoji": "💰", "cor": 0x2ECC71, "desc": "Moedas, loja e itens"},
     "util":    {"nome": "Utilidades", "emoji": "🛠️", "cor": 0x57F287, "desc": "Comandos úteis e informativos"},
     "prem":    {"nome": "Premium", "emoji": "💎", "cor": 0xEB459E, "desc": "Recursos exclusivos e personalizados"},
+    "fun":     {"nome": "Diversão", "emoji": "🎉", "cor": 0xF08742, "desc": "Memes, interações e sorteios"},
 }
 
 COMANDOS = {
@@ -126,6 +127,18 @@ COMANDOS = {
         ("bug", "Reporta um bug diretamente à equipe", "🐛"),
         ("testar-entrada", "[Admin] Simula mensagem de boas-vindas", "🧪"),
     ],
+    "fun": [
+        ("aura", "Mede a aura de hoje", "✨"),
+        ("mog", "Duelo de aura contra alguém", "🗿"),
+        ("medidor", "Sigma, rizz, gado, NPC e mais", "📏"),
+        ("ship", "Compatibilidade entre duas pessoas", "💗"),
+        ("f", "Aperte F para prestar respeito", "🫡"),
+        ("interagir", "Abrace, cutuque ou pague um café", "🤗"),
+        ("sorte bola8", "Pergunte algo à bola 8", "🎱"),
+        ("sorte dado", "Rola um ou mais dados", "🎲"),
+        ("sorte moeda", "Cara ou coroa", "🪙"),
+        ("sorte escolher", "O Poin escolhe por você", "🤔"),
+    ],
     "prem": [
         ("premium status", "Verifica o estado da assinatura", "📊"),
         ("premium comprar", "Gera o pagamento para ativar o Premium", "💳"),
@@ -155,6 +168,7 @@ PAIS: dict[str, str] = {
     "config": "Veja ou volte ao padrão todas as configurações do servidor.",
     "massa": "Ações de moderação em vários membros de uma vez.",
     "info": "Consulte informações detalhadas e links úteis.",
+    "sorte": "Deixe o Poin decidir por você.",
 }
 
 DETALHES: dict[str, dict] = {
@@ -305,6 +319,15 @@ DETALHES: dict[str, dict] = {
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mostra as suas infos."},
         ],
         "exemplos": [{"cmd": "/info usuario @Usuario", "desc": "Vê infos do usuário."}],
+    },
+    "aura": {
+        "resumo": "Mede a aura de hoje.",
+        "explicacao": "Vai de -1.000 a +10.000 e muda uma vez por dia. É só brincadeira: não mexe em XP nem em moedas.",
+        "args": [
+            {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mede a sua."},
+        ],
+        "exemplos": [{"cmd": "/aura @Amigo", "desc": "Mede a aura de alguém."}],
+        "notas": "Para desligar a diversão em um canal: `/travas adicionar` com o comando `diversao`.",
     },
     "afk": {
         "resumo": "Marca você como ausente.",

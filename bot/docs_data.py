@@ -336,6 +336,33 @@ Reporta um bug direto para a equipe de desenvolvimento.
 **[Admin]** Simula a mensagem de boas-vindas no canal atual para você testar como ela fica.
         """,
     },
+    "diversao": {
+        "title": "Diversão",
+        "icon": "🎉",
+        "content": """
+Um extra para animar o chat. Nada aqui mexe em XP ou moedas.
+
+### Memes
+- **/aura** `membro:` — A aura do dia, de -1.000 a +10.000.
+- **/mog** `membro:` — Duelo de aura: quem está mogando quem.
+- **/medidor** `tipo:` `membro:` — Sigma, rizz, gado, NPC, sorte, preguiça ou fofura.
+- **/ship** `pessoa:` `outra:` — Compatibilidade entre duas pessoas.
+- **/f** `motivo:` — Aperte F para prestar respeito.
+
+### Interações
+- **/interagir** `acao:` `membro:` — Abraçar, fazer cafuné, high five, cutucar, morder, dar um tapa, dançar ou pagar um café. Quem recebe pode retribuir.
+
+### Sorteios
+- **/sorte bola8** · **/sorte dado** · **/sorte moeda** · **/sorte escolher**
+
+---
+
+### Controle da moderação
+Para desligar todos os comandos de diversão em um canal, use `/travas adicionar` e informe `diversao` no campo do comando. Para bloquear só um, informe o nome dele (ex: `ship`). Por padrão, administradores e PoinMod ignoram as travas (`/travas ignorar-admins`).
+
+O texto digitado em `/f`, `/sorte bola8` e `/sorte escolher` respeita as palavras proibidas do AutoMod, e links e menções são removidos.
+        """,
+    },
     "premium": {
         "title": "Premium",
         "icon": "👑",

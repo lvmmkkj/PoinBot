@@ -45,6 +45,7 @@ EXTENSIONS = [
     "cogs.mass_actions",
     "cogs.shop",
     "cogs.analytics",
+    "cogs.fun",
     "cogs.discordforge",
 ]
 
