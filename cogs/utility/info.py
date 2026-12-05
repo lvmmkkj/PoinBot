@@ -130,7 +130,7 @@ class InfoCog(commands.Cog):
         c.add_item(comp.separator())
         c.add_item(comp.text(
             "**🔗 Links Úteis**\n"
-            "• [Servidor de Suporte](https://discord.gg/rWxygJ7amd)\n"
+            "• [Servidor de Suporte](https://discord.gg/DchuBJgn58)\n"
             f"• [Adicionar o Poin]({BOT_INVITE})"
         ))
 
@@ -318,7 +318,7 @@ class InfoCog(commands.Cog):
     async def suporte(self, interaction: discord.Interaction):
         emb = embeds.info(
             "Precisa de ajuda? Junte-se ao nosso servidor oficial!\n\n"
-            "🔗 **[Clique aqui para entrar](https://discord.gg/rWxygJ7amd)**",
+            "🔗 **[Clique aqui para entrar](https://discord.gg/DchuBJgn58)**",
             title="🛠️ Servidor de Suporte",
         )
         await interaction.response.send_message(embed=emb)

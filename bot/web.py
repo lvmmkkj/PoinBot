@@ -13,6 +13,7 @@ import bleach  # type: ignore
 from bleach.css_sanitizer import CSSSanitizer  # type: ignore
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from flask import flash, url_for, send_from_directory
 from markupsafe import Markup
@@ -31,6 +32,8 @@ from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from bot.docs_data import DOCS_DB
 from bot.rate_limit import _rate_limit
 from bot.rbac import require_guild_access
+from utils.checks import validar_cargo_automatico
+from shared.emoji import emoji_valido
 
 logger = logging.getLogger(__name__)
 
@@ -323,7 +326,7 @@ def static_url(filename):
     return url_for("web.static", filename=filename, v=mtime)
 
 
-DISCORD_INVITE = "https://discord.gg/rWxygJ7amd"
+DISCORD_INVITE = "https://discord.gg/DchuBJgn58"
 GITBOOK_URL = "https://www.poinbot.xyz/docs"
 BOT_INVITE = (
     "https://discord.com/oauth2/authorize"
@@ -1380,6 +1383,57 @@ def dashboard_levels(guild_id: str):
 # ============================================================
 # Dashboard — Economia
 # ============================================================
+def _erro_cargo_loja(guild_id: str, role_id: str) -> str | None:
+    """Mesma regra de utils.checks.validar_cargo_automatico, para o painel web."""
+    bot = _get_bot()
+    guild = bot.get_guild(int(guild_id)) if bot else None
+    role = guild.get_role(int(role_id)) if guild and role_id.isdigit() else None
+    if role is None:
+        return "Cargo não encontrado neste servidor."
+    user_id = str((session.get("discord_user") or {}).get("id") or "")
+    member = guild.get_member(int(user_id)) if user_id.isdigit() else None
+    if member is None and user_id.isdigit():
+        member = _run_async(guild.fetch_member(int(user_id)), quiet=True)
+    if member is None:
+        return "Não consegui confirmar suas permissões neste servidor."
+    erro = validar_cargo_automatico(SimpleNamespace(guild=guild, user=member), role)
+    # a mensagem é a do Discord: troca a menção pelo nome do cargo
+    return erro.replace(role.mention, f"@{role.name}").replace("**", "") if erro else None
+
+
+def _dados_item_loja(form, guild_id: str, cargo_atual: str | None = None) -> tuple[dict | None, str | None]:
+    """Valida o formulário de item da loja. Retorna (dados, erro)."""
+    nome = (form.get("name") or "").strip()[:50]
+    if not nome:
+        return None, "Dê um nome ao item."
+    try:
+        preco = int(form.get("price", ""))
+        estoque = int((form.get("stock") or "").strip() or -1)
+    except ValueError:
+        return None, "Preço e estoque precisam ser números inteiros."
+    if not 1 <= preco <= 1_000_000_000:
+        return None, "O preço deve ficar entre 1 e 1.000.000.000."
+    if not -1 <= estoque <= 1_000_000_000:
+        return None, "Estoque inválido: use -1 para ilimitado."
+    cargo = (form.get("role_id") or "").strip() or None
+    # cargo que já estava no item não é revalidado (permite editar o resto)
+    if cargo and cargo != str(cargo_atual or ""):
+        erro = _erro_cargo_loja(guild_id, cargo)
+        if erro:
+            return None, erro
+    icone = (form.get("icon") or "").strip() or "📦"
+    if len(icone) > 8 or not emoji_valido(icone):
+        return None, "O ícone precisa ser um único emoji (ex: 🎁)."
+    return {
+        "name": nome,
+        "description": (form.get("description") or "").strip()[:100],
+        "price": preco,
+        "stock": estoque,
+        "role_id": cargo,
+        "icon": icone,
+    }, None
+
+
 @web_bp.route("/dashboard/<guild_id>/economy", methods=["GET", "POST"])
 def dashboard_economy(guild_id: str):
     ctx, err = _dashboard_ctx(guild_id, "economy", "Economia & Loja", "coins")
@@ -1406,17 +1460,26 @@ def dashboard_economy(guild_id: str):
                 bot.supabase.table("guild_config").upsert(payload, on_conflict="guild_id").execute()
                 flash("Economia salva!", "success")
             elif form_type == "shop_create":
-                payload = {
-                    "guild_id": guild_id,
-                    "name": (request.form.get("name") or "")[:50],
-                    "description": (request.form.get("description") or "")[:100],
-                    "price": int(request.form.get("price", 1)),
-                    "stock": int(request.form.get("stock", -1)),
-                    "role_id": request.form.get("role_id") or None,
-                    "icon": (request.form.get("icon") or "📦")[:4],
-                }
-                bot.supabase.table("shop_items").insert(payload).execute()
-                flash("Item adicionado à loja!", "success")
+                dados, erro = _dados_item_loja(request.form, guild_id)
+                if erro:
+                    flash(erro, "error")
+                else:
+                    bot.supabase.table("shop_items").insert({"guild_id": guild_id, **dados}).execute()
+                    flash("Item adicionado à loja!", "success")
+            elif form_type == "shop_update":
+                item_id = request.form.get("item_id") or ""
+                atual = bot.supabase.table("shop_items").select("*") \
+                    .eq("id", item_id).eq("guild_id", guild_id).execute().data if item_id.isdigit() else None
+                if not atual:
+                    flash("Item não encontrado.", "error")
+                else:
+                    dados, erro = _dados_item_loja(request.form, guild_id, atual[0].get("role_id"))
+                    if erro:
+                        flash(erro, "error")
+                    else:
+                        bot.supabase.table("shop_items").update(dados) \
+                            .eq("id", item_id).eq("guild_id", guild_id).execute()
+                        flash("Item atualizado!", "success")
             elif form_type == "shop_delete":
                 item_id = request.form.get("item_id")
                 if item_id:
@@ -1434,7 +1497,8 @@ def dashboard_economy(guild_id: str):
     config_res = bot.supabase.table("guild_config").select("*").eq("guild_id", guild_id).execute().data or [{}]  # type: ignore
     config = config_res[0] if isinstance(config_res, list) else {}
 
-    items = bot.supabase.table("shop_items").select("*").eq("guild_id", guild_id).execute().data or []
+    items = bot.supabase.table("shop_items").select("*").eq("guild_id", guild_id) \
+        .order("price").execute().data or []
     guild_obj = bot.get_guild(int(guild_id))
 
     roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []

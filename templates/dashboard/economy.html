@@ -12,6 +12,14 @@
   .shop-item-delete { position: absolute; top: 12px; right: 12px; color: #f87171; opacity: 0.5; transition: 0.2s; cursor: pointer; background: transparent; border: none; padding: 4px; }
   .shop-item:hover .shop-item-delete { opacity: 1; }
   .shop-item-delete:hover { color: #ff4d4d; transform: scale(1.1); }
+  .shop-item-meta { font-size: 0.75rem; color: var(--muted); margin-top: 10px; }
+  .shop-item:has(.shop-edit[open]) { grid-column: 1 / -1; transform: none; }
+  .shop-edit { margin-top: 12px; }
+  .shop-edit summary { cursor: pointer; color: var(--primary); font-weight: 700; font-size: 0.85rem; }
+  .shop-edit form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .shop-edit label span { font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px; }
+  .shop-edit input, .shop-edit select { width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; }
+  .shop-edit .wide { grid-column: 1 / -1; }
 </style>
 
 <div class="grid grid-2" style="gap: 30px; align-items: start;">
@@ -91,7 +99,7 @@
         <div class="grid grid-2" style="gap: 10px; margin-bottom: 10px;">
           <label>
             <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Ícone (Emoji)</span>
-            <input type="text" name="icon" value="📦" maxlength="4" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+            <input type="text" name="icon" value="📦" maxlength="8" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
           </label>
           <label>
             <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Cargo Entregue</span>
@@ -103,6 +111,11 @@
             </select>
           </label>
         </div>
+
+        <label style="display: block; margin-bottom: 10px;">
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Estoque (-1 = ilimitado)</span>
+          <input type="number" name="stock" value="-1" min="-1" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+        </label>
 
         <label style="display: block; margin-bottom: 15px;">
           <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Descrição</span>
@@ -136,6 +149,38 @@
             <div class="shop-item-name">{{ item.name }}</div>
             <div class="shop-item-desc">{{ item.description }}</div>
             <div class="shop-item-price"><i data-lucide="coins" style="width: 14px; height: 14px;"></i> {{ "{:,}".format(item.price).replace(",", ".") }}</div>
+            {% set atual = item.role_id|string if item.role_id else "" %}
+            {% set estoque = item.stock if item.stock is not none else -1 %}
+            <div class="shop-item-meta">
+              {% if estoque < 0 %}Estoque ilimitado{% elif estoque == 0 %}Esgotado{% else %}{{ estoque }} em estoque{% endif %}
+              {% if atual %} · {% for r in roles if r.id == atual %}@{{ r.name }}{% else %}cargo indisponível{% endfor %}{% endif %}
+            </div>
+
+            <details class="shop-edit">
+              <summary>Editar item</summary>
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="form_type" value="shop_update">
+                <input type="hidden" name="item_id" value="{{ item.id }}">
+                <label><span>Nome</span><input type="text" name="name" value="{{ item.name }}" maxlength="50" required></label>
+                <label><span>Preço</span><input type="number" name="price" value="{{ item.price }}" min="1" required></label>
+                <label><span>Estoque (-1 = ilimitado)</span><input type="number" name="stock" value="{{ estoque }}" min="-1" required></label>
+                <label><span>Ícone (Emoji)</span><input type="text" name="icon" value="{{ item.icon or '📦' }}" maxlength="8"></label>
+                <label class="wide"><span>Cargo entregue</span>
+                  <select name="role_id">
+                    <option value="">Nenhum (Só item)</option>
+                    {% for r in roles %}
+                      <option value="{{ r.id }}" {% if r.id == atual %}selected{% endif %}>@{{ r.name }}</option>
+                    {% endfor %}
+                    {% if atual and atual not in roles|map(attribute="id") %}
+                      <option value="{{ atual }}" selected>Cargo atual (indisponível)</option>
+                    {% endif %}
+                  </select>
+                </label>
+                <label class="wide"><span>Descrição</span><input type="text" name="description" value="{{ item.description or '' }}" maxlength="100"></label>
+                <button type="submit" class="btn btn-primary wide" style="padding: 10px;">Salvar alterações</button>
+              </form>
+            </details>
           </div>
         {% endfor %}
       </div>

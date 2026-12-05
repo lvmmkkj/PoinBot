@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://www.poinbot.xyz">Site</a> ·
-  <a href="https://discord.gg/rWxygJ7amd">Servidor de suporte</a>
+  <a href="https://discord.gg/DchuBJgn58">Servidor de suporte</a>
 </p>
 
 ---
@@ -19,4 +19,4 @@
 
 O PoinBot **não é open-source**. Todos os direitos reservados: não é permitido copiar, modificar, redistribuir nem hospedar este código, no todo ou em parte, sem autorização por escrito.
 
-Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte](https://discord.gg/rWxygJ7amd).
+Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte](https://discord.gg/DchuBJgn58).

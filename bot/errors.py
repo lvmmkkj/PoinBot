@@ -8,7 +8,7 @@ O discord.py chama `CommandTree.on_error` SEMPRE, mesmo depois do
      não tem handler próprio e ficou preso no "pensando...").
   2. Só registra/reporta erros inesperados (permissão, cooldown etc. são
      erros "do usuário" e não poluem o log).
-  3. Envia um resumo do erro para o canal BUG_LOG_CHANNEL_ID, com um ID
+  3. Envia um resumo do erro para ERROR_WEBHOOK_URL (ou BUG_LOG_CHANNEL_ID), com um ID
      curto que o usuário pode informar ao suporte.
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from shared.cache import TTLCache
+from shared.webhook import enviar_webhook
 from utils import embeds
 
 logger = logging.getLogger("poinbot.errors")
@@ -101,7 +102,7 @@ async def report_error(
     logger.error("[%s] %s", error_id, context, exc_info=error)
 
     raw = (os.getenv("BUG_LOG_CHANNEL_ID") or "").strip()
-    if not raw.isdigit():
+    if not raw.isdigit() and not os.getenv("ERROR_WEBHOOK_URL"):
         return error_id
 
     assinatura = f"{type(error).__name__}:{context}"
@@ -110,7 +111,6 @@ async def report_error(
     _reported.set(assinatura, True)
 
     try:
-        channel = bot.get_channel(int(raw)) or await bot.fetch_channel(int(raw))
         tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
         emb = discord.Embed(
             title=f"🐛 Erro `{error_id}`",
@@ -118,7 +118,11 @@ async def report_error(
             color=embeds.ERROR,
             timestamp=discord.utils.utcnow(),
         )
-        await channel.send(embed=emb)  # type: ignore[union-attr]
+        if await enviar_webhook("ERROR_WEBHOOK_URL", embed=emb):
+            return error_id
+        if raw.isdigit():
+            channel = bot.get_channel(int(raw)) or await bot.fetch_channel(int(raw))
+            await channel.send(embed=emb)  # type: ignore[union-attr]
     except Exception as e:  # nunca deixar o reporter derrubar nada
         logger.warning("Não foi possível enviar erro ao canal de bugs: %s", e)
     return error_id

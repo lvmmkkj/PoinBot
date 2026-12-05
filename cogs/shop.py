@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from shared.shop_service import ShopService
 from shared.economy_service import EconomyService
+from shared.emoji import emoji_valido
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
@@ -19,21 +20,10 @@ def _safe_emoji(raw) -> discord.PartialEmoji | None:
 
     Um único ícone inválido fazia o Discord rejeitar o menu inteiro da loja.
     """
-    if not raw:
+    texto = str(raw or "").strip()
+    if not emoji_valido(texto):
         return None
-    texto = str(raw).strip()
-    if not texto:
-        return None
-    try:
-        emoji = discord.PartialEmoji.from_str(texto)
-    except Exception:
-        return None
-    if emoji.id:  # emoji customizado <:nome:id>
-        return emoji
-    # Unicode: aceita só sequências curtas sem letras/números ASCII
-    if len(texto) <= 8 and not any(c.isascii() and c.isalnum() for c in texto):
-        return emoji
-    return None
+    return discord.PartialEmoji.from_str(texto)
 
 
 def _int(value, default: int) -> int:
@@ -184,7 +174,17 @@ class ShopCog(commands.Cog):
         view = ui.LayoutView(timeout=180)
         view.add_item(c)
         view.add_item(ui.ActionRow(select))
-        await interaction.followup.send(view=view)
+        try:
+            await interaction.followup.send(view=view)
+        except discord.HTTPException as e:
+            if e.code != 50035 or "emoji" not in str(e).lower():
+                raise
+            # Algum ícone passou na validação mas o Discord recusou (ex.: emoji
+            # personalizado de outro servidor): abre a loja com o ícone padrão.
+            logger.warning("Cog: Shop | /loja | ícone recusado | Guild: %s | %s", interaction.guild_id, e)
+            for opcao in options:
+                opcao.emoji = "📦"
+            await interaction.followup.send(view=view)
 
     @app_commands.command(name="inventario", description="Veja os itens que você comprou.")
     @app_commands.guild_only()

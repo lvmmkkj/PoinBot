@@ -1,29 +1,17 @@
 # cogs/utility/utils.py
 """Apenas /bug — os demais comandos foram movidos para /info."""
 import logging
-import os
 from datetime import datetime, timezone
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from cogs.utility.dm import entregar_equipe
+from shared.constants import DISCORD_INVITE
 from utils import embeds
-from utils.rate_limiter import rate_limiter
 
 logger = logging.getLogger(__name__)
-
-
-def _safe_int_env(name: str, default: int = 0) -> int:
-    """Lê um env var como int, tolerando valores inválidos."""
-    raw = (os.getenv(name) or "").strip()
-    if not raw:
-        return default
-    try:
-        return int(raw)
-    except ValueError:
-        logger.warning("[utils] %s=%r não é um inteiro válido — usando %s", name, raw, default)
-        return default
 
 
 class UtilitiesCog(commands.Cog):
@@ -47,45 +35,34 @@ class UtilitiesCog(commands.Cog):
                 ephemeral=True,
             )
 
-        canal_id = _safe_int_env("BUG_LOG_CHANNEL_ID", 0)
-        canal = self.bot.get_channel(canal_id) if canal_id else None
-
-        if canal is None:
-            logger.error(
-                "UtilitiesCog.bug | BUG_LOG_CHANNEL_ID inválido ou canal inacessível: %s",
-                canal_id,
-            )
-        else:
-            emb = embeds.base(
-                "🐛 Novo Bug Reportado",
-                f"```\n{descricao[:1500]}\n```",
-                color=embeds.ERROR,
-                footer_text="🦦 PoinBot • Bug Report",
-            )
-            emb.timestamp = datetime.now(timezone.utc)
+        emb = embeds.base(
+            "🐛 Novo Bug Reportado",
+            f"```\n{descricao[:1500]}\n```",
+            color=embeds.ERROR,
+            footer_text="🦦 PoinBot • Bug Report",
+        )
+        emb.timestamp = datetime.now(timezone.utc)
+        emb.add_field(
+            name="Autor",
+            value=f"{interaction.user.mention}\n`{interaction.user.id}`",
+            inline=True,
+        )
+        if interaction.guild:
             emb.add_field(
-                name="Autor",
-                value=f"{interaction.user.mention}\n`{interaction.user.id}`",
+                name="Servidor",
+                value=f"{interaction.guild.name}\n`{interaction.guild.id}`",
                 inline=True,
             )
-            if interaction.guild:
-                emb.add_field(
-                    name="Servidor",
-                    value=f"{interaction.guild.name}\n`{interaction.guild.id}`",
-                    inline=True,
-                )
-            if interaction.user.display_avatar:
-                emb.set_thumbnail(url=interaction.user.display_avatar.url)
+        if interaction.user.display_avatar:
+            emb.set_thumbnail(url=interaction.user.display_avatar.url)
 
-            try:
-                await rate_limiter.send(canal, embed=emb)
-            except Exception as e:
-                logger.exception(
-                    "UtilitiesCog.bug | Falha ao enviar no canal %s: %s",
-                    canal_id, e,
-                )
-
-        await interaction.response.send_message(
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        if not await entregar_equipe(self.bot, emb, "ERROR_WEBHOOK_URL"):
+            return await interaction.followup.send(
+                embed=embeds.error(f"Não consegui entregar agora. Reporte no servidor de suporte: {DISCORD_INVITE}"),
+                ephemeral=True,
+            )
+        await interaction.followup.send(
             embed=embeds.success(
                 "Obrigado por nos ajudar a melhorar o bot! "
                 "Sua mensagem foi enviada para a equipe de desenvolvimento.",

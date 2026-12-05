@@ -37,6 +37,7 @@ EXTENSIONS = [
     "cogs.utility.info",
     "cogs.utility.utils",
     "cogs.utility.afk",
+    "cogs.utility.dm",
     "cogs.premium",
     "cogs.owner",
     "cogs.entrada",

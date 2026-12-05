@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 
 # ─── Links oficiais (centralizados) ───
-DISCORD_INVITE = "https://discord.gg/rWxygJ7amd"   # Servidor de suporte (padronizado)
+DISCORD_INVITE = "https://discord.gg/DchuBJgn58"   # Servidor de suporte (padronizado)
 BOT_ID = "1545972933669818450"
 BOT_INVITE = (
     f"https://discord.com/oauth2/authorize"

@@ -19,6 +19,7 @@ from flask import Flask, jsonify, request, session
 
 from bot.web import web_bp
 from bot.auth import auth_bp
+from shared.webhook import enviar_webhook
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
@@ -340,30 +341,30 @@ def create_flask_app(bot) -> Flask:
 
             logger.info("[VOTE] Recompensa de %s entregue para o usuário %s", site, user_id)
 
-            # 3. MENSAGEM NO CANAL PÚBLICO (V2)
-            if VOTE_CHANNEL_ID:
-                canal = bot.get_channel(VOTE_CHANNEL_ID)
-                if canal:
-                    try:
-                        c = comp.container(accent=embeds.PRIMARY)
-                        c.add_item(comp.section(
-                            f"## ⭐ Obrigado por votar!\n"
-                            f"<@{user_id}> votou no **{site}** e recebeu:\n\n"
-                            f"🏅 Badge **Apoiador**\n"
-                            f"⚡ **1.5x XP Global** por 12 horas",
-                            accessory=comp.thumb(
-                                bot.user.display_avatar.url
-                                if bot.user and bot.user.display_avatar
-                                else "https://cdn.discordapp.com/emojis/1548061433521119343.png"
-                            ),
-                        ))
-                        v = ui.LayoutView(timeout=None)
-                        v.add_item(c)
+            # 3. MENSAGEM PÚBLICA (V2): webhook de votos ou, se falhar, o canal
+            try:
+                c = comp.container(accent=embeds.PRIMARY)
+                c.add_item(comp.section(
+                    f"## ⭐ Obrigado por votar!\n"
+                    f"<@{user_id}> votou no **{site}** e recebeu:\n\n"
+                    f"🏅 Badge **Apoiador**\n"
+                    f"⚡ **1.5x XP Global** por 12 horas",
+                    accessory=comp.thumb(
+                        bot.user.display_avatar.url
+                        if bot.user and bot.user.display_avatar
+                        else "https://cdn.discordapp.com/emojis/1548061433521119343.png"
+                    ),
+                ))
+                v = ui.LayoutView(timeout=None)
+                v.add_item(c)
+                if not await enviar_webhook("VOTE_WEBHOOK_URL", view=v):
+                    canal = bot.get_channel(VOTE_CHANNEL_ID) if VOTE_CHANNEL_ID else None
+                    if canal:
                         await canal.send(view=v)
-                    except Exception as e:
-                        logger.exception("[VOTE ERROR] Erro ao enviar mensagem no canal: %s", e)
-                else:
-                    logger.warning("[VOTE WARNING] Canal de votos com ID %s não encontrado.", VOTE_CHANNEL_ID)
+                    else:
+                        logger.warning("[VOTE WARNING] Sem webhook nem canal de votos válido.")
+            except Exception as e:
+                logger.exception("[VOTE ERROR] Erro ao anunciar voto: %s", e)
 
             # 4. DM PARA O USUÁRIO (V2)
             try:
