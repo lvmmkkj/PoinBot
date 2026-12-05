@@ -2,7 +2,7 @@
 {% block title %}{{ usuario.name }} — PoinBot{% endblock %}
 
 {% block content %}
-{% set custom_color = perfil.get('color', '#3498DB') %}
+{% set custom_color = perfil.get('color') or '#3498DB' %}
 {% set selected_font = perfil.get('profile_font', 'Poppins') %}
 {% set animation = perfil.get('profile_animation', 'none') %}
 {% set cursor_url = perfil.get('profile_cursor') %}
@@ -220,8 +220,8 @@
       {{ "{:,}".format(xp).replace(",", ".") }} XP Global
     </div>
 
-    <div class="bio-text" title="{{ perfil.get('bio', '') }}">
-      "{{ perfil.get('bio', 'Nenhuma bio definida.') }}"
+    <div class="bio-text" title="{{ perfil.get('bio') or '' }}">
+      "{{ perfil.get('bio') or 'Nenhuma bio definida.' }}"
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 2px;">

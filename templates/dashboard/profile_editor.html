@@ -123,7 +123,7 @@
             <div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                 <label for="input-bio" style="font-size: 0.8rem; font-weight: 700; color: var(--text); text-transform: uppercase;">Biografia</label>
-                <span id="bio-counter" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ perfil.get('bio', '')|length }}/120</span>
+                <span id="bio-counter" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ (perfil.get('bio') or '')|length }}/120</span>
               </div>
               <p style="font-size: 0.75rem; color: var(--muted); margin: 0 0 10px 0;">Uma frase curta exibida na sua página pública.</p>
               <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" oninput="document.getElementById('bio-counter').innerText = this.value.length + '/120'">
@@ -284,8 +284,8 @@
               <div>
                 <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque</label>
                 <div class="color-picker-box">
-                  <input type="color" id="input-color" name="color" value="{{ perfil.get('color', '#3498DB') }}" oninput="syncColorFromPicker(this.value)">
-                  <input type="text" id="input-color-hex" value="{{ perfil.get('color', '#3498DB')|upper }}" maxlength="7" oninput="syncColorFromText(this.value)">
+                  <input type="color" id="input-color" name="color" value="{{ (perfil.get('color') or '#3498DB') }}" oninput="syncColorFromPicker(this.value)">
+                  <input type="text" id="input-color-hex" value="{{ (perfil.get('color') or '#3498DB')|upper }}" maxlength="7" oninput="syncColorFromText(this.value)">
                 </div>
               </div>
               <div>

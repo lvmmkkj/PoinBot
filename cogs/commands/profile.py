@@ -305,17 +305,20 @@ class BackgroundModal(discord.ui.Modal):
                 ephemeral=True,
             )
 
+        # O download pode levar até 10s; a interação expira em 3s sem defer
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
         try:
             async with aiohttp.ClientSession() as s:
                 async with s.get(url, timeout=aiohttp.ClientTimeout(total=10)) as r:
                     if r.status != 200 or "image" not in (r.headers.get("content-type") or ""):
-                        return await interaction.response.send_message(
+                        return await interaction.followup.send(
                             embed=embeds.error("O link fornecido não leva a uma imagem válida."),
                             ephemeral=True,
                         )
         except Exception as e:
             logger.error("Cog: Profile | BackgroundModal | Falha ao baixar imagem", exc_info=e)
-            return await interaction.response.send_message(
+            return await interaction.followup.send(
                 embed=embeds.error("Não foi possível baixar a imagem. Verifique o link."),
                 ephemeral=True,
             )
@@ -324,13 +327,13 @@ class BackgroundModal(discord.ui.Modal):
         perfil["background_url"] = url
         try:
             await self.cog.db.upsert_profile(perfil)
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 embed=embeds.success("Plano de fundo atualizado com sucesso!"),
                 ephemeral=True,
             )
         except Exception as e:
             logger.error("Cog: Profile | BackgroundModal | Falha ao salvar perfil", exc_info=e)
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 embed=embeds.error("Ocorreu um erro ao salvar o fundo. Tente novamente em instantes."),
                 ephemeral=True,
             )
