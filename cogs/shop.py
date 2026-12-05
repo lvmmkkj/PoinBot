@@ -1,6 +1,7 @@
 # cogs/shop.py
 """Loja da economia — entrega de cargo correta e erros logados."""
 import logging
+import re
 from datetime import datetime
 
 import discord
@@ -174,17 +175,22 @@ class ShopCog(commands.Cog):
         view = ui.LayoutView(timeout=180)
         view.add_item(c)
         view.add_item(ui.ActionRow(select))
-        try:
-            await interaction.followup.send(view=view)
-        except discord.HTTPException as e:
-            if e.code != 50035 or "emoji" not in str(e).lower():
-                raise
-            # Algum ícone passou na validação mas o Discord recusou (ex.: emoji
-            # personalizado de outro servidor): abre a loja com o ícone padrão.
-            logger.warning("Cog: Shop | /loja | ícone recusado | Guild: %s | %s", interaction.guild_id, e)
-            for opcao in options:
+        # Se algum ícone passar na validação e o Discord recusar (ex.: emoji
+        # personalizado de outro servidor), troca só o ícone apontado no erro.
+        for _ in options:
+            try:
+                return await interaction.followup.send(view=view)
+            except discord.HTTPException as e:
+                recusado = re.search(r"options\.(\d+)\.emoji", str(e))
+                if e.code != 50035 or not recusado or int(recusado[1]) >= len(options):
+                    raise
+                opcao = options[int(recusado[1])]
+                logger.warning(
+                    "Cog: Shop | /loja | ícone recusado | Guild: %s | Item: %s",
+                    interaction.guild_id, opcao.value,
+                )
                 opcao.emoji = "📦"
-            await interaction.followup.send(view=view)
+        await interaction.followup.send(view=view)
 
     @app_commands.command(name="inventario", description="Veja os itens que você comprou.")
     @app_commands.guild_only()
