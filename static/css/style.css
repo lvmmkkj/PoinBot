@@ -1098,3 +1098,25 @@ a:hover .link-arrow svg.lucide, .link-arrow:hover svg.lucide { transform: transl
 }
 .nav-mobile-only { display: none !important; }
 @media (max-width: 980px) { .nav.open .nav-links .nav-mobile-only { display: flex !important; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 14px; } }
+
+/* ── Página de comandos: descrição + sintaxe por uso ── */
+.cmd-card .cmd-title { color: var(--primary); }
+.cmd-card.open { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+.cmd-uses { display: flex; flex-direction: column; gap: 18px; padding: 4px 20px 22px; }
+.cmd-use-desc { margin: 0 0 8px; color: var(--text); font-weight: 600; font-size: .95rem; line-height: 1.45; }
+.cmd-use-syntax {
+  display: block; width: 100%; box-sizing: border-box;
+  background: var(--bg-2); color: var(--primary);
+  padding: 11px 14px; border-radius: 10px;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .88rem;
+  white-space: pre-wrap; word-break: break-word;
+}
+.cmd-use-args { list-style: none; margin: 10px 0 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.cmd-use-args li { display: block; font-size: .84rem; line-height: 1.7; }
+.cmd-use-args li > * { margin-right: 6px; }
+.cmd-use-args code { color: var(--honey); background: rgba(251,191,36,.1); padding: 1px 7px; border-radius: 5px; font-size: .82rem; }
+.cmd-arg-type { color: var(--muted); font-size: .78rem; }
+.cmd-arg-desc { color: var(--text); opacity: .85; }
+.cmd-arg-desc::before { content: "— "; color: var(--muted); }
+.cmd-note { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .82rem; }
+.cmd-note svg { width: 14px; height: 14px; flex-shrink: 0; }

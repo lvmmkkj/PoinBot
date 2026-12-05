@@ -60,7 +60,7 @@
           <!-- Cabeçalho do Card (clicável + acessível por teclado) -->
           <button class="cmd-head" type="button" aria-expanded="false" style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 20px; background: transparent; border: none; cursor: pointer; text-align: left; font-family: inherit; color: inherit;">
             <div class="cmd-head-info">
-              <h3 style="margin: 0 0 4px; font-size: 1.2rem; color: var(--text); display: flex; align-items: center; gap: 8px;">
+              <h3 class="cmd-title" style="margin: 0 0 4px; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 1.3rem;">{{ cmd.emoji }}</span> /{{ cmd.name }}
               </h3>
               <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">{{ cmd.desc }}</p>
@@ -68,42 +68,28 @@
             <span class="cmd-chev" aria-hidden="true" style="color: var(--muted); transition: transform 0.25s ease;"><i data-lucide="chevron-down"></i></span>
           </button>
 
-          <!-- Corpo do Card (subcomandos) -->
-          <div class="cmd-body" style="max-height: 0; overflow: hidden; transition: max-height 0.35s ease; border-top: 1px solid var(--border); background: var(--bg-2);">
-            <div style="padding: 20px;">
-            {% if cmd.subcommands %}
-              <div style="display: flex; flex-direction: column; gap: 20px;">
-              {% for sub in cmd.subcommands %}
-                <div class="cmd-sub" style="background: var(--bg-1); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
-                  <p style="margin: 0 0 5px; font-weight: 600; color: var(--text);">{{ sub.desc }}</p>
-                  {% if sub.explicacao %}<p style="margin: 0 0 10px; color: var(--muted); font-size: 0.85rem;">{{ sub.explicacao }}</p>{% endif %}
-                  <code class="cmd-syntax" style="display: inline-block; background: var(--bg-2); color: var(--primary); padding: 6px 12px; border-radius: 6px; font-family: monospace; font-size: 0.9rem; margin-bottom: 10px;">/{{ sub.full }}</code>
-                  
-                  <!-- Argumentos -->
-                  {% if sub.args %}
-                    <div style="margin-top: 10px;">
-                      <h4 style="margin: 0 0 8px; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; display: flex; align-items: center; gap: 6px;"><i data-lucide="settings" style="width: 14px;"></i> Argumentos</h4>
-                      <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
-                        {% for arg in sub.args %}
-                        <li style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; flex-wrap: wrap;">
-                          <code style="color: var(--honey); background: rgba(251,191,36,0.1); padding: 2px 6px; border-radius: 4px;">{{ arg.nome }}</code>
-                          <span style="color: var(--muted); font-size: 0.8rem;">{{ arg.tipo }}</span>
-                          {% if arg.obrigatorio %}<span style="color: #ED4245; font-size: 0.75rem; font-weight: bold;">(obrigatório)</span>{% else %}<span style="color: var(--muted); font-size: 0.75rem;">(opcional)</span>{% endif %}
-                          <span style="color: var(--text);">{{ arg.desc }}</span>
-                        </li>
-                        {% endfor %}
-                      </ul>
-                    </div>
-                  {% endif %}
-                </div>
-              {% endfor %}
+          <!-- Corpo do Card: uma linha por uso (descrição + sintaxe) -->
+          <div class="cmd-body" style="max-height: 0; overflow: hidden; transition: max-height 0.35s ease;">
+            <div class="cmd-uses">
+            {% set usos = cmd.subcommands if cmd.subcommands else [cmd] %}
+            {% for u in usos %}
+              <div class="cmd-use">
+                <p class="cmd-use-desc">{{ u.explicacao or u.resumo or u.desc }}</p>
+                <code class="cmd-use-syntax">{{ u.uso or ('/' ~ (u.full or u.name)) }}</code>
+                {% if u.args %}
+                  <ul class="cmd-use-args">
+                    {% for arg in u.args %}
+                    <li>
+                      <code>{{ arg.nome }}</code>
+                      <span class="cmd-arg-type">{{ arg.tipo }}{% if not arg.obrigatorio %} · opcional{% endif %}</span>
+                      {% if arg.desc %}<span class="cmd-arg-desc">{{ arg.desc }}</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+                {% if u.notas %}<p class="cmd-note"><i data-lucide="info"></i> {{ u.notas|replace('**', '') }}</p>{% endif %}
               </div>
-            {% else %}
-              <div class="cmd-sub cmd-sub-simple">
-                {% if cmd.explicacao %}<p style="color: var(--muted); font-size: 0.9rem; margin-top: 0;">{{ cmd.explicacao }}</p>{% endif %}
-                <code class="cmd-syntax" style="display: inline-block; background: var(--bg-1); color: var(--primary); padding: 6px 12px; border-radius: 6px; font-family: monospace; font-size: 0.9rem;">/{{ cmd.name }}</code>
-              </div>
-            {% endif %}
+            {% endfor %}
             </div>
           </div>
         </article>

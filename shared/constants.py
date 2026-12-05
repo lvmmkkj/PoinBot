@@ -9,7 +9,7 @@ BOT_INVITE = (
     f"https://discord.com/oauth2/authorize"
     f"?client_id={BOT_ID}&permissions=8&scope=bot%20applications.commands"
 )
-WEBSITE_URL = "https://poinbot.xyz"
+WEBSITE_URL = "https://poinbot.discloud.dev"
 
 # Preço do Premium Vitalício (BRL) — usado no checkout do site, no /premium
 # e na validação do webhook do Mercado Pago.

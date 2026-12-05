@@ -455,9 +455,56 @@ def calculadora():
     return render_template("calculadora.html")
 
 
+_TIPOS_PARAM = {
+    "string": "Texto", "integer": "Número", "number": "Número", "boolean": "Sim/Não",
+    "user": "Membro", "channel": "Canal", "role": "Cargo", "mentionable": "Membro ou cargo",
+    "attachment": "Arquivo",
+}
+_params_cache: dict[str, Any] = {"t": 0.0, "data": {}}
+
+
+def _params_da_tree() -> dict[str, list[dict]]:
+    """Parâmetros reais de cada comando slash (nome, tipo, obrigatório, descrição).
+
+    Lidos da CommandTree do bot em execução; cache de 5 min.
+    """
+    agora = _time.monotonic()
+    if _params_cache["data"] and agora - _params_cache["t"] < 300:
+        return _params_cache["data"]
+    bot = _get_bot()
+    data: dict[str, list[dict]] = {}
+    if bot is not None:
+        try:
+            for cmd in bot.tree.walk_commands():
+                if isinstance(cmd, discord.app_commands.Group):
+                    continue
+                data[cmd.qualified_name] = [
+                    {
+                        "nome": p.display_name,
+                        "tipo": _TIPOS_PARAM.get(p.type.name, "Texto"),
+                        "obrigatorio": bool(p.required),
+                        "desc": "" if p.description in ("…", "...") else p.description,
+                    }
+                    for p in cmd.parameters
+                ]
+        except Exception as e:
+            logger.warning("[web] não consegui ler parâmetros da tree: %s", e)
+    _params_cache.update(t=agora, data=data)
+    return data
+
+
+def _uso(nome: str, args: list[dict]) -> str:
+    partes = [f"/{nome}"]
+    for a in args or []:
+        n = a.get("nome", "")
+        partes.append(f"<{n}>" if a.get("obrigatorio") else f"[{n}]")
+    return " ".join(partes)
+
+
 def _agrupar_comandos(raw: dict | None = None) -> dict:
     if not raw:
         return {}
+    params = _params_da_tree()
     try:
         from cogs.utility.help import DETALHES, PAIS
     except Exception:
@@ -470,7 +517,9 @@ def _agrupar_comandos(raw: dict | None = None) -> dict:
             partes = nome.split(" ", 1)
             base = partes[0]
             sub = partes[1] if len(partes) > 1 else None
-            det = DETALHES.get(nome, {}) or {}
+            det = dict(DETALHES.get(nome, {}) or {})
+            if not det.get("args") and params.get(nome):
+                det["args"] = params[nome]
 
             if base not in por_base:
                 por_base[base] = {
@@ -486,6 +535,7 @@ def _agrupar_comandos(raw: dict | None = None) -> dict:
             if sub is not None:
                 por_base[base]["subcommands"].append({
                     "name": sub, "desc": desc, "emoji": emoji, "full": nome,
+                    "uso": _uso(nome, det.get("args", [])),
                     "resumo": det.get("resumo") or "",
                     "explicacao": det.get("explicacao") or "",
                     "args": det.get("args", []),
@@ -495,6 +545,7 @@ def _agrupar_comandos(raw: dict | None = None) -> dict:
             else:
                 por_base[base].update({
                     "emoji": emoji, "desc": desc,
+                    "uso": _uso(nome, det.get("args", [])),
                     "resumo": det.get("resumo") or "",
                     "explicacao": det.get("explicacao") or "",
                     "args": det.get("args", []),
