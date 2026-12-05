@@ -198,7 +198,7 @@ def static_url(filename):
     return url_for("web.static", filename=filename, v=mtime)
 
 
-DISCORD_INVITE = "https://discord.gg/Q8rsQkdvCy"
+DISCORD_INVITE = "https://discord.gg/rWxygJ7amd"
 GITBOOK_URL = "https://www.poinbot.xyz/docs"
 BOT_INVITE = (
     "https://discord.com/oauth2/authorize"

@@ -372,7 +372,7 @@ class HelpView(ui.LayoutView):
         b_support = ui.Button(
             label="Servidor de Suporte", emoji="🛠️",
             style=discord.ButtonStyle.link,
-            url="https://discord.gg/Q8rsQkdvCy",
+            url="https://discord.gg/rWxygJ7amd",
         )
         b_invite = ui.Button(
             label="Convidar Bot", emoji="➕",
