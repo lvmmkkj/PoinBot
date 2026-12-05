@@ -631,51 +631,136 @@ def api_calc():
 # ============================================================
 # Ranking, Status e Perfil
 # ============================================================
+# Cache de nome/avatar do ranking para quem não está no cache do bot.
+# uid -> (expira_em, dados | None). None = conta apagada/inexistente.
+_RANK_USER_CACHE: dict[int, tuple[float, dict | None]] = {}
+_RANK_USER_FALHA: dict[int, float] = {}  # uid -> até quando não tentar de novo
+_RANK_USER_TTL = 3600
+_RANK_USER_FALHA_TTL = 120
+_AVATAR_PADRAO = "https://cdn.discordapp.com/embed/avatars/0.png"
+
+
+def _dados_usuario(user) -> dict | None:
+    nome = getattr(user, "name", "") or ""
+    # Contas apagadas voltam da API como "deleted_user_xxxx"
+    if nome.startswith("deleted_user_"):
+        return None
+    return {
+        "name": getattr(user, "global_name", None) or nome,
+        "avatar_url": user.display_avatar.url,
+    }
+
+
+def _resolver_usuarios_ranking(bot, ids: list[int], timeout: float = 6.0) -> dict[int, dict | None]:
+    """Nome/avatar de cada id. Valor None = usuário não existe mais.
+    Id ausente no retorno = falha temporária (a página usa o fallback)."""
+    agora = _time.time()
+    resultado: dict[int, dict | None] = {}
+    faltando: list[int] = []
+
+    for uid in ids:
+        cached = _RANK_USER_CACHE.get(uid)
+        if cached and cached[0] > agora:
+            resultado[uid] = cached[1]
+            continue
+        user = bot.get_user(uid)
+        if user is not None:
+            dados = _dados_usuario(user)
+            _RANK_USER_CACHE[uid] = (agora + _RANK_USER_TTL, dados)
+            resultado[uid] = dados
+        elif _RANK_USER_FALHA.get(uid, 0) > agora:
+            continue  # falhou há pouco: não insiste
+        else:
+            faltando.append(uid)
+
+    loop = getattr(bot, "_loop", None)
+    if not faltando or loop is None or loop.is_closed():
+        return resultado
+
+    async def _buscar_todos():
+        return await asyncio.gather(
+            *(bot.fetch_user(uid) for uid in faltando), return_exceptions=True,
+        )
+
+    try:
+        fut = asyncio.run_coroutine_threadsafe(_buscar_todos(), loop)
+        respostas = fut.result(timeout=timeout)
+    except Exception as e:
+        logger.warning("[web/ranking] fetch_user falhou: %s", e)
+        for uid in faltando:
+            _RANK_USER_FALHA[uid] = agora + _RANK_USER_FALHA_TTL
+        return resultado
+
+    for uid, resp in zip(faltando, respostas):
+        if isinstance(resp, discord.NotFound):
+            _RANK_USER_CACHE[uid] = (agora + _RANK_USER_TTL, None)
+            resultado[uid] = None
+        elif isinstance(resp, BaseException):
+            _RANK_USER_FALHA[uid] = agora + _RANK_USER_FALHA_TTL
+        else:
+            dados = _dados_usuario(resp)
+            _RANK_USER_CACHE[uid] = (agora + _RANK_USER_TTL, dados)
+            _RANK_USER_FALHA.pop(uid, None)
+            resultado[uid] = dados
+
+    if len(_RANK_USER_CACHE) > 2000:
+        for k, (exp, _) in list(_RANK_USER_CACHE.items()):
+            if exp <= agora:
+                _RANK_USER_CACHE.pop(k, None)
+    return resultado
+
+
 @web_bp.route("/ranking")
 def ranking():
     bot = _get_bot()
     if not bot:
         return render_template("ranking.html", top_users=[], top_servers=[], total_servers=0, total_users=0)
 
+    limite = 10
     try:
+        # Folga para repor quem apagou a conta
         res = bot.supabase.table("global_ranking") \
             .select("user_id, total_xp") \
-            .order("total_xp", desc=True).limit(10).execute()
+            .order("total_xp", desc=True).limit(limite + 10).execute()
 
-        top_users = res.data or []
+        candidatos = res.data or []
+        top_users = []
+        idx = 0
+        # Resolve só quem vai aparecer; busca o próximo apenas se alguém sair
+        while len(top_users) < limite and idx < len(candidatos):
+            lote = candidatos[idx: idx + (limite - len(top_users))]
+            idx += len(lote)
+            validos = []
+            for u in lote:
+                try:
+                    validos.append((int(u["user_id"]), u))
+                except (TypeError, ValueError, KeyError):
+                    pass
+            info = _resolver_usuarios_ranking(bot, [uid for uid, _ in validos])
+            for uid_int, u in validos:
+                if uid_int in info and info[uid_int] is None:
+                    continue  # conta apagada: fora do ranking
+                dados = info.get(uid_int)
+                u["name"] = dados["name"] if dados else "Usuário Desconhecido"
+                u["avatar_url"] = dados["avatar_url"] if dados else _AVATAR_PADRAO
+                top_users.append(u)
 
         for u in top_users:
             uid = str(u["user_id"])
-
-            try:
-                user = bot.get_user(int(uid))
-                u["name"] = user.name if user else "Usuário Desconhecido"
-                u["avatar_url"] = user.display_avatar.url if user else "https://cdn.discordapp.com/embed/avatars/0.png"
-            except Exception:
-                u["name"] = "Usuário Desconhecido"
-                u["avatar_url"] = "https://cdn.discordapp.com/embed/avatars/0.png"
-
+            u["guild_name"] = "—"
+            u["guild_icon_url"] = None
             try:
                 res_guild = bot.supabase.table("user_levels") \
                     .select("guild_id") \
                     .eq("user_id", uid) \
                     .order("exp", desc=True).limit(1).execute()
-
                 if res_guild.data:
-                    gid = res_guild.data[0]["guild_id"]
-                    guild = bot.get_guild(int(gid))
-                    if guild:
+                    guild = bot.get_guild(int(res_guild.data[0]["guild_id"]))
+                    if guild:  # sem guild = bot saiu do servidor: fica o traço
                         u["guild_name"] = guild.name
                         u["guild_icon_url"] = guild.icon.url if guild.icon else None
-                    else:
-                        u["guild_name"] = "Servidor Desconhecido"
-                        u["guild_icon_url"] = None
-                else:
-                    u["guild_name"] = "Sem servidor"
-                    u["guild_icon_url"] = None
             except Exception:
-                u["guild_name"] = "—"
-                u["guild_icon_url"] = None
+                pass
 
             u["level"] = int((u["total_xp"] / 10) ** 0.5)
             u["exp"] = u["total_xp"]
@@ -777,6 +862,11 @@ def perfil_publico(param):
 
     if "social_links" not in perfil or not isinstance(perfil["social_links"], dict):
         perfil["social_links"] = {}
+    # Links salvos antes da validação: descarta o que não for http(s)
+    perfil["social_links"] = {
+        k: v for k, v in perfil["social_links"].items()
+        if isinstance(v, str) and (_safe_url(v) or "").startswith(("http://", "https://"))
+    }
 
     try:
         res_lvl = bot.supabase.table("global_ranking").select("total_xp").eq("user_id", user_id).execute()
@@ -1653,7 +1743,13 @@ def meu_perfil():
             deco_raw = request.form.get("avatar_decoration", "none")
             deco = deco_raw if deco_raw in _ALLOWED_DECOS else None
 
-            badges = request.form.getlist("badges")
+            # Só aceita insígnias que o usuário realmente possui
+            try:
+                res_own = bot.supabase.table("user_badges").select("badge_name")                     .eq("user_id", str(user_id)).execute()
+                possui = {b["badge_name"] for b in (res_own.data or [])}
+            except Exception:
+                possui = set()
+            badges = [b for b in request.form.getlist("badges") if b in possui]
             badges_str = ",".join(badges) if badges else None
 
             payload = {
@@ -1681,8 +1777,9 @@ def meu_perfil():
                 links = {}
                 platforms = ["twitter", "github", "youtube", "twitch", "tiktok", "instagram", "site"]
                 for p in platforms:
-                    url = request.form.get(f"social_{p}", "").strip()
-                    if url:
+                    # Vai para um href no perfil público: só http(s)
+                    url = _safe_url(request.form.get(f"social_{p}", ""))
+                    if url and url.startswith(("http://", "https://")):
                         links[p] = url
                 payload["social_links"] = links
 
@@ -1752,7 +1849,7 @@ def meu_perfil():
                 flash("Essa URL personalizada já está em uso. Escolha outra.", "error")
             else:
                 logger.exception("Erro ao salvar perfil: %s", e)
-                flash(f"Erro ao salvar: {e}", "error")
+                flash("Não foi possível salvar o perfil agora. Confira os campos e tente de novo.", "error")
 
     perfil_res = bot.supabase.table("user_profiles").select("*") \
         .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()

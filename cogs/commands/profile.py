@@ -297,7 +297,9 @@ class BackgroundModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         url = self.url_input.value.strip()
-        if not url.startswith(("http://", "https://")):
+        # Mesma regra do site: a URL vai parar dentro de CSS no perfil público
+        if (not url.startswith(("http://", "https://")) or len(url) > 500
+                or any(c in url for c in "'\"()\\<>{};") or any(c.isspace() for c in url)):
             return await interaction.response.send_message(
                 embed=embeds.error("Por favor, forneça uma URL válida de imagem."),
                 ephemeral=True,
@@ -1061,6 +1063,9 @@ class ProfileCog(commands.Cog):
         perfil = await self._get_profile(
             str(interaction.guild.id), str(interaction.user.id),
         )
+        if len(cor) == 4:  # #F53 -> #FF5533 (mesmo formato do site)
+            cor = "#" + "".join(ch * 2 for ch in cor[1:])
+        cor = cor.upper()
         perfil["color"] = cor
         try:
             await self.db.upsert_profile(perfil)

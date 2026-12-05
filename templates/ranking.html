@@ -30,7 +30,7 @@
           <tr class="is-link" onclick="location.href='/perfil/{{ u.user_id }}'">
             <td class="c rank-pos">{{ loop.index }}</td>
             <td><div class="user-cell"><img src="{{ u.avatar_url }}" alt="" width="36" height="36" loading="lazy" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'"><strong>{{ u.name }}</strong></div></td>
-            <td class="hide-sm"><div class="guild-cell">{% if u.guild_icon_url %}<img src="{{ u.guild_icon_url }}" alt="" width="20" height="20" loading="lazy" onerror="this.remove()">{% else %}<i data-lucide="home"></i>{% endif %}{{ u.guild_name }}</div></td>
+            <td class="hide-sm">{% if u.guild_name == "—" %}<span class="muted" aria-label="Servidor indisponível">—</span>{% else %}<div class="guild-cell">{% if u.guild_icon_url %}<img src="{{ u.guild_icon_url }}" alt="" width="20" height="20" loading="lazy" onerror="this.remove()">{% else %}<i data-lucide="home"></i>{% endif %}{{ u.guild_name }}</div>{% endif %}</td>
             <td class="num muted">{{ u.level }}</td>
             <td class="num xp-strong">{{ "{:,}".format(u.total_xp).replace(",", ".") }}</td>
           </tr>
