@@ -229,7 +229,7 @@ Estes comandos pertencem ao grupo `/xp` e exigem permissão de Admin ou PoinMod.
 ---
 
 ### 🌐 Perfil Público (Bio-link)
-Compartilhe seu perfil com o mundo! Através do **Dashboard Web**, você pode gerar o seu link exclusivo (ex: `poinbot.discloud.dev/perfil/seu-nome`) e personalizar sua página pública com suas cores e conquistas. *(Exclusivo para o comprador do Premium no servidor)*.
+Compartilhe seu perfil com o mundo! Através do **Dashboard Web**, você pode gerar o seu link exclusivo (ex: `www.poinbot.xyz/perfil/seu-nome`) e personalizar sua página pública com suas cores e conquistas. *(Exclusivo para o comprador do Premium no servidor)*.
         """,
     },
     "configuracoes": {

@@ -199,7 +199,7 @@ def static_url(filename):
 
 
 DISCORD_INVITE = "https://discord.gg/Q8rsQkdvCy"
-GITBOOK_URL = "https://poinbot.discloud.dev/docs"
+GITBOOK_URL = "https://www.poinbot.xyz/docs"
 BOT_INVITE = (
     "https://discord.com/oauth2/authorize"
     "?client_id=1545972933669818450"

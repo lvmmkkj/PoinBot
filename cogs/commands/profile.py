@@ -26,7 +26,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 _FONTS_DIR = _PROJECT_ROOT / "fonts"
 _DECO_DIR = _PROJECT_ROOT / "deco"
 
-_BASE_URL = (os.getenv("BASE_URL") or "https://poinbot.discloud.dev").rstrip("/")
+_BASE_URL = (os.getenv("BASE_URL") or "https://www.poinbot.xyz").rstrip("/")
 
 # ─── Fallbacks de fonte (sistema + paths comuns) ───
 _FONT_FALLBACKS = [

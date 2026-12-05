@@ -324,15 +324,15 @@
               <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">URL Personalizada</label>
               
               <div class="slug-container" onclick="document.getElementById('input-slug').focus()">
-                <span class="slug-prefix">poinbot.discloud.dev/perfil/</span>
+                <span class="slug-prefix">www.poinbot.xyz/perfil/</span>
                 <input type="text" id="input-slug" name="custom_slug" maxlength="30" value="{{ perfil.get('custom_slug') or '' }}" placeholder="seu-nome" class="slug-input">
               </div>
               <div style="margin-top: 8px; font-size: 0.75rem; color: var(--text-muted, #666); line-height: 1.4;">
                 {% if perfil.get('is_premium') or perfil.get('custom_slug') %}
-                  Seu link público atual: <a href="https://poinbot.discloud.dev/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}" target="_blank" style="color: var(--primary, #007bff); text-decoration: underline;">https://poinbot.discloud.dev/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}</a>
+                  Seu link público atual: <a href="https://www.poinbot.xyz/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}" target="_blank" style="color: var(--primary, #007bff); text-decoration: underline;">https://www.poinbot.xyz/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}</a>
                 {% else %}
                   <span style="display: inline-block; background: rgba(255, 193, 7, 0.15); color: #d39e00; padding: 2px 6px; border-radius: 4px; font-weight: 600; margin-bottom: 3px;">Exclusivo Premium</span>
-                  <span>Usuários sem Premium utilizam o link padrão por ID: <code>https://poinbot.discloud.dev/perfil/{{ perfil.get('id') }}</code></span>
+                  <span>Usuários sem Premium utilizam o link padrão por ID: <code>https://www.poinbot.xyz/perfil/{{ perfil.get('id') }}</code></span>
                 {% endif %}
               </div>
             </div>  
