@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://poinbot.discloud.app">Site</a> ·
-  <a href="https://poinbot.discloud.app/comandos">Comandos</a> ·
-  <a href="https://poinbot.discloud.app/docs">Documentação</a>
+  <a href="https://poinbot.xyz">Site</a> ·
+  <a href="https://poinbot.xyz/comandos">Comandos</a> ·
+  <a href="https://poinbot.xyz/docs">Documentação</a>
 </p>
 
 ---
