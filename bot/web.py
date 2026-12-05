@@ -107,6 +107,131 @@ web_bp = Blueprint(
     static_url_path="/static",
 )
 
+# Cursores enviados ficam em data/ (preservado entre deploys), não em static/
+_CURSOR_DIR = BASE_DIR / "data" / "uploads" / "cursors"
+_CURSOR_RE = re.compile(r"^/uploads/cursors/(\d+_cursor_\d+\.png)$")
+_FUNDOS_PADRAO_RE = re.compile(r"^(?:https://www\.poinbot\.xyz)?/static/img/backgrounds/default_[1-5]\.jpg$")
+_SOCIAL_NOMES = {
+    "twitter": "Twitter / X", "github": "GitHub", "youtube": "YouTube", "twitch": "Twitch",
+    "tiktok": "TikTok", "instagram": "Instagram", "site": "Website",
+}
+
+
+@web_bp.route("/uploads/cursors/<path:filename>")
+def serve_cursor(filename):
+    return send_from_directory(str(_CURSOR_DIR), filename, max_age=86400)
+
+
+def _apagar_cursor(caminho: str | None) -> None:
+    m = _CURSOR_RE.match(caminho or "")
+    if not m:
+        return
+    try:
+        (_CURSOR_DIR / m.group(1)).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _validar_form_perfil(form, guild_id: str, perfil_salvo: dict) -> tuple[dict, dict]:
+    """Valida o formulário do editor. Retorna (erros por campo, valores).
+
+    valores["_exibir"] guarda o que a pessoa digitou, para reexibir o
+    formulário sem perder nada quando houver erro.
+    """
+    from utils.imagem_url import checar_imagem_url
+
+    erros: dict[str, str] = {}
+    v: dict[str, Any] = {}
+    exibir: dict[str, Any] = {}
+
+    bio = (form.get("bio") or "").strip()
+    exibir["bio"] = bio
+    if len(bio) > 120:
+        erros["bio"] = f"A biografia tem {len(bio)} caracteres; o máximo é 120."
+    v["bio"] = bio[:120]
+
+    cor = (form.get("color") or "").strip()
+    exibir["color"] = cor or "#3498DB"
+    if cor and not _HEX_RE.match(cor):
+        erros["color"] = "Cor inválida. Use o formato #RRGGBB, por exemplo #FF5733."
+    v["color"] = _safe_hex_color(cor, "#3498DB")
+
+    for campo, padrao, maximo in (("blur", 0, 20), ("opacity", 100, 100)):
+        bruto = (form.get(campo) or "").strip()
+        exibir[campo] = bruto or padrao
+        try:
+            n = int(bruto) if bruto else padrao
+        except ValueError:
+            erros[campo] = "Valor inválido."
+            n = padrao
+        v[campo] = max(0, min(maximo, n))
+
+    fundo = (form.get("bg_url") or "").strip()
+    exibir["background_url"] = fundo
+    if not fundo:
+        v["background_url"] = None
+    elif _FUNDOS_PADRAO_RE.match(fundo):
+        v["background_url"] = fundo
+    elif fundo == (perfil_salvo.get("background_url") or ""):
+        v["background_url"] = _safe_url(fundo)  # já validado antes: não baixa de novo
+    else:
+        msg = checar_imagem_url(fundo)
+        if msg:
+            erros["bg_url"] = msg
+        v["background_url"] = None if msg else fundo
+
+    deco = form.get("avatar_decoration", "none")
+    exibir["avatar_decoration"] = deco
+    exibir["font_style"] = form.get("font")
+    exibir["profile_font"] = form.get("profile_font")
+    exibir["profile_animation"] = form.get("profile_animation")
+
+    if guild_id == "global":
+        slug_bruto = (form.get("custom_slug") or "").strip()
+        exibir["custom_slug"] = slug_bruto
+        if slug_bruto and not re.fullmatch(r"[A-Za-z0-9_-]{1,30}", slug_bruto):
+            erros["custom_slug"] = "Use só letras sem acento, números, - e _ (até 30)."
+        v["custom_slug"] = _safe_slug(slug_bruto)
+
+        links, links_exibir = {}, {}
+        for p, nome in _SOCIAL_NOMES.items():
+            bruto = (form.get(f"social_{p}") or "").strip()
+            links_exibir[p] = bruto
+            if not bruto:
+                continue
+            url = _safe_url(bruto)
+            if url and url.startswith(("http://", "https://")):
+                links[p] = url
+            else:
+                erros[f"social_{p}"] = f"Link do {nome} inválido. Cole o endereço completo, começando com https://."
+        v["social_links"] = links
+        exibir["social_links"] = links_exibir
+
+        arquivo = request.files.get("cursor_file")
+        if arquivo and arquivo.filename and form.get("remove_cursor") != "true":
+            arquivo.seek(0, os.SEEK_END)
+            tamanho = arquivo.tell()
+            arquivo.seek(0)
+            ext = os.path.splitext(arquivo.filename)[1].lower()
+            if ext not in (".png", ".cur", ".ico"):
+                erros["cursor_file"] = "Formato não aceito. Envie um arquivo .png, .cur ou .ico."
+            elif tamanho > 1024 * 1024:
+                erros["cursor_file"] = f"Arquivo grande demais ({tamanho // 1024} KB). O máximo é 1 MB."
+            else:
+                try:
+                    with Image.open(arquivo) as src:
+                        if src.width * src.height > 4096 * 4096:
+                            raise ValueError("imagem grande demais")
+                        img = src.convert("RGBA")
+                    if img.width > 32 or img.height > 32:
+                        img.thumbnail((32, 32), Image.Resampling.LANCZOS)
+                    v["_cursor_img"] = img
+                except Exception:
+                    erros["cursor_file"] = "Não consegui ler essa imagem. Tente outro arquivo."
+
+    v["_exibir"] = exibir
+    return erros, v
+
 # Dicionário com os emojis customizados do PoinBot
 POIN_EMOJIS = {
     "positive": "1566274397466009691",
@@ -1724,6 +1849,9 @@ def meu_perfil():
         can_edit_profile = is_user_premium
         is_guild_premium = True
 
+    erros: dict[str, str] = {}
+    rascunho: dict[str, Any] = {}
+
     if request.method == "POST":
         if not _check_csrf():
             flash("Sessão expirada.", "error")
@@ -1733,123 +1861,93 @@ def meu_perfil():
             flash("Apenas quem comprou o Premium para este servidor pode customizar o perfil.", "error")
             return redirect(url_for("web.meu_perfil", guild_id=guild_id))
 
+        # Perfil salvo: base para não revalidar o que não mudou (fundo, cursor)
         try:
-            bio = (request.form.get("bio") or "")[:120]
+            _salvo_res = bot.supabase.table("user_profiles") \
+                .select("background_url, profile_cursor") \
+                .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()
+            perfil_salvo = _salvo_res.data[0] if _salvo_res.data else {}
+        except Exception:
+            perfil_salvo = {}
 
-            color = _safe_hex_color(request.form.get("color"), "#3498DB")
-            bg_url = _safe_url(request.form.get("bg_url"))
-            blur = max(0, min(20, int(request.form.get("blur", 0) or 0)))
-            opacity = max(0, min(100, int(request.form.get("opacity", 100) or 100)))
-            deco_raw = request.form.get("avatar_decoration", "none")
-            deco = deco_raw if deco_raw in _ALLOWED_DECOS else None
+        erros, rascunho = _validar_form_perfil(request.form, guild_id, perfil_salvo)
 
-            # Só aceita insígnias que o usuário realmente possui
+        if erros:
+            flash("Alguns campos precisam de ajuste. Veja as mensagens em vermelho abaixo.", "error")
+        else:
             try:
-                res_own = bot.supabase.table("user_badges").select("badge_name")                     .eq("user_id", str(user_id)).execute()
-                possui = {b["badge_name"] for b in (res_own.data or [])}
-            except Exception:
-                possui = set()
-            badges = [b for b in request.form.getlist("badges") if b in possui]
-            badges_str = ",".join(badges) if badges else None
+                bio = rascunho["bio"]
+                color = rascunho["color"]
+                bg_url = rascunho["background_url"]
+                blur = rascunho["blur"]
+                opacity = rascunho["opacity"]
+                deco_raw = request.form.get("avatar_decoration", "none")
+                deco = deco_raw if deco_raw in _ALLOWED_DECOS else None
+                cursor_a_apagar = None
 
-            payload = {
-                "guild_id": str(guild_id),
-                "user_id": str(user_id),
-                "bio": bio,
-                "color": color,
-                "background_url": bg_url,
-                "blur": blur,
-                "opacity": opacity,
-                "avatar_decoration": deco,
-                "selected_badges": badges_str,
-            }
+                # Só aceita insígnias que o usuário realmente possui
+                try:
+                    res_own = bot.supabase.table("user_badges").select("badge_name")                     .eq("user_id", str(user_id)).execute()
+                    possui = {b["badge_name"] for b in (res_own.data or [])}
+                except Exception:
+                    possui = set()
+                badges = [b for b in request.form.getlist("badges") if b in possui]
+                badges_str = ",".join(badges) if badges else None
 
-            if guild_id == "global":
-                font = request.form.get("profile_font", "Poppins")
-                payload["profile_font"] = font if font in _ALLOWED_FONTS else "Poppins"
+                payload = {
+                    "guild_id": str(guild_id),
+                    "user_id": str(user_id),
+                    "bio": bio,
+                    "color": color,
+                    "background_url": bg_url,
+                    "blur": blur,
+                    "opacity": opacity,
+                    "avatar_decoration": deco,
+                    "selected_badges": badges_str,
+                }
 
-                anim = request.form.get("profile_animation", "none")
-                payload["profile_animation"] = anim if anim in _ALLOWED_ANIMS else "none"
+                if guild_id == "global":
+                    font = request.form.get("profile_font", "Poppins")
+                    payload["profile_font"] = font if font in _ALLOWED_FONTS else "Poppins"
 
-                payload["show_view_counter"] = request.form.get("show_view_counter") == "true"
-                payload["custom_slug"] = _safe_slug(request.form.get("custom_slug"))
+                    anim = request.form.get("profile_animation", "none")
+                    payload["profile_animation"] = anim if anim in _ALLOWED_ANIMS else "none"
 
-                links = {}
-                platforms = ["twitter", "github", "youtube", "twitch", "tiktok", "instagram", "site"]
-                for p in platforms:
-                    # Vai para um href no perfil público: só http(s)
-                    url = _safe_url(request.form.get(f"social_{p}", ""))
-                    if url and url.startswith(("http://", "https://")):
-                        links[p] = url
-                payload["social_links"] = links
+                    payload["show_view_counter"] = request.form.get("show_view_counter") == "true"
+                    payload["custom_slug"] = rascunho["custom_slug"]
+                    payload["social_links"] = rascunho["social_links"]
 
-                if is_user_premium:
-                    cursor_file = request.files.get("cursor_file")
-                    remove_cursor = request.form.get("remove_cursor") == "true"
-
-                    if remove_cursor:
-                        payload["profile_cursor"] = "default"
-                    elif cursor_file and cursor_file.filename != "":
-                        cursor_file.seek(0, os.SEEK_END)
-                        file_size = cursor_file.tell()
-                        cursor_file.seek(0)
-
-                        if file_size > 1024 * 1024:
-                            flash("A imagem do cursor é muito grande (máx 1MB).", "error")
-                            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
-
-                        ext = os.path.splitext(cursor_file.filename or "")[1].lower()
-                        if ext in [".png", ".cur", ".ico"]:
-                            upload_dir = os.path.join(web_bp.static_folder or "", "uploads", "cursors")
-                            os.makedirs(upload_dir, exist_ok=True)
-
-                            timestamp = int(datetime.now().timestamp())
-                            filename = f"{user_id}_cursor_{timestamp}.png"
-                            filepath = os.path.join(upload_dir, filename)
-
-                            try:
-                                with Image.open(cursor_file) as src:
-                                    if src.mode != "RGBA":
-                                        img = src.convert("RGBA")
-                                    else:
-                                        img = src.copy()
-
-                                if img.width > 32 or img.height > 32:
-                                    img.thumbnail((32, 32), Image.Resampling.LANCZOS)
-
-                                img.save(filepath, format="PNG")
-                                payload["profile_cursor"] = f"/static/uploads/cursors/{filename}"
-                            except Exception as e:
-                                logger.exception("[Cursor Error] Erro ao processar imagem: %s", e)
-                                flash("Erro ao processar a imagem. Certifique-se de que é uma imagem válida.", "error")
-                                return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+                    if is_user_premium:
+                        cursor_img = rascunho.get("_cursor_img")
+                        antigo = perfil_salvo.get("profile_cursor")
+                        if request.form.get("remove_cursor") == "true":
+                            payload["profile_cursor"] = "default"
+                            cursor_a_apagar = antigo
+                        elif cursor_img is not None:
+                            os.makedirs(_CURSOR_DIR, exist_ok=True)
+                            filename = f"{user_id}_cursor_{int(datetime.now().timestamp())}.png"
+                            cursor_img.save(_CURSOR_DIR / filename, format="PNG")
+                            payload["profile_cursor"] = f"/uploads/cursors/{filename}"
+                            cursor_a_apagar = antigo
+                        else:
+                            payload["profile_cursor"] = antigo or "default"
                     else:
-                        existing_cursor: str | None = None
-                        try:
-                            cur_res = bot.supabase.table("user_profiles") \
-                                .select("profile_cursor") \
-                                .eq("user_id", str(user_id)) \
-                                .eq("guild_id", str(guild_id)).execute()
-                            if cur_res.data:
-                                existing_cursor = cur_res.data[0].get("profile_cursor")
-                        except Exception as e:
-                            logger.exception("[Cursor Error] Falha ao ler cursor existente: %s", e)
-                        payload["profile_cursor"] = existing_cursor or "default"
+                        payload["profile_cursor"] = "default"
                 else:
-                    payload["profile_cursor"] = "default"
-            else:
-                font = request.form.get("font", "Segoe UI Gras 700.ttf")
-                payload["font_style"] = font if font in _ALLOWED_FONTS else "Segoe UI Gras 700.ttf"
+                    font = request.form.get("font", "Segoe UI Gras 700.ttf")
+                    payload["font_style"] = font if font in _ALLOWED_FONTS else "Segoe UI Gras 700.ttf"
 
-            bot.supabase.table("user_profiles").upsert(payload, on_conflict="guild_id,user_id").execute()
-            flash("Perfil salvo com sucesso!", "success")
-            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
-        except Exception as e:
-            if "duplicate key" in str(e).lower():
-                flash("Essa URL personalizada já está em uso. Escolha outra.", "error")
-            else:
-                logger.exception("Erro ao salvar perfil: %s", e)
-                flash("Não foi possível salvar o perfil agora. Confira os campos e tente de novo.", "error")
+                bot.supabase.table("user_profiles").upsert(payload, on_conflict="guild_id,user_id").execute()
+                if cursor_a_apagar:
+                    _apagar_cursor(cursor_a_apagar)
+                flash("Perfil salvo com sucesso!", "success")
+                return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+            except Exception as e:
+                if "duplicate key" in str(e).lower():
+                    flash("Essa URL personalizada já está em uso. Escolha outra.", "error")
+                else:
+                    logger.exception("Erro ao salvar perfil: %s", e)
+                    flash("Não foi possível salvar o perfil agora. Confira os campos e tente de novo.", "error")
 
     perfil_res = bot.supabase.table("user_profiles").select("*") \
         .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()
@@ -1857,6 +1955,9 @@ def meu_perfil():
 
     if "social_links" not in perfil_data or not isinstance(perfil_data["social_links"], dict):
         perfil_data["social_links"] = {}
+
+    if erros:  # reexibe o que foi digitado para a pessoa só corrigir o campo
+        perfil_data.update({k: v for k, v in rascunho.get("_exibir", {}).items() if v is not None})
 
     available_badges = []
     try:
@@ -1868,6 +1969,8 @@ def meu_perfil():
     selected_badges = []
     if perfil_data.get("selected_badges"):
         selected_badges = [b.strip() for b in perfil_data["selected_badges"].split(",") if b.strip()]
+    if erros:
+        selected_badges = [b for b in request.form.getlist("badges") if b in available_badges]
 
     stats = {"level": 1, "exp": 0, "rank_servidor": 1, "rank_semanal": 1, "streak": 0}
     if guild_id == "global":
@@ -1907,6 +2010,7 @@ def meu_perfil():
         is_user_premium=is_user_premium,
         available_badges=available_badges,
         selected_badges=selected_badges,
+        erros=erros,
         active_page="profile",
         title="Meu Perfil",
         page_icon="user-cog",

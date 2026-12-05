@@ -3,6 +3,8 @@
 {% block title %}Perfil do Servidor — PoinBot{% endblock %}
 
 {% block content %}
+{% import "dashboard/_perfil_comum.html" as pc with context %}
+{{ pc.estilos() }}
 <style>
   .profile-wrapper { max-width: 1200px; margin: 30px auto; padding: 0 20px 60px 20px; }
   .profile-layout-server { display: flex; flex-direction: column; gap: 30px; align-items: center; width: 100%; max-width: 1000px; margin: 0 auto; }
@@ -91,6 +93,7 @@
   .color-picker-box input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
   .color-picker-box input[type="text"] { background: transparent !important; border: none !important; color: var(--text) !important; font-family: monospace !important; font-weight: bold; font-size: 0.95rem; outline: none !important; width: 100%; text-transform: uppercase; padding: 12px 10px !important; line-height: 1 !important; box-shadow: none !important; }
 
+  @media (max-width: 768px) { .profile-col-left { position: sticky !important; top: 0; z-index: 15; background: var(--bg-0, #120b08); padding: 8px 0; } }
   @media (max-width: 992px) { .profile-layout-server { grid-template-columns: 1fr; } .profile-col-left { position: static; } }
   @media (max-width: 768px) { .banner-grid { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 480px) { .banner-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -98,17 +101,7 @@
 
 <div class="profile-wrapper">
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages and request.path.startswith('/meu-perfil') %}
-      <div style="margin-bottom: 20px;">
-        {% for category, message in messages %}
-          <div style="background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px;">
-            <i data-lucide="check-circle" style="width: 18px; height: 18px;"></i> {{ message }}
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
+  {{ pc.mensagens() }}
 
   <div style="margin-bottom: 25px; text-align: center;">
     <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px;">
@@ -125,7 +118,7 @@
       <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
     </div>
   {% else %}
-    <form method="POST" action="/meu-perfil?guild_id={{ guild.id }}" id="profile-form">
+    <form method="POST" action="/meu-perfil?guild_id={{ guild.id }}" id="profile-form" novalidate data-tem-erro="{{ 1 if erros else 0 }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <div class="profile-layout-server">
@@ -139,15 +132,15 @@
             <span style="font-size: 0.75rem; font-family: monospace; background: var(--bg-1); padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border); color: var(--muted);">930 × 280 px</span>
           </div>
 
-          <div class="rank-card-container" id="rank-card">
+          <div class="rank-card-container" id="rank-card" role="img" aria-label="Prévia do seu card de rank com as opções escolhidas">
             <div class="card-bg-layer" id="card-bg-layer"></div>
             <div class="card-bg-overlay"></div>
             
             <div class="rank-card-content" id="rank-card-content">
               <div class="rc-panel-left">
                 <div class="rank-avatar-wrapper">
-                  <img src="{{ user.avatar_url }}" alt="Avatar" class="rank-avatar" id="preview-avatar">
-                  <img src="" id="preview-frame" class="rank-avatar-frame" alt="Moldura">
+                  <img src="{{ user.avatar_url }}" alt="" class="rank-avatar" id="preview-avatar">
+                  <img src="" id="preview-frame" class="rank-avatar-frame" alt="">
                 </div>
                 <div class="rc-info">
                   <div class="rc-name-row">
@@ -181,10 +174,11 @@
               <div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                   <label for="input-bio" style="font-size: 0.8rem; font-weight: 700; color: var(--text); text-transform: uppercase;">Biografia</label>
-                  <span id="bio-counter" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ (perfil.get('bio') or '')|length }}/120</span>
+                  <span id="bio-counter" aria-live="polite" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ (perfil.get('bio') or '')|length }}/120</span>
                 </div>
                 <p style="font-size: 0.75rem; color: var(--muted); margin: 0 0 10px 0;">Uma frase curta exibida no seu card de rank.</p>
-                <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" oninput="updatePreview()">
+                <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" {{ pc.aria('bio') }} oninput="updatePreview()">
+                {{ pc.erro('bio') }}
               </div>
             </div>
           </div>
@@ -203,7 +197,7 @@
                 {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do PoinBot.', 'Dev': 'Desenvolvedor do PoinBot.', 'Apoiador': 'Vota no bot diariamente.'} %}
                 {% for badge in available_badges %}
                   <label class="badge-row">
-                    <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" {% if badge in selected_badges %}checked{% endif %}>
+                    <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" aria-describedby="err-badges" {% if badge in selected_badges %}checked{% endif %}>
                     <img src="{{ badge_images.get(badge, '/static/img/favicon.ico') }}" alt="{{ badge }}" style="width: 32px; height: 32px; object-fit: contain;">
                     <div>
                       <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">{{ badge }}</div>
@@ -211,6 +205,7 @@
                     </div>
                   </label>
                 {% endfor %}
+                {{ pc.erro('badges') }}
               {% endif %}
             </div>
           </div>
@@ -223,18 +218,19 @@
             </div>
             <div class="control-body">
               
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <div class="grid-2">
                 <div>
-                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
-                  <div class="color-picker-box">
-                    <input type="color" id="input-color" name="color" value="{{ (perfil.get('color') or '#3498DB') }}" oninput="syncColorHex()">
-                    <input type="text" id="input-color-hex" value="{{ (perfil.get('color') or '#3498DB')|upper }}" maxlength="7" oninput="syncColorHexFromText()">
+                  <label for="input-color-hex" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque <span style="color:var(--honey); font-size:0.7rem;" aria-hidden="true">⭐</span></label>
+                  <div class="color-picker-box{% if erros.get('color') %} is-invalid{% endif %}">
+                    <input type="color" id="input-color" name="color" value="{{ (perfil.get('color') or '#3498DB') }}" data-default="#3498DB" aria-label="Escolher cor de destaque" oninput="syncColorHex()">
+                    <input type="text" id="input-color-hex" value="{{ (perfil.get('color') or '#3498DB')|upper }}" maxlength="7" data-default="#3498DB" data-validate="hex" data-err-id="err-color" aria-describedby="err-color"{% if erros.get('color') %} aria-invalid="true"{% endif %} oninput="syncColorHexFromText()">
                   </div>
+                  {{ pc.erro('color') }}
                 </div>
 
                 <div>
-                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Fonte do Card <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
-                  <select id="input-font" name="font" onchange="updatePreview()" class="input-dark" style="height: 46px;">
+                  <label for="input-font" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Fonte do Card <span style="color:var(--honey); font-size:0.7rem;" aria-hidden="true">⭐</span></label>
+                  <select id="input-font" name="font" onchange="updatePreview()" class="input-dark" data-default="Segoe UI Gras 700.ttf" style="height: 46px;">
                     <option value="Segoe UI Gras 700.ttf" {% if perfil.get('font_style') == 'Segoe UI Gras 700.ttf' %}selected{% endif %}>Segoe UI (Padrão)</option>
                     <option value="Baloo2-Bold.ttf" {% if perfil.get('font_style') == 'Baloo2-Bold.ttf' %}selected{% endif %}>Baloo2 Bold</option>
                     <option value="DancingScript-Bold.ttf" {% if perfil.get('font_style') == 'DancingScript-Bold.ttf' %}selected{% endif %}>Dancing Script</option>
@@ -256,8 +252,8 @@
               </div>
 
               <div>
-                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Moldura do Avatar <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
-                <select id="input-decoration" name="avatar_decoration" onchange="updatePreview()" class="input-dark">
+                <label for="input-decoration" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Moldura do Avatar <span style="color:var(--honey); font-size:0.7rem;" aria-hidden="true">⭐</span></label>
+                <select id="input-decoration" name="avatar_decoration" onchange="updatePreview()" class="input-dark" data-default="none">
                   <option value="none" {% if not perfil.get('avatar_decoration') or perfil.get('avatar_decoration') == 'none' %}selected{% endif %}>Nenhuma</option>
                   <optgroup label="Básicas e Efeitos">
                     <option value="anjinho_deco" {% if perfil.get('avatar_decoration') == 'anjinho_deco' %}selected{% endif %}>😇 Anjinho</option>
@@ -302,63 +298,62 @@
 
               <div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin: 0;">Plano de Fundo <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                  <span id="bg-label" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin: 0;">Plano de Fundo <span style="color:var(--honey); font-size:0.7rem;" aria-hidden="true">⭐</span></span>
                 </div>
                 
-                <div class="banner-grid">
-                  {% set bg = perfil.get('background_url', '') %}
-                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_1.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_1.jpg', this)">
+                <div class="banner-grid" role="radiogroup" aria-labelledby="bg-label">
+                  {% set bg = perfil.get('background_url') or '' %}
+                  <div class="banner-item {% if bg.endswith('/static/img/backgrounds/default_1.jpg') %}active{% endif %}" data-url="/static/img/backgrounds/default_1.jpg" aria-checked="{{ 'true' if bg.endswith('/static/img/backgrounds/default_1.jpg') else 'false' }}" onclick="setBg('/static/img/backgrounds/default_1.jpg', this)">
                     <img src="/static/img/backgrounds/default_1.jpg" class="banner-thumb" alt="Toca">
                     <span class="banner-name">Toca</span>
                   </div>
-                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_2.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_2.jpg', this)">
+                  <div class="banner-item {% if bg.endswith('/static/img/backgrounds/default_2.jpg') %}active{% endif %}" data-url="/static/img/backgrounds/default_2.jpg" aria-checked="{{ 'true' if bg.endswith('/static/img/backgrounds/default_2.jpg') else 'false' }}" onclick="setBg('/static/img/backgrounds/default_2.jpg', this)">
                     <img src="/static/img/backgrounds/default_2.jpg" class="banner-thumb" alt="Lago">
                     <span class="banner-name">Lago</span>
                   </div>
-                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_3.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_3.jpg', this)">
+                  <div class="banner-item {% if bg.endswith('/static/img/backgrounds/default_3.jpg') %}active{% endif %}" data-url="/static/img/backgrounds/default_3.jpg" aria-checked="{{ 'true' if bg.endswith('/static/img/backgrounds/default_3.jpg') else 'false' }}" onclick="setBg('/static/img/backgrounds/default_3.jpg', this)">
                     <img src="/static/img/backgrounds/default_3.jpg" class="banner-thumb" alt="Fogueira">
                     <span class="banner-name">Fogueira</span>
                   </div>
-                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_4.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_4.jpg', this)">
+                  <div class="banner-item {% if bg.endswith('/static/img/backgrounds/default_4.jpg') %}active{% endif %}" data-url="/static/img/backgrounds/default_4.jpg" aria-checked="{{ 'true' if bg.endswith('/static/img/backgrounds/default_4.jpg') else 'false' }}" onclick="setBg('/static/img/backgrounds/default_4.jpg', this)">
                     <img src="/static/img/backgrounds/default_4.jpg" class="banner-thumb" alt="Bosque">
                     <span class="banner-name">Bosque</span>
                   </div>
-                  <div class="banner-item {% if bg == '/static/img/backgrounds/default_5.jpg' %}active{% endif %}" onclick="setBg('/static/img/backgrounds/default_5.jpg', this)">
+                  <div class="banner-item {% if bg.endswith('/static/img/backgrounds/default_5.jpg') %}active{% endif %}" data-url="/static/img/backgrounds/default_5.jpg" aria-checked="{{ 'true' if bg.endswith('/static/img/backgrounds/default_5.jpg') else 'false' }}" onclick="setBg('/static/img/backgrounds/default_5.jpg', this)">
                     <img src="/static/img/backgrounds/default_5.jpg" class="banner-thumb" alt="Chalé">
                     <span class="banner-name">Chalé</span>
                   </div>
                 </div>
 
-                <input type="hidden" id="input-bg-url" name="bg_url" value="{{ bg }}">
-                <input type="url" id="input-custom-bg" class="input-dark" value="{% if bg and 'default_' not in bg %}{{ bg }}{% endif %}" placeholder="Ou cole uma URL personalizada..." oninput="document.getElementById('input-bg-url').value = this.value; updatePreview(); clearBannerSelection();">
+                <input type="hidden" id="input-bg-url" name="bg_url" value="{{ bg }}" data-default="">
+                <label for="input-custom-bg" class="sr-only">URL de imagem personalizada</label>
+                <input type="url" id="input-custom-bg" class="input-dark" value="{% if bg and 'default_' not in bg %}{{ bg }}{% endif %}" data-default="" data-validate="url-img" data-err-id="err-bg_url" aria-describedby="err-bg_url"{% if erros.get('bg_url') %} aria-invalid="true"{% endif %} placeholder="Ou cole o link de uma imagem (https://...)" oninput="document.getElementById('input-bg-url').value = this.value; updatePreview(); clearBannerSelection();">
+                {{ pc.erro('bg_url') }}
+                <p class="field-hint">Link direto da imagem. Conferimos se ela abre ao salvar.</p>
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">
+              <div class="grid-2" style="gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">
                 <div>
                   <div class="range-header">
-                    <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Desfoque (Blur)</label>
-                    <span id="blur-val" class="range-value">{{ perfil.get('blur', 0) }}px</span>
+                    <label for="input-blur" style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Desfoque (Blur)</label>
+                    <span id="blur-val" class="range-value">{{ perfil.get('blur') or 0 }}px</span>
                   </div>
-                  <input type="range" id="input-blur" name="blur" min="0" max="20" value="{{ perfil.get('blur', 0) }}" oninput="updatePreview()">
+                  <input type="range" id="input-blur" name="blur" min="0" max="20" value="{{ perfil.get('blur') or 0 }}" data-default="0" oninput="updatePreview()">
                 </div>
 
                 <div>
                   <div class="range-header">
-                    <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Opacidade <span style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
-                    <span id="opacity-val" class="range-value">{{ perfil.get('opacity', 100) }}%</span>
+                    <label for="input-opacity" style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Opacidade <span aria-hidden="true" style="color:var(--honey); font-size:0.7rem;">⭐</span></label>
+                    <span id="opacity-val" class="range-value">{{ perfil.get('opacity') if perfil.get('opacity') is not none else 100 }}%</span>
                   </div>
-                  <input type="range" id="input-opacity" name="opacity" min="0" max="100" value="{{ perfil.get('opacity', 100) }}" oninput="updatePreview()">
+                  <input type="range" id="input-opacity" name="opacity" min="0" max="100" value="{{ perfil.get('opacity') if perfil.get('opacity') is not none else 100 }}" data-default="100" oninput="updatePreview()">
                 </div>
               </div>
 
             </div>
           </div>
 
-          <div style="display: flex; justify-content: flex-end; padding-top: 10px;">
-            <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem; border-radius: 8px; cursor: pointer; width: 100%;">
-              <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Perfil
-            </button>
-          </div>
+          {{ pc.barra_acoes() }}
         </div>
       </div>
     </form>
@@ -368,6 +363,7 @@
 
 {% block scripts %}
 {{ super() }}
+<script src="/static/js/perfil_editor.js" defer></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -376,11 +372,6 @@
 
     document.querySelectorAll('.badge-toggle').forEach(toggle => {
       toggle.addEventListener('change', (e) => {
-        const checkedCount = document.querySelectorAll('.badge-toggle:checked').length;
-        if (checkedCount > 3) {
-          e.target.checked = false;
-          alert("Você só pode selecionar no máximo 3 badges.");
-        }
         updatePreviewBadges();
       });
     });
@@ -408,6 +399,9 @@
       if (element) element.classList.add('active');
       updatePreview();
     };
+
+    const bgOculto = document.getElementById('input-bg-url');
+    if (bgOculto) bgOculto.addEventListener('input', () => updatePreview());
 
     window.clearBannerSelection = function() {
       document.querySelectorAll('.banner-item').forEach(el => el.classList.remove('active'));

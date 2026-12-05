@@ -73,6 +73,8 @@ COMANDOS = {
         ("perfil rank", "Gera o card visual de rank em PNG", "🖼️"),
         ("perfil bio", "Altera a biografia do perfil", "📝"),
         ("perfil badge", "Seleciona insígnias ativas", "🏅"),
+        ("perfil resetar", "Volta o visual do card para o padrão", "♻️"),
+        ("perfil site", "Links para editar o perfil pelo site", "✏️"),
         ("ranking", "Ranking de XP do servidor (chat, voz, semanal)", "🏆"),
         ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
         ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
@@ -210,6 +212,18 @@ DETALHES: dict[str, dict] = {
         ],
         "exemplos": [{"cmd": "/perfil rank", "desc": "Gera seu card de rank."}],
         "notas": "Se você tem **Premium**, o card usa suas cores, fonte e fundo personalizados automaticamente.",
+    },
+    "perfil resetar": {
+        "resumo": "Volta o visual do seu card para o padrão.",
+        "explicacao": "Mostra uma prévia do card com cor, fundo, opacidade, fonte e moldura padrão. Só muda se você clicar em **Salvar**. Bio e insígnias continuam iguais.",
+        "args": [],
+        "exemplos": [{"cmd": "/perfil resetar", "desc": "Mostra a prévia do card padrão para confirmar."}],
+    },
+    "perfil site": {
+        "resumo": "Links para editar o perfil pelo site.",
+        "explicacao": "Abre o editor do card deste servidor (com prévia ao vivo) e o editor do perfil global, a sua página pública com links, URL personalizada e efeitos.",
+        "args": [],
+        "exemplos": [{"cmd": "/perfil site", "desc": "Recebe os links dos editores."}],
     },
     "ranking": {
         "resumo": "Mostra o ranking de XP do servidor (Top 10).",

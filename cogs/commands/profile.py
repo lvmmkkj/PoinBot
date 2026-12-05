@@ -6,6 +6,8 @@ import textwrap
 from pathlib import Path
 import logging
 
+import asyncio
+
 import aiohttp
 import discord
 from discord import app_commands, ui
@@ -16,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 from shared.cache import emoji_image_cache, rank_card_cache
 from shared.constants import xp_no_nivel
 from utils import embeds, components as comp
+from utils.imagem_url import checar_imagem_url
 
 logger = logging.getLogger(__name__)
 
@@ -266,20 +269,77 @@ class AvatarDecorationView(discord.ui.View):
             if opt.value == escolha:
                 label = opt.label
                 break
-        perfil = await self.cog._get_profile(self.guild_id, self.user_id)
-        perfil["avatar_decoration"] = valor
-        try:
-            await self.cog.db.upsert_profile(perfil)
-            await interaction.response.edit_message(
-                embed=embeds.success(f"Moldura atualizada para: **{label}**"),
-                view=None,
-            )
-        except Exception as e:
-            logger.error("Cog: Profile | AvatarDecorationView | Falha ao atualizar moldura", exc_info=e)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.cog.enviar_previa(
+            interaction, {"avatar_decoration": valor},
+            f"🎨 Moldura **{label}**." if valor else "❌ Remover a moldura.",
+        )
+
+
+PERFIL_VISUAL_PADRAO = {
+    "color": None, "background_url": None, "opacity": 100, "blur": 0,
+    "font_style": "Segoe UI Gras 700.ttf", "avatar_decoration": None,
+}
+
+
+class PreviaPerfilView(discord.ui.View):
+    """Botões Salvar/Cancelar da prévia do card."""
+
+    def __init__(self, cog, user_id, guild_id, mudancas: dict, descricao: str, exige_premium: bool):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.user_id = str(user_id)
+        self.guild_id = str(guild_id)
+        self.mudancas = mudancas
+        self.descricao = descricao
+        self.exige_premium = exige_premium
+        self.mensagem: discord.WebhookMessage | None = None
+
+    async def interaction_check(self, interaction):
+        if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                embed=embeds.error("Ocorreu um erro ao atualizar a moldura. Tente novamente em instantes."),
+                embed=embeds.error("Essa prévia é de outra pessoa."), ephemeral=True,
+            )
+            return False
+        return True
+
+    async def _fechar(self, interaction, embed):
+        self.stop()
+        await interaction.response.edit_message(embed=embed, attachments=[], view=None)
+
+    @discord.ui.button(label="Salvar", style=discord.ButtonStyle.success, emoji="✅")
+    async def salvar(self, interaction: discord.Interaction, button):
+        if self.exige_premium and not await self.cog._is_premium_buyer(self.guild_id, self.user_id):
+            return await self._fechar(interaction, embeds.error(
+                "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+            ))
+        try:
+            perfil = await self.cog._get_profile(self.guild_id, self.user_id)
+            perfil.update(self.mudancas)
+            await self.cog.db.upsert_profile(perfil)
+        except Exception as e:
+            logger.error("Cog: Profile | prévia | falha ao salvar", exc_info=e)
+            return await interaction.response.send_message(
+                embed=embeds.error("Não consegui salvar agora. Tente de novo em instantes."),
                 ephemeral=True,
             )
+        await self._fechar(interaction, embeds.success(
+            f"{self.descricao}\n\nSalvo! Veja o resultado com `/perfil rank`."
+        ))
+
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="✖️")
+    async def cancelar(self, interaction: discord.Interaction, button):
+        await self._fechar(interaction, embeds.info("Nada foi alterado.", title="Cancelado"))
+
+    async def on_timeout(self):
+        if self.mensagem is not None:
+            try:
+                await self.mensagem.edit(
+                    embed=embeds.info("A prévia expirou e nada foi alterado.", title="Prévia expirada"),
+                    attachments=[], view=None,
+                )
+            except discord.HTTPException:
+                pass
 
 
 class BackgroundModal(discord.ui.Modal):
@@ -297,46 +357,13 @@ class BackgroundModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         url = self.url_input.value.strip()
-        # Mesma regra do site: a URL vai parar dentro de CSS no perfil público
-        if (not url.startswith(("http://", "https://")) or len(url) > 500
-                or any(c in url for c in "'\"()\\<>{};") or any(c.isspace() for c in url)):
-            return await interaction.response.send_message(
-                embed=embeds.error("Por favor, forneça uma URL válida de imagem."),
-                ephemeral=True,
-            )
-
-        # O download pode levar até 10s; a interação expira em 3s sem defer
+        # O download pode levar alguns segundos; a interação expira em 3s sem defer
         await interaction.response.defer(ephemeral=True, thinking=True)
-
-        try:
-            async with aiohttp.ClientSession() as s:
-                async with s.get(url, timeout=aiohttp.ClientTimeout(total=10)) as r:
-                    if r.status != 200 or "image" not in (r.headers.get("content-type") or ""):
-                        return await interaction.followup.send(
-                            embed=embeds.error("O link fornecido não leva a uma imagem válida."),
-                            ephemeral=True,
-                        )
-        except Exception as e:
-            logger.error("Cog: Profile | BackgroundModal | Falha ao baixar imagem", exc_info=e)
-            return await interaction.followup.send(
-                embed=embeds.error("Não foi possível baixar a imagem. Verifique o link."),
-                ephemeral=True,
-            )
-
-        perfil = await self.cog._get_profile(self.guild_id, self.author_id)
-        perfil["background_url"] = url
-        try:
-            await self.cog.db.upsert_profile(perfil)
-            await interaction.followup.send(
-                embed=embeds.success("Plano de fundo atualizado com sucesso!"),
-                ephemeral=True,
-            )
-        except Exception as e:
-            logger.error("Cog: Profile | BackgroundModal | Falha ao salvar perfil", exc_info=e)
-            await interaction.followup.send(
-                embed=embeds.error("Ocorreu um erro ao salvar o fundo. Tente novamente em instantes."),
-                ephemeral=True,
-            )
+        # Mesma validação do site (formato, endereço público e Content-Type de imagem)
+        erro = await asyncio.to_thread(checar_imagem_url, url)
+        if erro:
+            return await interaction.followup.send(embed=embeds.error(erro), ephemeral=True)
+        await self.cog.enviar_previa(interaction, {"background_url": url}, "🖼️ Novo plano de fundo (link próprio).")
 
 
 class BackgroundSelectView(discord.ui.View):
@@ -374,24 +401,12 @@ class BackgroundSelectView(discord.ui.View):
             modal = BackgroundModal(self.cog, str(self.author_id), self.guild_id)
             return await interaction.response.send_modal(modal)
 
-        perfil = await self.cog._get_profile(self.guild_id, self.author_id)
-
+        await interaction.response.defer(ephemeral=True, thinking=True)
         if escolha == "none":
-            perfil["background_url"] = None
-            msg = "Plano de fundo removido."
+            await self.cog.enviar_previa(interaction, {"background_url": None}, "❌ Remover o plano de fundo.")
         else:
-            perfil["background_url"] = escolha
-            msg = "Plano de fundo atualizado com sucesso!"
-
-        try:
-            await self.cog.db.upsert_profile(perfil)
-            await interaction.response.edit_message(embed=embeds.success(msg), view=None)
-        except Exception as e:
-            logger.error("Cog: Profile | BackgroundSelectView | Falha ao atualizar fundo", exc_info=e)
-            await interaction.response.send_message(
-                embed=embeds.error("Ocorreu um erro ao atualizar o fundo. Tente novamente em instantes."),
-                ephemeral=True,
-            )
+            nome = next((n for n, u in DEFAULT_BACKGROUNDS.items() if u == escolha), "Fundo")
+            await self.cog.enviar_previa(interaction, {"background_url": escolha}, f"🖼️ Plano de fundo **{nome}**.")
 
 
 class ProfileCog(commands.Cog):
@@ -409,6 +424,72 @@ class ProfileCog(commands.Cog):
         if not info or not info.get("status"):
             return False
         return str(info.get("user_id")) == str(user_id)
+
+    async def _posicoes(self, gid: str, uid: str) -> tuple[int, int]:
+        """Posição do membro no ranking geral e semanal do servidor."""
+        posicoes = []
+        for coluna in ("exp", "weekly_exp"):
+            try:
+                res = await self.db._run(
+                    lambda c=coluna: self.bot.supabase.table("user_levels")
+                    .select("user_id").eq("guild_id", gid)
+                    .order(c, desc=True).execute()
+                )
+                posicoes.append(next(
+                    (i for i, r in enumerate(res.data or [], start=1) if r["user_id"] == uid), 1,
+                ))
+            except Exception:
+                posicoes.append(1)
+        return posicoes[0], posicoes[1]
+
+    async def _card_previa(self, member, gid: str, perfil: dict, locale=None) -> io.BytesIO:
+        """Gera o card com um perfil ainda não salvo (para a prévia)."""
+        uid = str(member.id)
+        try:
+            dados = await self.db.get_user_level(gid, uid) or {}
+        except Exception:
+            dados = {}
+        badges = (
+            [b.strip() for b in perfil["selected_badges"].split(",") if b.strip()]
+            if perfil.get("selected_badges") else []
+        )
+        server_rank, weekly_rank = await self._posicoes(gid, uid)
+        return await self._gerar_card(
+            member, int(dados.get("exp") or 0), int(dados.get("level") or 0),
+            int(dados.get("weekly_exp") or 0), server_rank, weekly_rank,
+            perfil, badges, int(dados.get("streak") or 0), locale,
+        )
+
+    async def enviar_previa(
+        self, interaction: discord.Interaction, mudancas: dict, descricao: str,
+        exige_premium: bool = True,
+    ):
+        """Mostra o card com as mudanças e pede confirmação antes de salvar.
+        A interação já precisa ter sido respondida (defer)."""
+        gid, uid = str(interaction.guild.id), str(interaction.user.id)
+        perfil = dict(await self._get_profile(gid, uid))
+        perfil.update(mudancas)
+        view = PreviaPerfilView(self, uid, gid, mudancas, descricao, exige_premium)
+        try:
+            buf = await self._card_previa(interaction.user, gid, perfil, interaction.locale)
+        except Exception as e:
+            logger.error("Cog: Profile | prévia | falha ao gerar card", exc_info=e)
+            buf = None
+        embed = embeds.info(
+            f"{descricao}\n\nConfira a prévia e clique em **Salvar** para aplicar. "
+            "Nada muda até você confirmar.",
+            title="👀 Prévia do card",
+        )
+        if buf is not None:
+            embed.set_image(url="attachment://previa.png")
+            msg = await interaction.followup.send(
+                embed=embed, file=discord.File(buf, filename="previa.png"),
+                view=view, ephemeral=True, wait=True,
+            )
+        else:
+            embed.description += "\n\n*(Não consegui gerar a imagem da prévia agora.)*"
+            msg = await interaction.followup.send(embed=embed, view=view, ephemeral=True, wait=True)
+        view.mensagem = msg
 
     async def _get_profile(self, guild_id, user_id) -> dict:
         perfil = await self.db.get_profile(guild_id, user_id)
@@ -483,9 +564,17 @@ class ProfileCog(commands.Cog):
         self, session: aiohttp.ClientSession, bg_url: str,
     ) -> Image.Image | None:
         try:
-            async with session.get(bg_url) as r:
+            # Fundos escolhidos no site são salvos como caminho relativo
+            if bg_url.startswith("/static/"):
+                local = (_PROJECT_ROOT / bg_url.lstrip("/")).resolve()
+                if _PROJECT_ROOT / "static" in local.parents and local.is_file():
+                    return Image.open(local).convert("RGBA")
+                bg_url = _BASE_URL + bg_url
+            async with session.get(bg_url, timeout=aiohttp.ClientTimeout(total=10)) as r:
                 if r.status == 200:
-                    data = await r.read()
+                    data = await r.content.read(15 * 1024 * 1024 + 1)
+                    if len(data) > 15 * 1024 * 1024:
+                        return None
                     return Image.open(io.BytesIO(data)).convert("RGBA")
         except Exception as e:
             logger.error(f"Cog: Profile | _gerar_card | Falha ao baixar bg: {bg_url[:60]}", exc_info=e)
@@ -909,34 +998,7 @@ class ProfileCog(commands.Cog):
                 view=BadgeInfoView(interaction.locale),
             )
 
-        # ─── Ranks ───
-        try:
-            rank_res = await self.db._run(
-                lambda: self.bot.supabase.table("user_levels")
-                .select("user_id").eq("guild_id", gid)
-                .order("exp", desc=True).execute()
-            )
-            server_rank = next(
-                (i for i, r in enumerate(rank_res.data or [], start=1)
-                 if r["user_id"] == uid),
-                1,
-            )
-        except Exception:
-            server_rank = 1
-
-        try:
-            weekly_res = await self.db._run(
-                lambda: self.bot.supabase.table("user_levels")
-                .select("user_id").eq("guild_id", gid)
-                .order("weekly_exp", desc=True).execute()
-            )
-            weekly_rank = next(
-                (i for i, r in enumerate(weekly_res.data or [], start=1)
-                 if r["user_id"] == uid),
-                1,
-            )
-        except Exception:
-            weekly_rank = 1
+        server_rank, weekly_rank = await self._posicoes(gid, uid)
 
         buf = await self._gerar_card(
             alvo, exp, nivel, weekly,
@@ -1063,25 +1125,10 @@ class ProfileCog(commands.Cog):
                 ),
                 ephemeral=True,
             )
-        perfil = await self._get_profile(
-            str(interaction.guild.id), str(interaction.user.id),
-        )
         if len(cor) == 4:  # #F53 -> #FF5533 (mesmo formato do site)
             cor = "#" + "".join(ch * 2 for ch in cor[1:])
         cor = cor.upper()
-        perfil["color"] = cor
-        try:
-            await self.db.upsert_profile(perfil)
-            await interaction.followup.send(
-                embed=embeds.success(f"Cor do perfil alterada para **{cor}**!"),
-                ephemeral=True,
-            )
-        except Exception as e:
-            logger.error(f"Cog: Profile | /perfil cor | {interaction.user.id}", exc_info=e)
-            await interaction.followup.send(
-                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."),
-                ephemeral=True,
-            )
+        await self.enviar_previa(interaction, {"color": cor}, f"🎨 Cor do card **{cor}**.")
 
     @profile_group.command(
         name="fonte",
@@ -1116,24 +1163,14 @@ class ProfileCog(commands.Cog):
                 ephemeral=True,
             )
         valor = estilo.value
-        gid = str(interaction.guild.id)
-        uid = str(interaction.user.id)
-        perfil = await self._get_profile(gid, uid)
-        perfil["font_style"] = valor
-        await self.db.upsert_profile(perfil)
-
         if not (_FONTS_DIR / valor).exists():
             return await interaction.followup.send(
                 embed=embeds.warn(
-                    f"A fonte `{valor}` foi selecionada, mas o arquivo não foi "
-                    f"localizado no servidor. O card usará a fonte padrão."
+                    f"A fonte **{estilo.name}** está indisponível no momento. Escolha outra."
                 ),
                 ephemeral=True,
             )
-        await interaction.followup.send(
-            embed=embeds.success(f"Fonte alterada para **{estilo.name}**!"),
-            ephemeral=True,
-        )
+        await self.enviar_previa(interaction, {"font_style": valor}, f"✍️ Fonte **{estilo.name}**.")
 
     @profile_group.command(
         name="opacidade",
@@ -1157,15 +1194,7 @@ class ProfileCog(commands.Cog):
                 embed=embeds.error("A opacidade deve estar entre 0 e 100."),
                 ephemeral=True,
             )
-        perfil = await self._get_profile(
-            str(interaction.guild.id), str(interaction.user.id),
-        )
-        perfil["opacity"] = valor
-        await self.db.upsert_profile(perfil)
-        await interaction.followup.send(
-            embed=embeds.success(f"Opacidade do fundo ajustada para **{valor}%**!"),
-            ephemeral=True,
-        )
+        await self.enviar_previa(interaction, {"opacity": valor}, f"🌫️ Opacidade do fundo **{valor}%**.")
 
     @profile_group.command(
         name="plano-de-fundo",
@@ -1194,6 +1223,49 @@ class ProfileCog(commands.Cog):
             ),
             view=view,
             ephemeral=True,
+        )
+
+    @profile_group.command(
+        name="resetar",
+        description=locale_str("Volta o visual do seu card para o padrão.", en="Resets your card look to default."),
+    )
+    @app_commands.guild_only()
+    async def resetar(self, interaction):
+        if not interaction.guild:
+            return
+        await interaction.response.defer(ephemeral=True)
+        await self.enviar_previa(
+            interaction, dict(PERFIL_VISUAL_PADRAO),
+            "♻️ Voltar cor, fundo, opacidade, fonte e moldura para o padrão.\n"
+            "Sua bio e suas insígnias continuam iguais.",
+            exige_premium=False,
+        )
+
+    @profile_group.command(
+        name="site",
+        description=locale_str("Links para editar seu perfil pelo site.", en="Links to edit your profile on the website."),
+    )
+    @app_commands.guild_only()
+    async def site(self, interaction):
+        if not interaction.guild:
+            return
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(
+            label="Card deste servidor", emoji="🖼️",
+            url=f"{_BASE_URL}/meu-perfil?guild_id={interaction.guild.id}",
+        ))
+        view.add_item(discord.ui.Button(
+            label="Perfil global (página pública)", emoji="🌐",
+            url=f"{_BASE_URL}/meu-perfil?guild_id=global",
+        ))
+        await interaction.response.send_message(
+            embed=embeds.info(
+                "**Card deste servidor:** o mesmo que os comandos `/perfil` mudam, com prévia ao vivo.\n"
+                "**Perfil global:** só pelo site. É a sua página pública em poinbot.xyz/perfil, "
+                "com links das redes, URL personalizada, fonte da página, animação, cursor e contador de visitas.",
+                title="✏️ Editar perfil pelo site",
+            ),
+            view=view, ephemeral=True,
         )
 
     async def cog_app_command_error(

@@ -3,6 +3,8 @@
 {% block title %}Editor de Perfil Global — PoinBot{% endblock %}
 
 {% block content %}
+{% import "dashboard/_perfil_comum.html" as pc with context %}
+{{ pc.estilos() }}
 <style>
   .profile-wrapper { max-width: 800px; margin: 40px auto 80px auto; padding: 0 20px; display: flex; flex-direction: column; }
   .profile-layout { display: flex; flex-direction: column; gap: 25px; width: 100%; }
@@ -85,17 +87,7 @@
 
 <div class="profile-wrapper">
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages and request.path.startswith('/meu-perfil') %}
-      <div style="margin-bottom: 20px;">
-        {% for category, message in messages %}
-          <div style="background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px;">
-            <i data-lucide="check-circle" style="width: 18px; height: 18px;"></i> {{ message }}
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
+  {{ pc.mensagens() }}
 
   <div style="margin-bottom: 25px;">
     <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; gap: 10px;">
@@ -112,7 +104,7 @@
       <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
     </div>
   {% else %}
-    <form method="POST" action="/meu-perfil?guild_id=global" id="profile-form" enctype="multipart/form-data">
+    <form method="POST" action="/meu-perfil?guild_id=global" id="profile-form" enctype="multipart/form-data" novalidate data-tem-erro="{{ 1 if erros else 0 }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <div class="profile-layout">
@@ -123,10 +115,11 @@
             <div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                 <label for="input-bio" style="font-size: 0.8rem; font-weight: 700; color: var(--text); text-transform: uppercase;">Biografia</label>
-                <span id="bio-counter" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ (perfil.get('bio') or '')|length }}/120</span>
+                <span id="bio-counter" aria-live="polite" style="font-size: 0.75rem; font-family: monospace; color: var(--muted);">{{ (perfil.get('bio') or '')|length }}/120</span>
               </div>
               <p style="font-size: 0.75rem; color: var(--muted); margin: 0 0 10px 0;">Uma frase curta exibida na sua página pública.</p>
-              <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" oninput="document.getElementById('bio-counter').innerText = this.value.length + '/120'">
+              <input type="text" id="input-bio" name="bio" value="{{ perfil.get('bio') or '' }}" maxlength="120" class="input-dark" {{ pc.aria('bio') }} oninput="document.getElementById('bio-counter').innerText = this.value.length + '/120'">
+              {{ pc.erro('bio') }}
             </div>
           </div>
         </div>
@@ -144,7 +137,7 @@
               {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do PoinBot.', 'Dev': 'Desenvolvedor do PoinBot.', 'Apoiador': 'Vota no bot diariamente.'} %}
               {% for badge in available_badges %}
                 <label class="badge-row">
-                  <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" {% if badge in selected_badges %}checked{% endif %}>
+                  <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" aria-describedby="err-badges" {% if badge in selected_badges %}checked{% endif %}>
                   <img src="{{ badge_images.get(badge, '/static/img/favicon.ico') }}" alt="{{ badge }}" style="width: 32px; height: 32px; object-fit: contain;">
                   <div>
                     <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">{{ badge }}</div>
@@ -152,6 +145,7 @@
                   </div>
                 </label>
               {% endfor %}
+              {{ pc.erro('badges') }}
             {% endif %}
           </div>
         </div>
@@ -163,8 +157,8 @@
           </div>
           <div class="control-body">
             <div>
-              <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Selecione uma Moldura</label>
-              <select name="avatar_decoration" id="avatar-decoration-select" class="input-dark" onchange="updateFramePreview()">
+              <label for="avatar-decoration-select" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Selecione uma Moldura</label>
+              <select name="avatar_decoration" id="avatar-decoration-select" class="input-dark" data-default="none" onchange="updateFramePreview()">
                 <option value="none" {% if not perfil.get('avatar_decoration') or perfil.get('avatar_decoration') == 'none' %}selected{% endif %}>Nenhuma</option>
                 <optgroup label="Básicas e Efeitos">
                   <option value="anjinho_deco" {% if perfil.get('avatar_decoration') == 'anjinho_deco' %}selected{% endif %}>😇 Anjinho</option>
@@ -209,8 +203,8 @@
               <div class="frame-preview-box">
                 <span style="font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 15px; display: block;">Pré-visualização</span>
                 <div class="frame-preview-container">
-                  <img src="{{ session.discord_user.avatar_url or 'https://cdn.discordapp.com/embed/avatars/0.png' }}" alt="Avatar" class="frame-preview-avatar">
-                  <img src="" id="frame-preview-img" class="frame-preview-img" alt="Moldura" onerror="this.style.display='none'">
+                  <img src="{{ session.discord_user.avatar_url or 'https://cdn.discordapp.com/embed/avatars/0.png' }}" alt="" class="frame-preview-avatar">
+                  <img src="" id="frame-preview-img" class="frame-preview-img" alt="" onerror="this.style.display='none'">
                 </div>
               </div>
 
@@ -224,10 +218,10 @@
             <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PREMIUM</span>
           </div>
           <div class="control-body">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="grid-2">
               <div>
-                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Fonte da Página</label>
-                <select name="profile_font" class="input-dark">
+                <label for="input-profile-font" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Fonte da Página</label>
+                <select name="profile_font" id="input-profile-font" class="input-dark" data-default="Poppins">
                   <option value="Poppins" {% if perfil.get('profile_font') == 'Poppins' %}selected{% endif %}>Poppins (Padrão)</option>
                   <option value="Orbitron" {% if perfil.get('profile_font') == 'Orbitron' %}selected{% endif %}>Orbitron (Cyberpunk)</option>
                   <option value="Fredoka" {% if perfil.get('profile_font') == 'Fredoka' %}selected{% endif %}>Fredoka (Arredondada)</option>
@@ -237,8 +231,8 @@
                 </select>
               </div>
               <div>
-                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Animação de Entrada</label>
-                <select name="profile_animation" class="input-dark">
+                <label for="input-profile-animation" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Animação de Entrada</label>
+                <select name="profile_animation" id="input-profile-animation" class="input-dark" data-default="none">
                   <option value="none" {% if perfil.get('profile_animation') == 'none' %}selected{% endif %}>Nenhuma</option>
                   <option value="fadeIn" {% if perfil.get('profile_animation') == 'fadeIn' %}selected{% endif %}>Fade In (Aparecer)</option>
                   <option value="slideUp" {% if perfil.get('profile_animation') == 'slideUp' %}selected{% endif %}>Slide Up (Subir)</option>
@@ -249,25 +243,25 @@
             </div>
 
             <div>
-              <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cursor Personalizado</label>
-              <input type="hidden" name="old_cursor" value="{{ perfil.get('profile_cursor', 'default') }}">
-              
-              <div class="custom-file-upload" onclick="document.getElementById('cursor_file').click()">
-                <label class="file-upload-btn"><i data-lucide="upload" style="width: 16px; height: 16px;"></i> Procurar</label>
+              <span id="cursor-label" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cursor Personalizado</span>
+              <div class="custom-file-upload">
+                <label class="file-upload-btn" for="cursor_file" tabindex="0" role="button" aria-describedby="cursor-label cursor-file-name"
+                       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('cursor_file').click();}"><i data-lucide="upload" style="width: 16px; height: 16px;"></i> Procurar</label>
                 <span class="file-name-display" id="cursor-file-name">Nenhum arquivo (.png, .cur, .ico)</span>
                 <input type="file" id="cursor_file" name="cursor_file" accept=".png,.cur,.ico" onchange="updateFileName(this, 'cursor-file-name')">
               </div>
-              
+              {{ pc.erro('cursor_file') }}
+
               <p style="font-size: 0.7rem; color: var(--muted); margin-top: 8px;">Recomendado: Imagens 32x32 pixels com fundo transparente.</p>
 
               {% if perfil.get('profile_cursor') and perfil.get('profile_cursor') != 'default' %}
                 <div style="margin-top: 12px; background: var(--bg-2); padding: 10px; border-radius: 8px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                   <div style="display: flex; align-items: center; gap: 10px;">
-                    <img src="{{ perfil.profile_cursor }}" alt="Cursor" style="max-height: 32px; max-width: 32px;">
+                    <img src="{{ perfil.profile_cursor }}" alt="Cursor atual" style="max-height: 32px; max-width: 32px;">
                     <span style="font-size: 0.8rem; color: var(--text);">Cursor atual</span>
                   </div>
                   <label style="display: flex; align-items: center; gap: 5px; font-size: 0.8rem; color: #f87171; cursor: pointer;">
-                    <input type="checkbox" name="remove_cursor" value="true"> Remover
+                    <input type="checkbox" name="remove_cursor" value="true" data-default="true"> Remover
                   </label>
                 </div>
               {% endif %}
@@ -280,35 +274,37 @@
             <h3><i data-lucide="palette"></i> Cores e Fundo</h3>
           </div>
           <div class="control-body">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="grid-2">
               <div>
-                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque</label>
-                <div class="color-picker-box">
-                  <input type="color" id="input-color" name="color" value="{{ (perfil.get('color') or '#3498DB') }}" oninput="syncColorFromPicker(this.value)">
-                  <input type="text" id="input-color-hex" value="{{ (perfil.get('color') or '#3498DB')|upper }}" maxlength="7" oninput="syncColorFromText(this.value)">
+                <label for="input-color-hex" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Cor de Destaque</label>
+                <div class="color-picker-box{% if erros.get('color') %} is-invalid{% endif %}">
+                  <input type="color" id="input-color" name="color" value="{{ (perfil.get('color') or '#3498DB') }}" data-default="#3498DB" aria-label="Escolher cor de destaque" oninput="syncColorFromPicker(this.value)">
+                  <input type="text" id="input-color-hex" value="{{ (perfil.get('color') or '#3498DB')|upper }}" maxlength="7" data-default="#3498DB" data-validate="hex" data-err-id="err-color" aria-describedby="err-color"{% if erros.get('color') %} aria-invalid="true"{% endif %} oninput="syncColorFromText(this.value)">
                 </div>
+                {{ pc.erro('color') }}
               </div>
               <div>
-                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Imagem de Fundo (URL)</label>
-                {% set bg = perfil.get('background_url', '') %}
-                <input type="url" id="input-bg-url" name="bg_url" class="input-dark" value="{% if bg and 'default_' not in bg %}{{ bg }}{% endif %}" placeholder="Cole uma URL de imagem..." style="height: 46px;">
+                <label for="input-bg-url" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">Imagem de Fundo (URL)</label>
+                <input type="url" id="input-bg-url" name="bg_url" class="input-dark" value="{{ perfil.get('background_url') or '' }}" data-default="" data-validate="url-img" {{ pc.aria('bg_url') }} placeholder="https://site.com/imagem.png" style="height: 46px;">
+                {{ pc.erro('bg_url') }}
+                <p class="field-hint">Link direto da imagem. Conferimos se ela abre ao salvar.</p>
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">
+            <div class="grid-2" style="gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">
               <div>
                 <div class="range-header">
-                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Desfoque (Blur)</label>
-                  <span id="blur-val" class="range-value">{{ perfil.get('blur', 0) }}px</span>
+                  <label for="input-blur" style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Desfoque (Blur)</label>
+                  <span id="blur-val" class="range-value">{{ perfil.get('blur') or 0 }}px</span>
                 </div>
-                <input type="range" id="input-blur" name="blur" min="0" max="20" value="{{ perfil.get('blur', 0) }}" oninput="this.style.setProperty('--progress', (this.value / this.max * 100) + '%'); document.getElementById('blur-val').innerText = this.value + 'px';">
+                <input type="range" id="input-blur" name="blur" min="0" max="20" value="{{ perfil.get('blur') or 0 }}" data-default="0" oninput="this.style.setProperty('--progress', (this.value / this.max * 100) + '%'); document.getElementById('blur-val').innerText = this.value + 'px';">
               </div>
               <div>
                 <div class="range-header">
-                  <label style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Opacidade</label>
-                  <span id="opacity-val" class="range-value">{{ perfil.get('opacity', 100) }}%</span>
+                  <label for="input-opacity" style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Opacidade</label>
+                  <span id="opacity-val" class="range-value">{{ perfil.get('opacity') if perfil.get('opacity') is not none else 100 }}%</span>
                 </div>
-                <input type="range" id="input-opacity" name="opacity" min="0" max="100" value="{{ perfil.get('opacity', 100) }}" oninput="this.style.setProperty('--progress', (this.value / this.max * 100) + '%'); document.getElementById('opacity-val').innerText = this.value + '%';">
+                <input type="range" id="input-opacity" name="opacity" min="0" max="100" value="{{ perfil.get('opacity') if perfil.get('opacity') is not none else 100 }}" data-default="100" oninput="this.style.setProperty('--progress', (this.value / this.max * 100) + '%'); document.getElementById('opacity-val').innerText = this.value + '%';">
               </div>
             </div>
           </div>
@@ -321,46 +317,50 @@
           </div>
           <div class="control-body">
             <div style="margin-bottom: 5px;">
-              <label style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">URL Personalizada</label>
+              <label for="input-slug" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">URL Personalizada</label>
               
-              <div class="slug-container" onclick="document.getElementById('input-slug').focus()">
+              <div class="slug-container{% if erros.get('custom_slug') %} is-invalid{% endif %}" onclick="document.getElementById('input-slug').focus()">
                 <span class="slug-prefix">www.poinbot.xyz/perfil/</span>
-                <input type="text" id="input-slug" name="custom_slug" maxlength="30" value="{{ perfil.get('custom_slug') or '' }}" placeholder="seu-nome" class="slug-input">
+                <input type="text" id="input-slug" name="custom_slug" maxlength="30" value="{{ perfil.get('custom_slug') or '' }}" placeholder="seu-nome" class="slug-input" data-validate="slug" {{ pc.aria('custom_slug') }}>
               </div>
+              {{ pc.erro('custom_slug') }}
               <div style="margin-top: 8px; font-size: 0.75rem; color: var(--text-muted, #666); line-height: 1.4;">
-                {% if perfil.get('is_premium') or perfil.get('custom_slug') %}
-                  Seu link público atual: <a href="https://www.poinbot.xyz/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}" target="_blank" style="color: var(--primary, #007bff); text-decoration: underline;">https://www.poinbot.xyz/perfil/{{ perfil.get('custom_slug') or perfil.get('id') }}</a>
-                {% else %}
-                  <span style="display: inline-block; background: rgba(255, 193, 7, 0.15); color: #d39e00; padding: 2px 6px; border-radius: 4px; font-weight: 600; margin-bottom: 3px;">Exclusivo Premium</span>
-                  <span>Usuários sem Premium utilizam o link padrão por ID: <code>https://www.poinbot.xyz/perfil/{{ perfil.get('id') }}</code></span>
-                {% endif %}
+                {% set link_publico = 'https://www.poinbot.xyz/perfil/' ~ (perfil.get('custom_slug') or user.id) %}
+                Seu link público atual: <a href="{{ link_publico }}" target="_blank" rel="noopener" style="color: var(--primary, #007bff); text-decoration: underline;">{{ link_publico }}</a>
+                <br><span>Sem URL personalizada, o link usa o seu ID do Discord.</span>
               </div>
             </div>  
             
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px;">
+            <div class="grid-2" style="margin-top: 10px;">
               <div>
-                <label class="social-label"><i data-lucide="twitter" style="width: 14px; height: 14px;"></i> Twitter / X</label>
-                <input type="url" name="social_twitter" class="input-dark" value="{{ perfil.get('social_links', {}).get('twitter') or '' }}" placeholder="https://twitter.com/..." style="height: 42px;">
+                <label class="social-label" for="input-social-twitter"><i data-lucide="twitter" style="width: 14px; height: 14px;"></i> Twitter / X</label>
+                <input type="url" name="social_twitter" id="input-social-twitter" class="input-dark" data-validate="url" {{ pc.aria('social_twitter') }} value="{{ perfil.get('social_links', {}).get('twitter') or '' }}" placeholder="https://twitter.com/..." style="height: 42px;">
+                {{ pc.erro('social_twitter') }}
               </div>
               <div>
-                <label class="social-label"><i data-lucide="github" style="width: 14px; height: 14px;"></i> GitHub</label>
-                <input type="url" name="social_github" class="input-dark" value="{{ perfil.get('social_links', {}).get('github') or '' }}" placeholder="https://github.com/..." style="height: 42px;">
+                <label class="social-label" for="input-social-github"><i data-lucide="github" style="width: 14px; height: 14px;"></i> GitHub</label>
+                <input type="url" name="social_github" id="input-social-github" class="input-dark" data-validate="url" {{ pc.aria('social_github') }} value="{{ perfil.get('social_links', {}).get('github') or '' }}" placeholder="https://github.com/..." style="height: 42px;">
+                {{ pc.erro('social_github') }}
               </div>
               <div>
-                <label class="social-label"><i data-lucide="youtube" style="width: 14px; height: 14px;"></i> YouTube</label>
-                <input type="url" name="social_youtube" class="input-dark" value="{{ perfil.get('social_links', {}).get('youtube') or '' }}" placeholder="https://youtube.com/..." style="height: 42px;">
+                <label class="social-label" for="input-social-youtube"><i data-lucide="youtube" style="width: 14px; height: 14px;"></i> YouTube</label>
+                <input type="url" name="social_youtube" id="input-social-youtube" class="input-dark" data-validate="url" {{ pc.aria('social_youtube') }} value="{{ perfil.get('social_links', {}).get('youtube') or '' }}" placeholder="https://youtube.com/..." style="height: 42px;">
+                {{ pc.erro('social_youtube') }}
               </div>
               <div>
-                <label class="social-label"><i data-lucide="twitch" style="width: 14px; height: 14px;"></i> Twitch</label>
-                <input type="url" name="social_twitch" class="input-dark" value="{{ perfil.get('social_links', {}).get('twitch') or '' }}" placeholder="https://twitch.tv/..." style="height: 42px;">
+                <label class="social-label" for="input-social-twitch"><i data-lucide="twitch" style="width: 14px; height: 14px;"></i> Twitch</label>
+                <input type="url" name="social_twitch" id="input-social-twitch" class="input-dark" data-validate="url" {{ pc.aria('social_twitch') }} value="{{ perfil.get('social_links', {}).get('twitch') or '' }}" placeholder="https://twitch.tv/..." style="height: 42px;">
+                {{ pc.erro('social_twitch') }}
               </div>
               <div>
-                <label class="social-label"><i data-lucide="instagram" style="width: 14px; height: 14px;"></i> Instagram</label>
-                <input type="url" name="social_instagram" class="input-dark" value="{{ perfil.get('social_links', {}).get('instagram') or '' }}" placeholder="https://instagram.com/..." style="height: 42px;">
+                <label class="social-label" for="input-social-instagram"><i data-lucide="instagram" style="width: 14px; height: 14px;"></i> Instagram</label>
+                <input type="url" name="social_instagram" id="input-social-instagram" class="input-dark" data-validate="url" {{ pc.aria('social_instagram') }} value="{{ perfil.get('social_links', {}).get('instagram') or '' }}" placeholder="https://instagram.com/..." style="height: 42px;">
+                {{ pc.erro('social_instagram') }}
               </div>
               <div>
-                <label class="social-label"><i data-lucide="globe" style="width: 14px; height: 14px;"></i> Website</label>
-                <input type="url" name="social_site" class="input-dark" value="{{ perfil.get('social_links', {}).get('site') or '' }}" placeholder="https://seusite.com" style="height: 42px;">
+                <label class="social-label" for="input-social-site"><i data-lucide="globe" style="width: 14px; height: 14px;"></i> Website</label>
+                <input type="url" name="social_site" id="input-social-site" class="input-dark" data-validate="url" {{ pc.aria('social_site') }} value="{{ perfil.get('social_links', {}).get('site') or '' }}" placeholder="https://seusite.com" style="height: 42px;">
+                {{ pc.erro('social_site') }}
               </div>
             </div>
           </div>
@@ -385,11 +385,7 @@
           </div>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; padding-top: 10px;">
-          <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem; border-radius: 8px; cursor: pointer;">
-            <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Perfil
-          </button>
-        </div>
+        {{ pc.barra_acoes() }}
 
       </div>
     </form>
@@ -399,19 +395,10 @@
 
 {% block scripts %}
 {{ super() }}
+<script src="/static/js/perfil_editor.js" defer></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
-
-    document.querySelectorAll('.badge-toggle').forEach(toggle => {
-      toggle.addEventListener('change', (e) => {
-        const checkedCount = document.querySelectorAll('.badge-toggle:checked').length;
-        if (checkedCount > 3) {
-          e.target.checked = false;
-          alert("Você só pode selecionar no máximo 3 badges.");
-        }
-      });
-    });
 
     document.querySelectorAll('input[type="range"]').forEach(slider => {
       slider.style.setProperty('--progress', ((slider.value - slider.min) / (slider.max - slider.min) * 100) + '%');

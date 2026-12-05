@@ -207,6 +207,11 @@ Gera o card visual do seu rank em formato de imagem (PNG) altamente personalizá
 - `/perfil moldura` — Adiciona uma moldura estilizada no avatar.
 - `/perfil opacidade` — Muda a transparência do plano de fundo.
 - `/perfil plano-de-fundo` — Define uma imagem de fundo (galeria ou URL própria).
+- `/perfil resetar` — Volta cor, fundo, opacidade, fonte e moldura para o padrão (bio e insígnias ficam).
+- `/perfil site` — Links para editar o card e o perfil global pelo site.
+
+> Toda mudança visual mostra uma **prévia do card** com os botões **Salvar** e **Cancelar**: nada muda até você confirmar.
+> O **perfil global** (página pública com links, URL personalizada, fonte, animação e cursor) é editado só pelo site.
 
 ---
 
