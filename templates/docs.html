@@ -2,102 +2,49 @@
 {% block title %}{{ page.title }} — PoinBot{% endblock %}
 
 {% block content %}
-<style>
-  .doc-nav-link {
-    display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-    border-radius: 8px; text-decoration: none; font-size: 0.95rem; font-weight: 500;
-    transition: 0.2s; color: var(--muted); border-left: 3px solid transparent;
-  }
-  .doc-nav-link:hover { color: var(--text); background: var(--bg-2); }
-  .doc-nav-link.active {
-    background: var(--primary-soft); color: var(--primary);
-    border-left: 3px solid var(--primary); font-weight: 700;
-  }
-  .markdown-body h1, .markdown-body h2, .markdown-body h3 { color: var(--text); margin-top: 1.5em; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-  .markdown-body p { margin-bottom: 1em; color: #dbdee1; }
-  .markdown-body a { color: var(--primary); text-decoration: underline; }
-  .markdown-body img { max-width: 100%; border-radius: 8px; margin: 20px 0; }
-  .markdown-body pre { background: var(--bg-2); padding: 15px; border-radius: 8px; border: 1px solid var(--border); overflow-x: auto; }
-  .markdown-body code { background: var(--bg-2); padding: 2px 6px; border-radius: 4px; color: var(--honey); font-family: monospace; }
-  .markdown-body blockquote { border-left: 4px solid var(--primary); padding-left: 15px; color: var(--muted); margin-left: 0; background: var(--primary-soft); padding: 10px 15px; border-radius: 0 8px 8px 0; }
-  .markdown-body table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-  .markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: 10px; text-align: left; }
-  .markdown-body th { background: var(--bg-2); color: var(--text); }
-</style>
-
-<div style="display: flex; max-width: 1200px; margin: 40px auto; gap: 40px; padding: 0 20px; align-items: flex-start;">
-  
-  <!-- Sidebar Esquerda -->
-  <aside style="width: 260px; flex-shrink: 0; position: sticky; top: 100px; display: flex; flex-direction: column; gap: 25px;">
+<section class="phero">
+  <div class="wrap">
     <div>
-      <div style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Poin</div>
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <a href="/docs/inicio" class="doc-nav-link {% if current_slug == 'inicio' %}active{% endif %}">
-          <i data-lucide="book" style="width: 16px;"></i> Início
-        </a>
-        <a href="/docs/primeiros-passos" class="doc-nav-link {% if current_slug == 'primeiros-passos' %}active{% endif %}">
-          <i data-lucide="zap" style="width: 16px;"></i> Começando
-        </a>
-      </div>
+      <span class="kicker"><i data-lucide="book-open"></i> Documentação</span>
+      <h1>{{ page.icon }} {{ page.title }}</h1>
     </div>
+    <img class="phero-otter" src="/static/img/otters/thinking.png" alt="" width="150" height="150" aria-hidden="true">
+  </div>
+</section>
 
-    <div>
-      <div style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Sistemas</div>
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        {% set docs_menu = [
-          ('moderacao', 'shield', 'Moderação'), 
-          ('niveis-xp', 'bar-chart-2', 'Níveis & XP'), 
-          ('configuracoes', 'settings', 'Configurações'), 
-          ('utilidades', 'wrench', 'Utilidades'), 
-          ('premium', 'crown', 'Premium')
-        ] %}
+<section class="page-body">
+  <div class="wrap side-layout">
+    <nav class="side-nav" aria-label="Documentação">
+      <div class="side-group">
+        <p class="side-group-title">Primeiros passos</p>
+        <a href="/docs/inicio" class="side-link {% if current_slug == 'inicio' %}active{% endif %}"><i data-lucide="book"></i> Início</a>
+        <a href="/docs/primeiros-passos" class="side-link {% if current_slug == 'primeiros-passos' %}active{% endif %}"><i data-lucide="zap"></i> Começando</a>
+      </div>
+      <div class="side-group">
+        <p class="side-group-title">Sistemas</p>
+        {% set docs_menu = [('moderacao', 'shield', 'Moderação'), ('niveis-xp', 'bar-chart-2', 'Níveis & XP'), ('configuracoes', 'settings', 'Configurações'), ('utilidades', 'wrench', 'Utilidades'), ('premium', 'gem', 'Premium')] %}
         {% for slug, icon, label in docs_menu %}
-        <a href="/docs/{{ slug }}" class="doc-nav-link {% if current_slug == slug %}active{% endif %}">
-          <i data-lucide="{{ icon }}" style="width: 16px;"></i> {{ label }}
-        </a>
+        <a href="/docs/{{ slug }}" class="side-link {% if current_slug == slug %}active{% endif %}"><i data-lucide="{{ icon }}"></i> {{ label }}</a>
         {% endfor %}
       </div>
-    </div>
-
-    <div>
-      <div style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Legal</div>
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <a href="/privacidade" class="doc-nav-link"><i data-lucide="lock" style="width: 16px;"></i> Privacidade</a>
-        <a href="/termos" class="doc-nav-link"><i data-lucide="scroll" style="width: 16px;"></i> Termos</a>
+      <div class="side-group">
+        <p class="side-group-title">Mais</p>
+        <a href="/comandos" class="side-link"><i data-lucide="library"></i> Lista de comandos</a>
+        <a href="/faq" class="side-link"><i data-lucide="circle-help"></i> Perguntas frequentes</a>
+        <a href="/termos" class="side-link"><i data-lucide="scroll"></i> Termos</a>
+        <a href="/privacidade" class="side-link"><i data-lucide="lock"></i> Privacidade</a>
       </div>
-    </div>
-  </aside>
+    </nav>
 
-  <!-- Conteúdo Principal -->
-  <main style="flex: 1; min-width: 0; background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
-    <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-      Docs <i data-lucide="chevron-right" style="width: 14px;"></i> <span style="color: var(--text); font-weight: 600;">{{ page.title }}</span>
-    </div>
+    <article class="ui-panel" style="padding:36px 40px">
+      <div class="crumbs">Docs <i data-lucide="chevron-right"></i> <strong>{{ page.title }}</strong></div>
+      <div class="prose">{{ html_content | safe }}</div>
 
-    <h1 style="font-size: 2.2rem; margin: 0 0 30px; color: var(--text); display: flex; align-items: center; gap: 12px;">
-      <span style="font-size: 2.5rem;">{{ page.icon }}</span> {{ page.title }}
-    </h1>
-
-    <div class="markdown-body" style="color: var(--text); line-height: 1.7; font-size: 1.05rem;">
-      {{ html_content | safe }}
-    </div>
-
-    <!-- Navegação Anterior/Próximo -->
-    <div style="display: flex; justify-content: space-between; margin-top: 50px; padding-top: 20px; border-top: 1px solid var(--border); gap: 20px;">
-      {% if prev_page %}
-        <a href="/docs/{{ prev_page.slug }}" style="flex: 1; display: flex; flex-direction: column; padding: 15px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
-          <span style="font-size: 0.75rem; color: var(--muted); text-transform: uppercase; margin-bottom: 5px;">Anterior</span>
-          <span style="color: var(--primary); font-weight: 600; display: flex; align-items: center; gap: 6px;"><i data-lucide="arrow-left" style="width: 16px;"></i> {{ prev_page.title }}</span>
-        </a>
-      {% else %}<div style="flex: 1;"></div>{% endif %}
-
-      {% if next_page %}
-        <a href="/docs/{{ next_page.slug }}" style="flex: 1; display: flex; flex-direction: column; text-align: right; padding: 15px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; transition: 0.2s;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
-          <span style="font-size: 0.75rem; color: var(--muted); text-transform: uppercase; margin-bottom: 5px;">Próximo</span>
-          <span style="color: var(--primary); font-weight: 600; display: flex; align-items: center; justify-content: flex-end; gap: 6px;">{{ next_page.title }} <i data-lucide="arrow-right" style="width: 16px;"></i></span>
-        </a>
-      {% endif %}
-    </div>
-  </main>
-</div>
+      <nav class="pager" aria-label="Navegação entre páginas">
+        {% if prev_page %}<a href="/docs/{{ prev_page.slug }}"><small>Anterior</small><span><i data-lucide="arrow-left"></i> {{ prev_page.title }}</span></a>{% else %}<div></div>{% endif %}
+        {% if next_page %}<a href="/docs/{{ next_page.slug }}" class="next"><small>Próximo</small><span>{{ next_page.title }} <i data-lucide="arrow-right"></i></span></a>{% endif %}
+      </nav>
+    </article>
+  </div>
+</section>
 {% endblock %}

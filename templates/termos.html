@@ -3,16 +3,13 @@
 {% block title %}Termos de Uso — PoinBot{% endblock %}
 {% block content %}
 
-<section class="page-head" style="padding: 60px 20px 30px; text-align: center;">
-  <h1 style="font-size: 2.5rem; margin-bottom: 10px; color: var(--text);">
-    <i data-lucide="scroll" style="color: var(--primary);"></i> Termos de Uso
-  </h1>
-  <p style="color: var(--muted); font-size: 1.1rem;">Última atualização: {{ current_year }}</p>
-</section>
+{% from "_ui.html" import page_hero %}
+{{ page_hero('scroll', 'Legal', 'Termos de uso', 'Última atualização: ' ~ current_year, 'blush') }}
 
-<section class="section" style="max-width: 800px; margin: 0 auto 80px; padding: 0 20px;">
-  <div class="card" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
-    <div class="legal-content">
+<section class="page-body">
+  <div class="wrap wrap--sm">
+  <div class="ui-panel">
+    <div class="legal-content prose">
       <h2>1. Aceitação</h2>
       <p>Ao adicionar o PoinBot ao seu servidor Discord ou utilizar qualquer um dos seus comandos, você concorda com estes Termos de Uso. Se não concordar, remova o bot do seu servidor.</p>
 

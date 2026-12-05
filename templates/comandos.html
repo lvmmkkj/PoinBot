@@ -2,108 +2,89 @@
 {% set otter_emoji = "star" %}
 {% block title %}Comandos — PoinBot{% endblock %}
 {% block content %}
+{% from "_ui.html" import page_hero %}
+{% set cat_names = {'mod': 'Moderação', 'xp': 'Níveis & XP', 'config': 'Configurações', 'util': 'Utilidades', 'prem': 'Premium', 'economy': 'Economia', 'eco': 'Economia'} %}
+{% set total = namespace(n=0) %}
+{% for cards in grupos.values() %}{% set total.n = total.n + cards|length %}{% endfor %}
 
-<section class="cmds-page" style="display: flex; max-width: 1200px; margin: 40px auto; gap: 30px; padding: 0 20px; align-items: flex-start;">
-  
-  <!-- Sidebar de Filtros -->
-  <aside class="cmds-sidebar" style="width: 260px; flex-shrink: 0; position: sticky; top: 100px;">
-    
-    <!-- Busca -->
-    <div style="position: relative; margin-bottom: 20px;">
-      <i data-lucide="search" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); width: 18px;"></i>
-      <input type="text" id="cmdSearch" placeholder="Buscar comando..." autocomplete="off" spellcheck="false" aria-label="Buscar comando" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 14px 14px 14px 44px; border-radius: 12px; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
-    </div>
+{{ page_hero('library', 'Comandos', 'Todos os comandos do PoinBot', 'Encontre o comando certo, veja o que ele faz e como usar. Clique em um comando para ver a sintaxe e os argumentos.', 'star') }}
 
-    <!-- Filtros -->
-    <nav id="cmdsFilters" style="display: flex; flex-direction: column; gap: 8px;">
-      <button class="cmds-filter active" data-cat="all" type="button" style="text-align: left; padding: 12px 16px; border-radius: 10px; border: none; background: var(--primary); color: white; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px;">
-        <i data-lucide="layout-grid" style="width: 18px;"></i> Todos os comandos
-      </button>
-      
-      <!-- Mapeamento de nomes das categorias -->
-      {% set cat_names = {
-        'mod': 'Moderação',
-        'xp': 'Níveis & XP',
-        'config': 'Configurações',
-        'util': 'Utilidades',
-        'prem': 'Premium',
-        'economy': 'Economia',
-        'eco': 'Economia'
-      } %}
-      
-      {% for key, info in categorias.items() %}
-        {% if key != "inicio" %}
-          <button class="cmds-filter" data-cat="{{ key }}" type="button" style="text-align: left; padding: 12px 16px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px;" onmouseover="if(!this.classList.contains('active')) this.style.background='var(--bg-1)'; this.style.color='var(--text)'" onmouseout="if(!this.classList.contains('active')) this.style.background='transparent'; this.style.color='var(--muted)'">
-            <span style="font-size: 1.2rem;">{{ info.emoji }}</span> 
-            {{ cat_names.get(key, key|capitalize) }}
-          </button>
-        {% endif %}
-      {% endfor %}
-    </nav>
-  </aside>
+<section class="page-body">
+  <div class="wrap side-layout">
+    <aside class="side-nav" aria-label="Categorias">
+      <div class="ui-input-icon">
+        <i data-lucide="search"></i>
+        <input type="search" id="cmdSearch" class="ui-input" placeholder="Buscar comando..." autocomplete="off" spellcheck="false" aria-label="Buscar comando">
+      </div>
+      <div class="side-group" id="cmdsFilters">
+        <p class="side-group-title">Categorias</p>
+        <button class="side-link cmds-filter active" data-cat="all" type="button">
+          <i data-lucide="layout-grid"></i> Todos <span class="side-count">{{ total.n }}</span>
+        </button>
+        {% for key, info in categorias.items() %}{% if key != "inicio" %}
+        <button class="side-link cmds-filter" data-cat="{{ key }}" type="button">
+          <span class="side-emoji">{{ info.emoji }}</span> {{ cat_names.get(key, key|capitalize) }}
+          <span class="side-count">{{ (grupos.get(key) or [])|length }}</span>
+        </button>
+        {% endif %}{% endfor %}
+      </div>
+    </aside>
 
-  <!-- Lista de Comandos -->
-  <main class="cmds-main" style="flex: 1; min-width: 0;">
-    <header style="margin-bottom: 30px;">
-      <h1 style="font-size: 2rem; margin: 0 0 10px; color: var(--text);"><i data-lucide="library" style="color: var(--primary);"></i> Central de Comandos</h1>
-      <p style="color: var(--muted); margin: 0;">Encontre todos os comandos disponíveis para configurar e usar o PoinBot.</p>
-    </header>
+    <div>
+      <div class="cmd-toolbar">
+        <h2 id="cmdsHeading">Todos os comandos</h2>
+        <span class="chip" id="cmdsCount">{{ total.n }} comandos</span>
+      </div>
 
-    <div class="cmds-list" id="cmdsList" style="display: flex; flex-direction: column; gap: 16px;">
-      
-      {% for cat_key, cards in grupos.items() %}
-        {% for cmd in cards %}
-        {# data-subs via join filter: evita quebra de HTML por aspas/espaços #}
-        {% set subs_join = (cmd.subcommands | map(attribute='name') | join(' ')) | lower if cmd.subcommands else '' %}
-        <article class="cmd-card" data-category="{{ cat_key }}" data-name="{{ cmd.name|lower }}" data-desc="{{ (cmd.desc or '')|lower }}" data-subs="{{ subs_join }}" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; transition: border-color 0.2s;">
-          
-          <!-- Cabeçalho do Card (clicável + acessível por teclado) -->
-          <button class="cmd-head" type="button" aria-expanded="false" style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 20px; background: transparent; border: none; cursor: pointer; text-align: left; font-family: inherit; color: inherit;">
-            <div class="cmd-head-info">
-              <h3 class="cmd-title" style="margin: 0 0 4px; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.3rem;">{{ cmd.emoji }}</span> /{{ cmd.name }}
-              </h3>
-              <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">{{ cmd.desc }}</p>
-            </div>
-            <span class="cmd-chev" aria-hidden="true" style="color: var(--muted); transition: transform 0.25s ease;"><i data-lucide="chevron-down"></i></span>
-          </button>
+      <div class="cmd-list" id="cmdsList">
+        {% for cat_key, cards in grupos.items() %}
+          {% for cmd in cards %}
+          {% set subs_join = (cmd.subcommands | map(attribute='name') | join(' ')) | lower if cmd.subcommands else '' %}
+          <article class="cmd-card" data-category="{{ cat_key }}" data-name="{{ cmd.name|lower }}" data-desc="{{ (cmd.desc or '')|lower }}" data-subs="{{ subs_join }}">
+            <button class="cmd-head" type="button" aria-expanded="false">
+              <span class="cmd-emoji" aria-hidden="true">{{ cmd.emoji }}</span>
+              <span class="cmd-head-info">
+                <h3 class="cmd-title">/{{ cmd.name }}</h3>
+                <p>{{ cmd.desc }}</p>
+              </span>
+              {% if cmd.subcommands %}<span class="cmd-meta hide-sm">{{ cmd.subcommands|length }} subcomandos</span>{% endif %}
+              <span class="cmd-chev" aria-hidden="true"><i data-lucide="chevron-down"></i></span>
+            </button>
 
-          <!-- Corpo do Card: uma linha por uso (descrição + sintaxe) -->
-          <div class="cmd-body" style="max-height: 0; overflow: hidden; transition: max-height 0.35s ease;">
-            <div class="cmd-uses">
-            {% set usos = cmd.subcommands if cmd.subcommands else [cmd] %}
-            {% for u in usos %}
-              <div class="cmd-use">
-                <p class="cmd-use-desc">{{ u.explicacao or u.resumo or u.desc }}</p>
-                <code class="cmd-use-syntax">{{ u.uso or ('/' ~ (u.full or u.name)) }}</code>
-                {% if u.args %}
-                  <ul class="cmd-use-args">
-                    {% for arg in u.args %}
-                    <li>
-                      <code>{{ arg.nome }}</code>
-                      <span class="cmd-arg-type">{{ arg.tipo }}{% if not arg.obrigatorio %} · opcional{% endif %}</span>
-                      {% if arg.desc %}<span class="cmd-arg-desc">{{ arg.desc }}</span>{% endif %}
-                    </li>
-                    {% endfor %}
-                  </ul>
-                {% endif %}
-                {% if u.notas %}<p class="cmd-note"><i data-lucide="info"></i> {{ u.notas|replace('**', '') }}</p>{% endif %}
+            <div class="cmd-body" style="max-height: 0; overflow: hidden; transition: max-height .35s ease;">
+              <div class="cmd-uses">
+              {% set usos = cmd.subcommands if cmd.subcommands else [cmd] %}
+              {% for u in usos %}
+                <div class="cmd-use">
+                  <p class="cmd-use-desc">{{ u.explicacao or u.resumo or u.desc }}</p>
+                  <code class="cmd-use-syntax">{{ u.uso or ('/' ~ (u.full or u.name)) }}</code>
+                  {% if u.args %}
+                    <ul class="cmd-use-args">
+                      {% for arg in u.args %}
+                      <li>
+                        <code>{{ arg.nome }}</code>
+                        <span class="cmd-arg-type">{{ arg.tipo }}{% if not arg.obrigatorio %} · opcional{% endif %}</span>
+                        {% if arg.desc %}<span class="cmd-arg-desc">{{ arg.desc }}</span>{% endif %}
+                      </li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
+                  {% if u.notas %}<p class="cmd-note"><i data-lucide="info"></i> {{ u.notas|replace('**', '') }}</p>{% endif %}
+                </div>
+              {% endfor %}
               </div>
-            {% endfor %}
             </div>
-          </div>
-        </article>
+          </article>
+          {% endfor %}
         {% endfor %}
-      {% endfor %}
-    </div>
+      </div>
 
-    <!-- Empty state (aparece quando o filtro não encontra nada) -->
-    <div id="cmdsNoResult" style="display: none; text-align: center; padding: 60px 20px; color: var(--muted);">
-      <i data-lucide="search-x" style="width: 48px; height: 48px; opacity: 0.5; margin-bottom: 15px;"></i>
-      <p style="margin: 0; font-size: 1.1rem;">Nenhum comando encontrado.</p>
-      <p style="margin: 5px 0 0 0; font-size: 0.85rem; opacity: 0.7;">Tente outro termo ou categoria.</p>
+      <div id="cmdsNoResult" class="cmd-empty" hidden>
+        <img src="/static/img/otters/thinking.png" alt="" width="96" height="96">
+        <p><strong>Nenhum comando encontrado.</strong><br>Tente outro termo ou categoria.</p>
+      </div>
     </div>
-  </main>
+  </div>
 </section>
 
 {% endblock %}
@@ -142,10 +123,10 @@
 
     if (isOpen) {
       body.style.maxHeight = body.scrollHeight + 40 + "px";
-      if (chev) chev.style.transform = "rotate(180deg)";
+
     } else {
       body.style.maxHeight = "0";
-      if (chev) chev.style.transform = "rotate(0deg)";
+
     }
   });
 
@@ -179,7 +160,12 @@
       if (show) visiveis++;
     });
 
-    if (noResult) noResult.style.display = visiveis > 0 ? "none" : "block";
+    if (noResult) noResult.hidden = visiveis > 0;
+    const cnt = document.getElementById("cmdsCount");
+    if (cnt) cnt.textContent = visiveis + (visiveis === 1 ? " comando" : " comandos");
+    const head = document.getElementById("cmdsHeading");
+    const btn = filters && filters.querySelector(".cmds-filter.active");
+    if (head && btn) head.textContent = activeCat === "all" ? "Todos os comandos" : btn.textContent.replace(/\d+\s*$/, "").trim();
   }
 
   // ── Sincroniza o hash da URL (deep-link) ──
@@ -197,9 +183,6 @@
       filters.querySelectorAll(".cmds-filter").forEach((b) => {
         const isActive = b.dataset.cat === activeCat;
         b.classList.toggle("active", isActive);
-        b.style.background = isActive ? "var(--primary)" : "transparent";
-        b.style.color = isActive ? "white" : "var(--muted)";
-        b.style.borderColor = isActive ? "var(--primary)" : "transparent";
       });
     }
   }
@@ -224,9 +207,6 @@
       filters.querySelectorAll(".cmds-filter").forEach((b) => {
         const isActive = b === btn;
         b.classList.toggle("active", isActive);
-        b.style.background = isActive ? "var(--primary)" : "transparent";
-        b.style.color = isActive ? "white" : "var(--muted)";
-        b.style.borderColor = isActive ? "var(--primary)" : "transparent";
       });
       activeCat = btn.dataset.cat || "all";
       apply();

@@ -2,73 +2,51 @@
 {% set otter_emoji = "timer" %}
 {% block title %}Calculadora de XP — PoinBot{% endblock %}
 {% block content %}
+{% from "_ui.html" import page_hero %}
+{{ page_hero('calculator', 'Calculadora de XP', 'Quanto falta para o próximo nível?', 'Coloque seu nível e XP atuais (aparecem no /perfil) e veja quantas mensagens faltam.', 'timer') }}
 
-<section class="page-head" style="padding: 60px 20px 30px; text-align: center;">
-  <h1 style="font-size: 2.5rem; margin-bottom: 10px; color: var(--text);"><i data-lucide="calculator" style="color: var(--primary);"></i> Calculadora de XP</h1>
-  <p style="color: var(--muted); font-size: 1.1rem;">Descubra quanto falta para você alcançar o próximo nível.</p>
-</section>
+<section class="page-body">
+  <div class="wrap wrap--sm stack" style="gap:20px">
+    <div class="ui-panel">
+      <div class="grid-2c">
+        <label class="ui-field">
+          <span class="ui-field-label">Nível atual</span>
+          <input type="number" id="inputNivel" class="ui-input ui-input--lg" min="0" value="5" inputmode="numeric" autocomplete="off">
+        </label>
+        <label class="ui-field">
+          <span class="ui-field-label">XP atual no nível</span>
+          <input type="number" id="inputXpAtual" class="ui-input ui-input--lg" min="0" value="200" inputmode="numeric" autocomplete="off">
+        </label>
+      </div>
 
-<section class="section" style="max-width: 800px; margin: 0 auto 80px; padding: 0 20px;">
-  
-  <div class="card" style="padding: 40px; background: var(--bg-1); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
-    
-    <!-- Inputs -->
-    <div class="grid grid-2" style="gap: 25px; margin-bottom: 40px;">
-      <label style="display: flex; flex-direction: column; gap: 8px;">
-        <span style="font-weight: 700; color: var(--text); font-size: 0.95rem;">Nível Atual</span>
-        <span style="color: var(--muted); font-size: 0.8rem;">Veja no seu <code>/perfil</code></span>
-        <input type="number" id="inputNivel" min="0" value="5" inputmode="numeric" autocomplete="off" style="background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 16px; border-radius: 12px; font-size: 1.2rem; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
-      </label>
+      <div id="calcOutput" class="calc-out" aria-live="polite"></div>
 
-      <label style="display: flex; flex-direction: column; gap: 8px;">
-        <span style="font-weight: 700; color: var(--text); font-size: 0.95rem;">XP Atual</span>
-        <span style="color: var(--muted); font-size: 0.8rem;">Também disponível no <code>/perfil</code></span>
-        <input type="number" id="inputXpAtual" min="0" value="200" inputmode="numeric" autocomplete="off" style="background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 16px; border-radius: 12px; font-size: 1.2rem; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
-      </label>
+      <details class="acc" style="margin:0">
+        <summary><span style="display:flex;align-items:center;gap:8px"><i data-lucide="target" style="color:var(--primary)"></i> Quero chegar a um nível específico</span><span class="acc-chev"><i data-lucide="chevron-down"></i></span></summary>
+        <div class="acc-body" style="display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap">
+          <label class="ui-field" style="flex:1;min-width:160px">
+            <span class="ui-field-hint">Nível desejado</span>
+            <input type="number" id="inputMeta" class="ui-input" min="1" value="50" inputmode="numeric" autocomplete="off">
+          </label>
+          <div class="calc-goal-result" id="calcGoalResult" style="flex:2;font-weight:600;color:var(--primary)"></div>
+        </div>
+      </details>
     </div>
 
-    <!-- Resultado -->
-    <div id="calcOutput" style="background: radial-gradient(circle at 50% 0%, rgba(240,135,66,0.1) 0%, var(--bg-2) 70%); border: 1px solid var(--primary-border); padding: 30px; border-radius: 16px; text-align: center; margin-bottom: 30px;"></div>
-
-    <!-- Meta -->
-    <details style="background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
-      <summary style="padding: 15px 20px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--text);">
-        <i data-lucide="target" style="color: var(--primary); width: 18px;"></i> Quero alcançar um nível específico
-      </summary>
-      <div style="padding: 20px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
-        <label style="flex: 1; min-width: 150px;">
-          <span style="font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; display: block;">Nível Alvo</span>
-          <input type="number" id="inputMeta" min="1" value="50" inputmode="numeric" autocomplete="off" style="background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; width: 100%; outline: none;">
-        </label>
-        <div class="calc-goal-result" id="calcGoalResult" style="flex: 2; font-weight: 600; color: var(--primary);"></div>
-      </div>
-    </details>
-
+    <div class="ui-panel">
+      <h3 class="ui-panel-title"><i data-lucide="ruler"></i> Como o cálculo funciona</h3>
+      <p class="muted">A fórmula é progressiva: quanto maior o nível, mais XP é preciso para subir.</p>
+      <div class="calc-formula">XP para passar do nível L = (L + 1) × 200 + 500</div>
+      <p class="muted" style="margin:14px 0 0">Em média, cada mensagem válida dá <strong style="color:var(--text)">20 XP</strong>, respeitando o cooldown do servidor.</p>
+    </div>
   </div>
-
-  <!-- Como funciona -->
-  <div class="card" style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; padding: 30px; margin-top: 30px;">
-    <h3 style="color: var(--text); margin-top: 0; display: flex; align-items: center; gap: 8px;"><i data-lucide="ruler" style="color: var(--primary);"></i> Como o cálculo funciona?</h3>
-    <p style="color: var(--muted); font-size: 0.95rem; line-height: 1.6;">O PoinBot utiliza uma fórmula progressiva. Quanto maior o seu nível, mais XP você precisa para subir.</p>
-    <pre style="background: var(--bg-2); padding: 15px; border-radius: 8px; border: 1px solid var(--border); overflow-x: auto;"><code style="color: var(--honey); font-family: monospace; font-size: 0.9rem;">XP = (L + 1) × 200 + 500</code></pre>
-    <p style="color: var(--muted); font-size: 0.95rem; line-height: 1.6; margin-bottom: 0;">Em média, uma mensagem válida concede <strong style="color: var(--text);">20 XP</strong> (respeitando o cooldown do servidor).</p>
-  </div>
-
 </section>
 
 <script>
 window.CALC_I18N = {
-  level: "Nível",
-  complete: "completo",
-  xp_total: "XP Total",
-  missing_next: "Falta para o nível",
-  messages: "Mensagens",
-  time: "Tempo estimado",
-  goal_reached: "Meta Alcançada!",
-  xp_at_level: "XP no nível",
-  still_missing: "Ainda falta",
-  messages_short: "msgs",
-  less_than_min: "< 1min",
+  level: "Nível", complete: "completo", xp_total: "XP total", missing_next: "Falta para o nível",
+  messages: "Mensagens", time: "Tempo estimado", goal_reached: "Meta alcançada!", xp_at_level: "XP no nível",
+  still_missing: "Ainda falta", messages_short: "msgs", less_than_min: "< 1min",
 };
 </script>
 {% endblock %}

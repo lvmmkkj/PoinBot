@@ -1,13 +1,17 @@
 {% extends "base.html" %}
-{% set otter_emoji = "fire" %}
-{% block title %}Calma aí! — PoinBot{% endblock %}
+{% set otter_emoji = "timer" %}
+{% block title %}429 · Calma aí! — PoinBot{% endblock %}
 {% block content %}
-<section class="section center">
-  <div class="success-card card">
-    <div class="success-emoji"><i data-lucide="timer" style="width: 4rem; height: 4rem;"></i></div>
-    <h1>Calma aí!</h1>
-    <p>Você fez muitas requisições. Aguarde um minutinho e tente novamente.</p>
-    <a class="btn btn-primary" href="/"><i data-lucide="home"></i> Voltar ao Início</a>
+<section class="error-page">
+  <div class="ui-panel empty" style="max-width:520px;width:100%">
+    <img src="/static/img/otters/timer.png" alt="" width="110" height="110">
+    <p class="error-code text-grad">429</p>
+    <h2>Calma aí!</h2>
+    <p>Você fez muitas requisições em pouco tempo. Espere alguns segundos e tente de novo.</p>
+    <div class="phero-actions" style="justify-content:center">
+      <a class="btn btn-primary" href="/"><i data-lucide="home"></i> Voltar ao início</a>
+      <a class="btn btn-ghost" href="{{ discord_invite }}" target="_blank" rel="noopener"><i data-lucide="life-buoy"></i> Suporte</a>
+    </div>
   </div>
 </section>
 {% endblock %}

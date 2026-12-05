@@ -2,145 +2,80 @@
 {% set otter_emoji = "diamond" %}
 {% block title %}Premium — PoinBot{% endblock %}
 {% block content %}
+{% from "_ui.html" import page_hero %}
+{{ page_hero('gem', 'Premium', 'Todo o potencial do seu servidor, para sempre', 'Um pagamento único libera XP por voz, multiplicadores, ranking de voz e a personalização completa do perfil.', 'diamond') }}
 
-<style>
-  .premium-title-gradient {
-    font-size: 3rem;
-    /* O gradiente agora fica apenas no texto */
-    background: linear-gradient(135deg, #fff, var(--primary));
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    
-    /* Remove qualquer sombra escura herdada e melhora a renderização */
-    text-shadow: none !important;
-    -webkit-font-smoothing: antialiased;
-    
-    /* Brilho suave e moderno que contorna a letra perfeitamente */
-    filter: drop-shadow(0 0 15px rgba(240, 135, 66, 0.3)); 
-  }
-</style>
-
-<section class="page-head" style="padding: 60px 20px 40px; text-align: center; background: radial-gradient(circle at 50% 0%, rgba(240,135,66,0.15) 0%, transparent 70%);">
-  <!-- O h1 agora usa flexbox para alinhar o ícone e o texto lado a lado -->
-  <h1 style="font-size: 3rem; margin-bottom: 15px; display: flex; align-items: center; justify-content: center; gap: 12px;">
-    <i data-lucide="gem" style="color: var(--primary); width: 3rem; height: 3rem;"></i> 
-    <span class="premium-title-gradient">PoinBot Premium</span>
-  </h1>
-  <p style="color: var(--muted); font-size: 1.2rem; max-width: 600px; margin: 0 auto;">Desbloqueie todo o potencial do seu servidor para sempre.</p>
-</section>
-
-<section class="section" style="display: flex; justify-content: center; margin-bottom: 60px;">
-  <!-- Card corrigido: Brilho integrado no background e sem overflow hidden -->
-  <div class="card" style="max-width: 450px; width: 100%; border: 2px solid transparent; background: radial-gradient(circle at 50% 0%, rgba(240,135,66,0.25) 0%, transparent 70%) padding-box, linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, #f08742, #e06d26) border-box; box-shadow: 0 20px 50px rgba(240,135,66,0.15); position: relative; text-align: center; padding: 40px; border-radius: var(--radius);">
-    
-    <div style="position: relative; z-index: 1;">
-      <h2 style="font-size: 1.8rem; margin-bottom: 10px;">Plano Vitalício</h2>
-      <p style="color: var(--muted); margin-bottom: 30px; font-size: 0.95rem;">Pague uma única vez e aproveite para sempre.</p>
-
-      <div style="display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-bottom: 30px;">
-        <span style="font-size: 1.2rem; color: var(--muted);">R$</span>
-        <span style="font-size: 3.5rem; font-weight: 800; color: var(--text); line-height: 1;">{{ premium_price|brl }}</span>
-        <span style="color: var(--muted); font-size: 0.9rem;">(pagamento único)</span>
-      </div>
+<section class="page-body">
+  <div class="wrap pricing">
+    <div class="ui-panel ui-panel--hl price-card">
+      <span class="chip chip--hl"><i data-lucide="infinity"></i> Vitalício</span>
+      <div class="price-tag"><span class="cur">R$</span><span class="val">{{ premium_price|brl }}</span></div>
+      <p class="price-note">pagamento único por servidor</p>
 
       {% if erro %}
-        <div style="background: rgba(237, 66, 69, 0.1); border: 1px solid rgba(237, 66, 69, 0.3); color: #ed4245; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 0.85rem; text-align: left;">
-          {{ erro }}
-          {% if erro_invite %}<br><a href="{{ bot_invite }}" style="color: var(--primary); text-decoration: underline; margin-top: 5px; display: inline-block;">Adicionar o bot</a>{% endif %}
+        <div class="ui-alert ui-alert--danger" style="margin-bottom:16px"><i data-lucide="alert-circle"></i>
+          <div>{{ erro }}{% if erro_invite %}<br><a href="{{ bot_invite }}">Adicionar o bot</a>{% endif %}</div>
         </div>
       {% endif %}
 
       {% if session.get('discord_user') %}
-        <a class="btn btn-primary btn-full" href="/meus-servidores" style="padding: 16px; font-size: 1.1rem; border-radius: 8px; box-shadow: 0 4px 15px rgba(240,135,66,0.4); display: block; width: 100%;">
-          <i data-lucide="gem"></i> Ativar Premium
-        </a>
-        <p style="color: var(--muted); font-size: 0.8rem; margin-top: 15px;">Escolha o servidor.</p>
-        <a class="btn btn-ghost btn-full" href="/auth/logout" style="padding: 10px; font-size: 0.8rem; margin-top: 15px; border-color: var(--border); display: block; width: 100%;">
-          <i data-lucide="refresh-cw"></i> Trocar conta
-        </a>
+        <a class="btn btn-primary btn-lg btn-block" href="/meus-servidores"><i data-lucide="gem"></i> Ativar Premium</a>
+        <a class="btn btn-ghost btn-sm btn-block" href="/auth/logout" style="margin-top:10px"><i data-lucide="refresh-cw"></i> Trocar conta</a>
       {% else %}
-        <a class="btn btn-primary btn-full" href="/auth/discord" style="padding: 16px; font-size: 1.1rem; border-radius: 8px; display: block; width: 100%;">
-          <i data-lucide="message-circle"></i> Entrar para Ativar
-        </a>
-        <p style="color: var(--muted); font-size: 0.8rem; margin-top: 15px;">Faça login com o Discord para continuar.</p>
+        <a class="btn btn-primary btn-lg btn-block" href="/auth/discord"><i data-lucide="log-in"></i> Entrar para ativar</a>
       {% endif %}
 
-      <p style="color: var(--muted); font-size: 0.75rem; margin-top: 25px; display: flex; align-items: center; justify-content: center; gap: 6px;">
-        <i data-lucide="shield-check" style="width: 14px;"></i> Ativado automaticamente após o pagamento.
-      </p>
+      <ul class="price-perks">
+        <li><i data-lucide="check-circle-2"></i> XP por tempo em call</li>
+        <li><i data-lucide="check-circle-2"></i> Multiplicadores por cargo e canal</li>
+        <li><i data-lucide="check-circle-2"></i> Perfil público e card personalizado</li>
+        <li><i data-lucide="check-circle-2"></i> Suporte prioritário</li>
+      </ul>
+      <p class="price-foot"><i data-lucide="shield-check"></i> Pagamento via Mercado Pago · ativação automática</p>
+    </div>
+
+    <div class="stack">
+      <div class="ui-panel ui-panel--flush">
+        <div class="tbl-scroll">
+        <table class="tbl">
+          <thead><tr><th>Recurso</th><th class="c">Grátis</th><th class="c col-hl" style="color:var(--primary)">Premium</th></tr></thead>
+          <tbody>
+            {% set rows = [
+              ('XP por mensagem', true), ('Cargos por nível', true), ('Ranking do servidor', true),
+              ('Moderação e AutoMod', true), ('Logs completos', true), ('Economia e loja', true), ('Cargo automático', true),
+              ('XP por voz', false), ('Ranking por voz', false), ('Multiplicadores por cargo e canal', false),
+              ('Personalização do card de perfil ¹', false), ('Perfil público / bio-link ¹', false), ('Suporte prioritário', false)
+            ] %}
+            {% for text, free in rows %}
+            <tr>
+              <td>{{ text }}</td>
+              <td class="c">{% if free %}<i data-lucide="check" class="yes"></i>{% else %}<i data-lucide="minus" class="no"></i>{% endif %}</td>
+              <td class="c col-hl"><i data-lucide="check" class="yes"></i></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <p class="muted small" style="margin:0">¹ Exclusivo para o membro que comprou o Premium no servidor.</p>
+
+      <div class="grid-2c">
+        <div class="ui-panel">
+          <h3 class="ui-panel-title"><i data-lucide="help-circle"></i> Dúvidas comuns</h3>
+          <p><strong>Quando ativa?</strong><br><span class="muted">Logo após a confirmação do pagamento.</span></p>
+          <p><strong>Expira?</strong><br><span class="muted">Não. O Premium fica ativo no servidor para sempre.</span></p>
+          <p style="margin:0"><strong>Algum problema?</strong><br><span class="muted">Fale com a gente no <a href="{{ discord_invite }}" target="_blank" rel="noopener">servidor de suporte</a>.</span></p>
+        </div>
+        <div class="ui-panel">
+          <h3 class="ui-panel-title"><i data-lucide="info"></i> Bom saber</h3>
+          <ul class="muted" style="padding-left:18px;margin:0;line-height:1.9">
+            <li>O pagamento é processado pelo Mercado Pago.</li>
+            <li>Não armazenamos dados de cartão.</li>
+            <li>O Premium vale para um servidor; outro servidor exige outra compra.</li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
 </section>
-
-<section class="section" style="max-width: 800px; margin: 0 auto 60px;">
-  <h2 style="text-align: center; font-size: 1.8rem; margin-bottom: 30px;">Benefícios</h2>
-  <div style="background: var(--bg-1); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;">
-    <table style="width: 100%; border-collapse: collapse; text-align: left;">
-      <thead style="background: var(--bg-2);">
-        <tr>
-          <th style="padding: 16px 20px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border);">Recursos</th>
-          <th style="padding: 16px 20px; color: var(--muted); font-weight: 600; text-align: center; width: 100px; border-bottom: 1px solid var(--border);">Grátis</th>
-          <th style="padding: 16px 20px; color: var(--primary); font-weight: 800; text-align: center; width: 120px; background: rgba(240,135,66,0.05); border-bottom: 1px solid var(--border);">Premium</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% set rows = [
-          ('XP por mensagem', true, true), 
-          ('Cargos por nível', true, true), 
-          ('Ranking de chat', true, true), 
-          ('Moderação', true, true), 
-          ('Autorole', true, true), 
-          ('XP por voz', false, true), 
-          ('Multiplicadores (Cargo/Canal)', false, true), 
-          ('Ranking por voz', false, true), 
-          ('Personalização de perfil (Comprador)', false, true), 
-          ('Perfil Público / Bio-link (Comprador)', false, true),
-          ('Suporte prioritário', false, true)
-        ] %}
-        {% for text, free, prem in rows %}
-        <tr style="border-bottom: 1px solid var(--border); transition: background 0.2s;" onmouseover="this.style.background='var(--bg-2)'" onmouseout="this.style.background='transparent'">
-          <td style="padding: 16px 20px; font-size: 0.95rem; color: var(--text);">{{ text }}</td>
-          <td style="padding: 16px 20px; text-align: center;">
-            {% if free %}<i data-lucide="check" style="color: #57F287;"></i>{% else %}<i data-lucide="x" style="color: #ED4245;"></i>{% endif %}
-          </td>
-          <td style="padding: 16px 20px; text-align: center; background: rgba(240,135,66,0.05);">
-            {% if prem %}<i data-lucide="check" style="color: #57F287; filter: drop-shadow(0 0 5px rgba(87,242,135,0.5));"></i>{% else %}<i data-lucide="x" style="color: #ED4245;"></i>{% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <p style="text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 15px;">
-    * Os recursos de customização de Perfil e Bio-link são exclusivos para o membro que realizou a compra no servidor.
-  </p>
-</section>
-
-<section class="section grid grid-2" style="max-width: 900px; margin: 0 auto 80px; gap: 20px;">
-  <div class="card" style="background: var(--bg-1); border: 1px solid var(--border); padding: 24px;">
-    <h3 style="color: var(--text); display: flex; align-items: center; gap: 8px; margin-top: 0;"><i data-lucide="alert-triangle" style="color: var(--honey);"></i> Avisos</h3>
-    <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 15px;">Ao doar você entende que:</p>
-    <ul style="color: var(--muted); font-size: 0.85rem; line-height: 1.8; padding-left: 20px; margin: 0;">
-      <li>O pagamento é processado via Mercado Pago.</li>
-      <li>Não armazenamos dados de cartão de crédito.</li>
-      <li>O Premium é um pagamento único e vitalício por servidor.</li>
-    </ul>
-  </div>
-  
-  <div class="card" style="background: var(--bg-1); border: 1px solid var(--border); padding: 24px;">
-    <h3 style="color: var(--text); display: flex; align-items: center; gap: 8px; margin-top: 0;"><i data-lucide="help-circle" style="color: var(--primary);"></i> FAQ</h3>
-    <div style="margin-top: 15px;">
-      <strong style="display: block; margin-bottom: 4px; color: var(--text);">Ativação</strong>
-      <p style="color: var(--muted); font-size: 0.85rem; margin: 0 0 15px;">Instantânea após a confirmação do pagamento.</p>
-      
-      <strong style="display: block; margin-bottom: 4px; color: var(--text);">O Premium expira?</strong>
-      <p style="color: var(--muted); font-size: 0.85rem; margin: 0 0 15px;">Não! O pagamento é único e o Premium ficará ativo no servidor para sempre.</p>
-      
-      <strong style="display: block; margin-bottom: 4px; color: var(--text);">Problemas com o Premium?</strong>
-      <p style="color: var(--muted); font-size: 0.85rem; margin: 0;">Contate o suporte imediatamente entrando no servidor.</p>
-    </div>
-  </div>
-</section>
-
 {% endblock %}

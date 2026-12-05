@@ -1,0 +1,14 @@
+{# Componentes reutilizáveis do site público #}
+{% macro page_hero(icon, kicker, title, lead, otter='wave') -%}
+<section class="phero">
+  <div class="wrap">
+    <div>
+      <span class="kicker"><i data-lucide="{{ icon }}"></i> {{ kicker }}</span>
+      <h1>{{ title }}</h1>
+      {% if lead %}<p>{{ lead }}</p>{% endif %}
+      {% if caller %}<div class="phero-actions">{{ caller() }}</div>{% endif %}
+    </div>
+    <img class="phero-otter" src="/static/img/otters/{{ otter }}.png" alt="" width="150" height="150" aria-hidden="true">
+  </div>
+</section>
+{%- endmacro %}
