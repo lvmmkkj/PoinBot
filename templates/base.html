@@ -88,17 +88,16 @@
 {% block content %}{% endblock %}
 </main>
 
-{% set otter_page = otter_emoji | default('wave') %}
+
 <footer class="footer">
-  <img src="/static/img/otters/{{ otter_page }}.png" alt="" width="96" height="96" class="footer-otter" aria-hidden="true" loading="lazy" onerror="this.remove()">
   <div class="footer-grid">
     <div>
       <div class="footer-brand">
         <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="28" height="28"> PoinBot
       </div>
       <p class="footer-desc">
-        A lontra mais fofa do Discord: níveis, economia, moderação e logs em um só bot.<br>
-        Feito com <i data-lucide="heart" class="heart"></i> por <strong>lucas.vmm</strong>.
+        Níveis, economia, moderação e logs para Discord.<br>
+        Feito por <strong>lucas.vmm</strong>.
       </p>
       <div class="footer-cta">
         <a class="btn btn-primary btn-sm" href="{{ bot_invite }}" target="_blank" rel="noopener"><i data-lucide="plus"></i> Adicionar ao Discord</a>

@@ -22,7 +22,7 @@
   'levels':     ('star',     'Quanto XP cada um ganha e o que acontece ao subir de nível.'),
   'economy':    ('heart',    'Moedas, recompensas e os itens da sua loja.'),
   'moderation': ('salute',   'Cargo da staff e as punições mais recentes.'),
-  'automod':    ('warning',  'Filtros que protegem o servidor enquanto você dorme.'),
+  'automod':    ('warning',  'Filtros automáticos e punições.'),
   'settings':   ('thinking', 'Canais de logs e lista negra de XP.'),
   'premium':    ('premium',  'Multiplicadores, XP por voz e mais.'),
 } %}
@@ -39,7 +39,7 @@
       {% endif %}
       <span class="dx-server-info">
         <strong>{{ guild.name }}</strong>
-        <small>{% if _premium %}💎 Premium · {% endif %}Trocar servidor</small>
+        <small>{% if _premium %}Premium · {% endif %}Trocar servidor</small>
       </span>
       <i data-lucide="chevrons-up-down"></i>
     </a>
@@ -106,7 +106,7 @@
       <button type="submit" aria-label="Enviar"><i data-lucide="send"></i></button>
     </form>
   </section>
-  <span class="lontra-balao" id="lontraBalao" hidden>Precisa de uma patinha? 🐾</span>
+  <span class="lontra-balao" id="lontraBalao" hidden>Precisa de ajuda?</span>
   <button type="button" class="lontra-botao" id="lontraBotao" aria-label="Abrir ajuda da lontrinha" aria-expanded="false" aria-controls="lontraChat">
     <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="52" height="52">
   </button>

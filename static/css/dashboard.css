@@ -25,7 +25,6 @@
 .dx-link svg { width: 18px; height: 18px; }
 .dx-link:hover { background: var(--card); color: var(--text); text-decoration: none; }
 .dx-link.active { background: var(--primary); color: #fff; box-shadow: 0 6px 16px var(--primary-glow); }
-.dx-link.active::after { content: "🐾"; margin-left: auto; font-size: .8rem; }
 
 .dx-side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
 .dx-promo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--honey-soft); border: 1px dashed rgba(251,191,36,.45); color: var(--text); }
@@ -110,5 +109,18 @@
   .dx { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .dx-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px; gap: 10px; overflow: visible; min-width: 0; }
   .dx-nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
-  .dx-group, .dx-side-foot, .dx-link.active::after, .dx-hero img { display: none; }
+  .dx-group, .dx-side-foot { display: none; }
 }
+
+/* Visual plano */
+.dx-server, .dx-link, .dx-promo, .dx-alert, .dx-hero, .dx-main .card, .dx-main .control-card, .dx-main .am-section, .dx-main .btn, .lontra-chat { border-radius: 8px; box-shadow: none; }
+.dx-server img, .dx-server-letra { border-radius: 8px; }
+.dx-link.active { background: var(--card-2); color: var(--text); box-shadow: inset 3px 0 0 var(--primary); }
+.dx-promo { background: var(--card); border: 1px solid var(--border); }
+.dx-hero { background: var(--card); border-color: var(--border); }
+.dx-icon, .dx-icon.mel, .dx-icon.verde, .dx-icon.rosa { background: none; color: var(--muted); width: 28px; height: 28px; }
+.dx-main .dx-module:hover { transform: none; }
+.lontra-botao { border-width: 1px; box-shadow: none; }
+.lontra-botao:hover { transform: none; }
+.lontra-balao, .lontra-msg, .lontra-msg.eu, .lontra-chips button { border-radius: 8px; }
+.lontra-chat header { background: var(--card-2); }

@@ -7,7 +7,7 @@
 {% set total = namespace(n=0) %}
 {% for cards in grupos.values() %}{% set total.n = total.n + cards|length %}{% endfor %}
 
-{{ page_hero('library', 'Comandos', 'Todos os comandos do PoinBot', 'Encontre o comando certo, veja o que ele faz e como usar. Clique em um comando para ver a sintaxe e os argumentos.', 'star') }}
+{{ page_hero('library', 'Comandos', 'Comandos', 'Encontre o comando certo, veja o que ele faz e como usar. Clique em um comando para ver a sintaxe e os argumentos.', 'star') }}
 
 <section class="page-body">
   <div class="wrap side-layout">

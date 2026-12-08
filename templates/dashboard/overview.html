@@ -2,15 +2,6 @@
 
 {% block dash_content %}
 {% set _base = '/dashboard/' ~ guild.id %}
-<section class="dx-hero">
-  <div>
-    <h2>Oi! Bem-vindo ao painel do {{ guild.name }} 🦦</h2>
-    <p>Escolha um módulo abaixo para configurar. Se travar, chame a lontrinha no canto.</p>
-    <a class="btn btn-primary btn-sm" href="{{ _base }}/levels"><i data-lucide="sparkles"></i> Configurar níveis</a>
-  </div>
-  <img src="{{ static_url('img/otters/like.png') }}" alt="" width="120" height="120" aria-hidden="true">
-</section>
-
 <div id="loading" class="dx-loading">
   <i data-lucide="loader" style="animation: spin 1s linear infinite;"></i>
   <p>Carregando estatísticas...</p>
@@ -47,7 +38,7 @@
       <span class="dx-icon {{ cor }}"><i data-lucide="{{ icon }}"></i></span>
       <h3>{{ nome }}</h3>
       <p>{{ texto }}</p>
-      <span>Configurar →</span>
+      
     </a>
   {% endfor %}
 </div>
