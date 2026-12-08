@@ -1,0 +1,117 @@
+// Lontrinha ajudante do painel: respostas prontas, sem chamar nenhum servidor.
+(() => {
+  const root = document.getElementById("lontra");
+  if (!root) return;
+  const { base, page, docs, support } = root.dataset;
+  const $ = (id) => document.getElementById(id);
+  const chat = $("lontraChat"), msgs = $("lontraMsgs"), chips = $("lontraChips"),
+        botao = $("lontraBotao"), balao = $("lontraBalao"), texto = $("lontraTexto");
+
+  // p: pergunta · k: palavras-chave · r: resposta · l: [texto, destino] · pg: páginas em que aparece primeiro
+  const FAQ = [
+    { p: "Por onde eu começo?", k: ["comec", "inicio", "setup", "primeir", "configurar o bot"], pg: ["overview"],
+      r: "Use <code>/setup</code> no Discord: ele cria cargos, canais de log e o básico. Deixe também o cargo do PoinBot acima dos cargos dos membros." },
+    { p: "Como mudo o XP por mensagem?", k: ["xp", "mensagem", "cooldown", "recarga", "ganho"], pg: ["levels", "overview"],
+      r: "Em <b>XP & Níveis</b>, na parte de ganho de XP. No Discord também dá: <code>/niveis xp</code> e <code>/niveis cooldown</code>.", l: ["Abrir XP & Níveis", "/levels"] },
+    { p: "Como dar cargo por nível?", k: ["cargo por nivel", "recompensa", "premio de nivel", "cargo"], pg: ["levels"],
+      r: "Em <b>XP & Níveis</b>, em Recompensas por Nível, escolha o nível e o cargo. O cargo do bot precisa estar acima do cargo entregue.", l: ["Abrir recompensas", "/levels"] },
+    { p: "Como mudo o aviso de level up?", k: ["level up", "aviso", "anuncio", "subir de nivel", "upou"], pg: ["levels"],
+      r: "Em <b>XP & Níveis</b>, em Anúncio de Level Up. Variáveis como <code>{mention}</code>, <code>{level}</code> e <code>{username}</code> funcionam na mensagem.", l: ["Abrir anúncio", "/levels"] },
+    { p: "Como crio itens na loja?", k: ["loja", "item", "vender", "comprar item", "shop"], pg: ["economy", "overview"],
+      r: "Em <b>Economia & Loja</b>, em Adicionar Novo Item. Os membros compram com <code>/loja</code> e veem o que têm com <code>/inventario</code>.", l: ["Abrir a loja", "/economy"] },
+    { p: "Como se ganha moeda?", k: ["moeda", "daily", "trabalhar", "economia", "saldo", "pagar", "dinheiro"], pg: ["economy"],
+      r: "Com <code>/daily</code> e <code>/trabalhar</code>. <code>/saldo</code> mostra quanto você tem e <code>/pagar</code> transfere (com taxa de 5%).", l: ["Ajustar valores", "/economy"] },
+    { p: "Como bloqueio links e spam?", k: ["link", "spam", "automod", "palavra", "palavrao", "filtro", "raid", "phishing"], pg: ["automod", "overview"],
+      r: "No <b>AutoMod</b> você liga cada filtro, cadastra palavras proibidas, define punições e escolhe quem fica isento.", l: ["Abrir AutoMod", "/automod"] },
+    { p: "Quem pode moderar?", k: ["moderar", "staff", "poinmod", "banir", "expulsar", "advert", "punicao", "silenciar"], pg: ["moderation"],
+      r: "Administradores e quem tiver o <b>cargo PoinMod</b>, definido em Moderação. Lá também aparecem as últimas punições.", l: ["Abrir Moderação", "/moderation"] },
+    { p: "Como ativo os logs?", k: ["log", "registro", "auditoria", "apagada"], pg: ["settings", "overview", "moderation"],
+      r: "Em <b>Configurações</b>, escolha um canal para cada tipo de evento e salve. No Discord, use <code>/logs</code>.", l: ["Abrir Configurações", "/settings"] },
+    { p: "Como tiro o XP de um canal?", k: ["lista negra", "blacklist", "listanegra", "sem xp", "ignorar canal", "tirar xp"], pg: ["settings", "levels"],
+      r: "Use a lista negra em <b>Configurações</b> (ou <code>/listanegra</code>) para canais ou cargos não ganharem XP.", l: ["Abrir lista negra", "/settings"] },
+    { p: "Como bloqueio comandos num canal?", k: ["trava", "bloquear comando", "comando no canal", "diversao"], pg: ["settings"],
+      r: "No Discord, use <code>/travas painel</code>. Para desligar a diversão toda num canal, <code>/travas adicionar</code> com <code>diversao</code>." },
+    { p: "O que vem no Premium?", k: ["premium", "preco", "valor", "quanto custa", "pagar premium", "assinar"], pg: ["premium", "overview"],
+      r: "XP por voz, multiplicadores e ranking de voz para o servidor, além de perfil personalizado e público para quem comprou. É pagamento único por servidor.", l: ["Ver Premium", "/premium"] },
+    { p: "Como ligo o XP por voz?", k: ["voz", "call", "multiplicador", "boost"], pg: ["premium"],
+      r: "É Premium. Ative em <b>Premium</b> no painel ou com <code>/niveis voz</code>. Boosters por cargo e canal ficam no mesmo lugar.", l: ["Abrir Premium", "/premium"] },
+  ];
+
+  const limpar = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+  function mensagem(conteudo, eu) {
+    const el = document.createElement("div");
+    el.className = "lontra-msg" + (eu ? " eu" : "");
+    if (eu) el.textContent = conteudo; else el.innerHTML = conteudo; // só HTML fixo deste arquivo
+    msgs.appendChild(el);
+    msgs.scrollTop = msgs.scrollHeight;
+    return el;
+  }
+
+  function link(el, rotulo, href) {
+    const a = document.createElement("a");
+    a.textContent = rotulo + " →";
+    a.href = href;
+    if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; }
+    el.appendChild(a);
+  }
+
+  function responder(item, pergunta) {
+    mensagem(pergunta, true);
+    if (!item) {
+      const el = mensagem("Essa eu ainda não sei 🦦 Tente uma das perguntas abaixo, ou veja aqui:");
+      link(el, "Documentação", docs);
+      link(el, "Servidor de suporte", support);
+    } else {
+      const el = mensagem(item.r);
+      if (item.l) link(el, item.l[0], base + item.l[1]);
+    }
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function buscar(pergunta) {
+    const t = limpar(pergunta);
+    let melhor = null, pontos = 0;
+    for (const item of FAQ) {
+      // palavras-chave mais longas são mais específicas e pesam mais
+      const n = item.k.reduce((soma, k) => soma + (t.includes(k) ? k.length : 0), 0);
+      if (n > pontos) { melhor = item; pontos = n; }
+    }
+    return melhor;
+  }
+
+  // perguntas da página atual aparecem primeiro
+  const ordem = [...FAQ].sort((a, b) => b.pg.includes(page) - a.pg.includes(page));
+  for (const item of ordem) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = item.p;
+    b.addEventListener("click", () => responder(item, item.p));
+    chips.appendChild(b);
+  }
+
+  const guardar = () => { try { localStorage.setItem("lontraVista", "1"); } catch (e) {} };
+  let vista = false;
+  try { vista = localStorage.getItem("lontraVista") === "1"; } catch (e) {}
+  balao.hidden = vista;
+
+  function abrir(sim) {
+    chat.hidden = !sim;
+    botao.setAttribute("aria-expanded", String(sim));
+    if (!sim) return;
+    balao.hidden = true;
+    guardar();
+    if (!msgs.children.length) mensagem("Oi! Eu sou a lontrinha do Poin 🦦 Escolha uma pergunta ou escreva a sua.");
+  }
+
+  botao.addEventListener("click", () => abrir(chat.hidden));
+  $("lontraFechar").addEventListener("click", () => { abrir(false); botao.focus(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !chat.hidden) { abrir(false); botao.focus(); } });
+  $("lontraForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = texto.value.trim();
+    if (!q) return;
+    responder(buscar(q), q);
+    texto.value = "";
+  });
+})();

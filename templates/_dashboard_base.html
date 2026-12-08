@@ -2,166 +2,119 @@
 
 {% block title %}{{ title }} — {{ guild.name }} — PoinBot{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ static_url('css/dashboard.css') }}">
+{% endblock %}
+
 {% block content %}
-<style>
-  .otter-deco, .footer-otter { display: none !important; }
-  body { overflow-y: auto !important; }
+{% set _base = '/dashboard/' ~ guild.id %}
+{% set _grupos = [
+  ('Início', [('overview', '', 'Visão Geral', 'layout-dashboard')]),
+  ('Comunidade', [('levels', 'levels', 'XP & Níveis', 'bar-chart-2'),
+                  ('economy', 'economy', 'Economia & Loja', 'coins')]),
+  ('Proteção', [('moderation', 'moderation', 'Moderação', 'gavel'),
+                ('automod', 'automod', 'AutoMod', 'shield-alert')]),
+  ('Servidor', [('settings', 'settings', 'Configurações', 'settings-2'),
+                ('premium', 'premium', 'Premium', 'gem')]),
+] %}
+{% set _paginas = {
+  'overview':   ('wave',     'Tudo o que está rolando no seu servidor.'),
+  'levels':     ('star',     'Quanto XP cada um ganha e o que acontece ao subir de nível.'),
+  'economy':    ('heart',    'Moedas, recompensas e os itens da sua loja.'),
+  'moderation': ('salute',   'Cargo da staff e as punições mais recentes.'),
+  'automod':    ('warning',  'Filtros que protegem o servidor enquanto você dorme.'),
+  'settings':   ('thinking', 'Canais de logs e lista negra de XP.'),
+  'premium':    ('premium',  'Multiplicadores, XP por voz e mais.'),
+} %}
+{% set _otter, _desc = _paginas.get(active_page, ('wave', '')) %}
+{% set _premium = premium_info and premium_info.get('status') %}
 
-  .dash-shell { 
-    display: flex; 
-    align-items: flex-start; 
-    gap: 30px; 
-    padding: 30px; 
-    max-width: 1400px; 
-    margin: 0 auto; 
-    width: 100%;
-    box-sizing: border-box;
-    min-height: calc(100vh - 100px);
-  }
-
-  .dash-sidebar { 
-    width: 260px; 
-    flex-shrink: 0; 
-    position: sticky; 
-    top: 90px;
-    align-self: flex-start;
-    max-height: calc(100vh - 110px);
-    overflow-y: auto; 
-    background: var(--bg-2); 
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px 0; 
-    display: flex; 
-    flex-direction: column; 
-    box-sizing: border-box;
-    scrollbar-width: thin;
-  }
-
-  .dash-sidebar::-webkit-scrollbar { width: 4px; }
-  .dash-sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-  
-  .dash-main { 
-    flex: 1; 
-    min-width: 0;
-    padding-bottom: 50px;
-  }
-
-  .nav-link {
-    display: flex; align-items: center; gap: 12px; padding: 12px 15px;
-    border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.95rem;
-    transition: 0.2s; color: var(--muted); border-left: 3px solid transparent;
-  }
-  .nav-link:hover { background: rgba(255,255,255,0.03); color: var(--text); }
-  .nav-link.active {
-    background: var(--primary-soft);
-    color: var(--primary);
-    border-left: 3px solid var(--primary);
-  }
-
-  .alert-box {
-    padding: 15px; border-radius: 8px; margin-bottom: 20px;
-    font-weight: 600; display: flex; align-items: center; gap: 10px;
-  }
-  .alert-error { background: rgba(237, 66, 69, 0.1); border: 1px solid #ED4245; color: #ED4245; }
-  .alert-success { background: rgba(87, 242, 135, 0.1); border: 1px solid #57F287; color: #57F287; }
-
-  @media (max-width: 900px) {
-    .dash-shell { 
-      flex-direction: column; 
-      padding: 15px; 
-      gap: 15px;
-    }
-    .dash-sidebar { 
-      width: 100%; 
-      position: static; 
-      max-height: none; 
-      padding: 15px 0;
-    }
-    .dash-sidebar-head { 
-      display: flex; 
-      align-items: center; 
-      gap: 15px; 
-      padding: 0 15px 15px;
-      text-align: left !important;
-    }
-    .dash-sidebar-head img, .dash-sidebar-head > div:first-child { 
-      margin: 0 !important; 
-    }
-  }
-</style>
-
-<section class="dash-shell">
-  <aside class="dash-sidebar">
-    <div class="dash-sidebar-head" style="padding: 0 20px 20px; text-align: center; border-bottom: 1px solid var(--border);">
+<div class="dx">
+  <aside class="dx-side">
+    <a class="dx-server" href="/meus-servidores" title="Trocar servidor">
       {% if guild.icon_url %}
-        <img src="{{ guild.icon_url }}" alt="" width="70" height="70" style="width: 70px; height: 70px; border-radius: 50%; border: 3px solid var(--primary); margin-bottom: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+        <img src="{{ guild.icon_url }}" alt="" width="42" height="42">
       {% else %}
-        <div style="width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-hover)); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: white; margin: 0 auto 15px; border: 3px solid var(--primary);">
-          {{ guild.name[0] | upper }}
-        </div>
+        <span class="dx-server-letra">{{ guild.name[0] | upper }}</span>
       {% endif %}
-      <div>
-        <div style="font-weight: 700; color: var(--text); font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ guild.name }}">{{ guild.name }}</div>
-        <a href="/meus-servidores" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); text-decoration: none; margin-top: 8px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--muted)'">
-          <i data-lucide="repeat" style="width: 14px;"></i> Trocar servidor
-        </a>
-      </div>
-    </div>
+      <span class="dx-server-info">
+        <strong>{{ guild.name }}</strong>
+        <small>{% if _premium %}💎 Premium · {% endif %}Trocar servidor</small>
+      </span>
+      <i data-lucide="chevrons-up-down"></i>
+    </a>
 
-    <nav style="display: flex; flex-direction: column; gap: 5px; padding: 20px 15px; flex: 1;">
-      {% set _items = [
-        ('overview',    '',                  'Visão Geral',       'layout-dashboard'),
-        ('levels',      'levels',            'XP & Níveis',       'bar-chart-2'),
-        ('economy',     'economy',           'Economia & Loja',   'coins'),
-        ('moderation',  'moderation',        'Moderação',         'gavel'),
-        ('automod',     'automod',           'AutoMod',           'shield-alert'),
-        ('settings',    'settings',          'Configurações',     'settings-2'),
-        ('premium',     'premium',           'Premium',           'gem'),
-      ] %}
-      {% for key, slug, label, icon in _items %}
-        <a href="/dashboard/{{ guild.id }}{{ '/' ~ slug if slug else '' }}" class="nav-link {% if active_page == key %}active{% endif %}">
-          <i data-lucide="{{ icon }}" style="width: 18px;"></i>
-          <span>{{ label }}</span>
-        </a>
+    <nav class="dx-nav" aria-label="Painel">
+      {% for grupo, itens in _grupos %}
+        <span class="dx-group">{{ grupo }}</span>
+        {% for key, slug, label, icon in itens %}
+          <a href="{{ _base }}{{ '/' ~ slug if slug else '' }}" class="dx-link {% if active_page == key %}active{% endif %}"
+             {% if active_page == key %}aria-current="page"{% endif %}>
+            <i data-lucide="{{ icon }}"></i> <span>{{ label }}</span>
+          </a>
+        {% endfor %}
       {% endfor %}
     </nav>
 
-    {% if not premium_info or not premium_info.get('status') %}
-    <div style="padding: 20px; border-top: 1px solid var(--border); margin-top: auto;">
-        <a href="/premium" style="display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--primary); color: white; padding: 12px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 0.9rem; box-shadow: 0 4px 10px rgba(240,135,66,0.3); transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-          <i data-lucide="gem" style="width: 16px;"></i> Ativar Premium
+    <div class="dx-side-foot">
+      {% if not _premium %}
+        <a class="dx-promo" href="{{ _base }}/premium">
+          <img src="{{ static_url('img/otters/premium.png') }}" alt="" width="52" height="52">
+          <span><strong>Seja Premium</strong><small>XP por voz e boosters</small></span>
         </a>
+      {% endif %}
+      <div class="dx-side-links">
+        <a href="/docs">Docs</a> · <a href="/comandos">Comandos</a> · <a href="{{ discord_invite }}" target="_blank" rel="noopener">Suporte</a>
+      </div>
     </div>
-    {% endif %}
   </aside>
 
-  <main class="dash-main">
-    <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 15px;">
-      <h1 style="margin: 0; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; gap: 10px;">
-        <i data-lucide="{{ page_icon | default('layout-dashboard') }}" style="color: var(--primary);"></i> {{ title }}
-      </h1>
-      <a href="/meus-servidores" class="btn btn-ghost" style="font-size: 0.85rem;">
-        <i data-lucide="arrow-left" style="width: 16px;"></i> Voltar
-      </a>
+  <div class="dx-main">
+    <header class="dx-header">
+      <img src="{{ static_url('img/otters/' ~ _otter ~ '.png') }}" alt="" width="60" height="60" aria-hidden="true">
+      <div>
+        <h1>{{ title }}</h1>
+        {% if _desc %}<p>{{ _desc }}</p>{% endif %}
+      </div>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert-box {{ 'alert-error' if category == 'error' else 'alert-success' }}">
-            <i data-lucide="{{ 'alert-circle' if category == 'error' else 'check-circle' }}" style="width: 20px;"></i>
-            {{ message }}
-          </div>
-        {% endfor %}
-      {% endif %}
+      {% for category, message in messages %}
+        <div class="dx-alert {{ 'dx-alert-error' if category == 'error' else 'dx-alert-ok' }}" role="status">
+          <i data-lucide="{{ 'alert-circle' if category == 'error' else 'check-circle' }}"></i>
+          {{ message }}
+        </div>
+      {% endfor %}
     {% endwith %}
 
     {% block dash_content %}{% endblock %}
-  </main>
-</section>
+  </div>
+</div>
+
+<div class="lontra" id="lontra" data-base="{{ _base }}" data-page="{{ active_page }}"
+     data-docs="/docs" data-support="{{ discord_invite }}">
+  <section class="lontra-chat" id="lontraChat" role="dialog" aria-label="Ajudante lontrinha" hidden>
+    <header>
+      <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="40" height="40">
+      <div><strong>Lontrinha ajudante</strong><small>Respostas rápidas do painel</small></div>
+      <button type="button" id="lontraFechar" aria-label="Fechar ajuda">✕</button>
+    </header>
+    <div class="lontra-msgs" id="lontraMsgs" aria-live="polite"></div>
+    <div class="lontra-chips" id="lontraChips"></div>
+    <form id="lontraForm">
+      <input type="text" id="lontraTexto" placeholder="Escreva sua dúvida..." maxlength="120" autocomplete="off" aria-label="Sua dúvida">
+      <button type="submit" aria-label="Enviar"><i data-lucide="send"></i></button>
+    </form>
+  </section>
+  <span class="lontra-balao" id="lontraBalao" hidden>Precisa de uma patinha? 🐾</span>
+  <button type="button" class="lontra-botao" id="lontraBotao" aria-label="Abrir ajuda da lontrinha" aria-expanded="false" aria-controls="lontraChat">
+    <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="52" height="52">
+  </button>
+</div>
 {% endblock %}
 
 {% block scripts %}
 {{ super() }}
+<script src="{{ static_url('js/lontra.js') }}" defer></script>
 {% block dash_scripts %}{% endblock %}
 {% endblock %}

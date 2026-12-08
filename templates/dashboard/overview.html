@@ -1,72 +1,62 @@
 {% extends "_dashboard_base.html" %}
 
 {% block dash_content %}
-<div class="card" style="background: linear-gradient(135deg, rgba(240,135,66,0.1), var(--bg-2)); border-color: var(--primary-border); margin-bottom: 30px; border-radius: 16px;">
-  <div style="display: flex; align-items: center; gap: 20px;">
-    {% if guild.icon_url %}
-      <img src="{{ guild.icon_url }}" style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--primary); box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
-    {% else %}
-      <div style="width: 80px; height: 80px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: white; border: 3px solid var(--primary);">{{ guild.name[0] }}</div>
-    {% endif %}
-    <div>
-      <h2 style="margin: 0 0 5px 0; color: var(--text); font-size: 1.5rem;">Painel do <strong>{{ guild.name }}</strong></h2>
-      <p style="color: var(--muted); margin: 0; font-size: 0.95rem;">Resumo de atividades e atalhos rápidos.</p>
-    </div>
+{% set _base = '/dashboard/' ~ guild.id %}
+<section class="dx-hero">
+  <div>
+    <h2>Oi! Bem-vindo ao painel do {{ guild.name }} 🦦</h2>
+    <p>Escolha um módulo abaixo para configurar. Se travar, chame a lontrinha no canto.</p>
+    <a class="btn btn-primary btn-sm" href="{{ _base }}/levels"><i data-lucide="sparkles"></i> Configurar níveis</a>
   </div>
-</div>
+  <img src="{{ static_url('img/otters/like.png') }}" alt="" width="120" height="120" aria-hidden="true">
+</section>
 
-<div id="loading" style="text-align: center; padding: 40px; color: var(--muted);">
-  <i data-lucide="loader" class="spin" style="width: 30px; height: 30px; animation: spin 1s linear infinite;"></i>
-  <p style="margin-top: 15px;">Carregando estatísticas...</p>
+<div id="loading" class="dx-loading">
+  <i data-lucide="loader" style="animation: spin 1s linear infinite;"></i>
+  <p>Carregando estatísticas...</p>
 </div>
 
 <div id="insights-content" style="display: none;">
-  <!-- Top Cards -->
-  <div class="grid grid-3" style="margin-bottom: 30px; gap: 20px;">
-    
-    <div class="card" style="border-color: var(--primary-border); padding: 25px; border-radius: 16px;">
-      <div style="font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
-        <i data-lucide="users" style="width: 16px; color: var(--primary);"></i> Membros
-      </div>
-      <div style="font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1;" id="stat-members">0</div>
-      <div style="font-size: 0.85rem; color: #57F287; margin-top: 5px; font-weight: 600;" id="stat-online">0 conectados</div>
+  <div class="dx-stats">
+    <div class="card dx-stat">
+      <span class="dx-icon"><i data-lucide="users"></i></span>
+      <div><small>Membros</small><b id="stat-members">0</b><em id="stat-online">0 conectados</em></div>
     </div>
-
-    <div class="card" style="border-color: rgba(251,191,36,0.3); padding: 25px; border-radius: 16px;">
-      <div style="font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
-        <i data-lucide="coins" style="width: 16px; color: var(--honey);"></i> Moedas em Circulação
-      </div>
-      <div style="font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1;" id="stat-coins">0</div>
+    <div class="card dx-stat">
+      <span class="dx-icon mel"><i data-lucide="coins"></i></span>
+      <div><small>Moedas em circulação</small><b id="stat-coins">0</b></div>
     </div>
-
-    <div class="card" style="border-color: rgba(248,113,113,0.3); padding: 25px; border-radius: 16px;">
-      <div style="font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
-        <i data-lucide="shield-alert" style="width: 16px; color: #f87171;"></i> Punições
-      </div>
-      <div style="font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1;" id="stat-punishments">0</div>
-      <div style="font-size: 0.85rem; color: var(--muted); margin-top: 5px; font-weight: 500;" id="stat-punishments-detail">0 avisos</div>
+    <div class="card dx-stat">
+      <span class="dx-icon rosa"><i data-lucide="shield-alert"></i></span>
+      <div><small>Punições</small><b id="stat-punishments">0</b><em id="stat-punishments-detail">0 avisos</em></div>
     </div>
-
   </div>
+</div>
 
-  <!-- Gráficos -->
-  <div class="grid grid-2" style="gap: 20px;">
-    <div class="card" style="padding: 25px; border-radius: 16px;">
-      <h3 style="font-size: 1.1rem; margin-top: 0; color: var(--text); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="activity" style="color: var(--primary); width: 18px;"></i> Atividade (7 dias)
-      </h3>
-      <div style="position: relative; height: 220px; width: 100%;">
-        <canvas id="chart-members"></canvas>
-      </div>
-    </div>
-    <div class="card" style="padding: 25px; border-radius: 16px;">
-      <h3 style="font-size: 1.1rem; margin-top: 0; color: var(--text); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="trending-up" style="color: var(--honey); width: 18px;"></i> Economia (7 dias)
-      </h3>
-      <div style="position: relative; height: 220px; width: 100%;">
-        <canvas id="chart-coins"></canvas>
-      </div>
-    </div>
+<h2 class="dx-title">Módulos</h2>
+<div class="dx-modules">
+  {% for slug, icon, cor, nome, texto in [
+    ('levels', 'bar-chart-2', '', 'XP & Níveis', 'XP por mensagem, anúncio de level up e cargos por nível.'),
+    ('economy', 'coins', 'mel', 'Economia & Loja', 'Valores das moedas e os itens que seus membros podem comprar.'),
+    ('moderation', 'gavel', 'rosa', 'Moderação', 'Cargo PoinMod e histórico das últimas punições.'),
+    ('automod', 'shield-check', 'verde', 'AutoMod', 'Filtros contra spam, links e palavras proibidas.'),
+    ('settings', 'settings-2', '', 'Logs & Lista negra', 'Canais de registro e quem não ganha XP.'),
+    ('premium', 'gem', 'mel', 'Premium', 'Multiplicadores, boosters e XP por voz.'),
+  ] %}
+    <a class="card dx-module" href="{{ _base }}/{{ slug }}">
+      <span class="dx-icon {{ cor }}"><i data-lucide="{{ icon }}"></i></span>
+      <h3>{{ nome }}</h3>
+      <p>{{ texto }}</p>
+      <span>Configurar →</span>
+    </a>
+  {% endfor %}
+</div>
+
+<div id="insights-charts" style="display: none;">
+  <h2 class="dx-title">Últimos 7 dias</h2>
+  <div class="dx-charts">
+    <div class="card dx-chart"><h3>Atividade</h3><div><canvas id="chart-members"></canvas></div></div>
+    <div class="card dx-chart"><h3>Economia</h3><div><canvas id="chart-coins"></canvas></div></div>
   </div>
 </div>
 {% endblock %}
@@ -94,6 +84,7 @@
         if (document.getElementById("loading").style.display !== "none") {
             document.getElementById("loading").style.display = "none";
             document.getElementById("insights-content").style.display = "block";
+            document.getElementById("insights-charts").style.display = "block";
         }
         
         const members = data.members || { total: 0, online: 0 };
