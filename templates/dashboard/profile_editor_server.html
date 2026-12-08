@@ -99,16 +99,12 @@
   @media (max-width: 480px) { .banner-grid { grid-template-columns: repeat(2, 1fr); } }
 </style>
 
+{% from "_ui.html" import page_hero %}
+{{ page_hero('user-cog', 'Perfil', 'Editor de perfil do servidor', 'Personalize o card de rank que aparece no comando /perfil rank.', 'blush') }}
 <div class="profile-wrapper">
 
   {{ pc.mensagens() }}
 
-  <div style="margin-bottom: 25px; text-align: center;">
-    <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px;">
-      <i data-lucide="user-cog" style="color: var(--primary);"></i> Editor de Perfil do Servidor
-    </h1>
-    <p style="color: var(--muted); margin: 0;">Personalize o seu card de rank que aparece no comando <code>/perfil rank</code>.</p>
-  </div>
 
   {% if not can_edit_profile %}
     <div style="background: radial-gradient(circle at center, rgba(240, 135, 66, 0.15) 0%, var(--card) 70%); border: 1px solid var(--primary-border); border-radius: 16px; padding: 60px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 40px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">

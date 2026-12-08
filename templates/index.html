@@ -79,12 +79,30 @@
 {% if stats.guilds %}
 <section class="lp-stats" aria-label="Números do PoinBot">
   <div class="wrap">
-    <div class="lp-stat"><strong>{{ "{:,}".format(stats.guilds).replace(",", ".") }}</strong><span>servidores usando</span></div>
-    <div class="lp-stat"><strong>{{ "{:,}".format(stats.users).replace(",", ".") }}</strong><span>membros alcançados</span></div>
-    <div class="lp-stat"><strong>{{ stats.commands }}</strong><span>comandos disponíveis</span></div>
+    <div class="lp-stat"><span class="icon-tile"><i data-lucide="server"></i></span><div><strong>{{ "{:,}".format(stats.guilds).replace(",", ".") }}</strong><span>servidores usando</span></div></div>
+    <div class="lp-stat"><span class="icon-tile icon-tile--green"><i data-lucide="users"></i></span><div><strong>{{ "{:,}".format(stats.users).replace(",", ".") }}</strong><span>membros alcançados</span></div></div>
+    <div class="lp-stat"><span class="icon-tile icon-tile--honey"><i data-lucide="terminal"></i></span><div><strong>{{ stats.commands }}</strong><span>comandos disponíveis</span></div></div>
   </div>
 </section>
 {% endif %}
+
+{# ─────────────── ATALHOS ─────────────── #}
+<nav class="lp-modules" aria-label="Recursos do PoinBot">
+  <div class="wrap mod-grid">
+    {% for href, icone, cor, nome, texto in [
+      ('/docs/niveis-xp', 'trending-up', '', 'Níveis & XP', 'XP por chat e voz, com cargos automáticos.'),
+      ('/docs/moderacao', 'shield-check', ' icon-tile--green', 'Moderação', 'AutoMod, advertências e logs completos.'),
+      ('/comandos#/cmd/economy', 'coins', ' icon-tile--honey', 'Economia', 'Moedas, recompensa diária e loja própria.'),
+      ('/ranking', 'trophy', ' icon-tile--honey', 'Ranking', 'Veja quem mais conversa entre os servidores.'),
+      ('/calculadora', 'calculator', ' icon-tile--blue', 'Calculadora de XP', 'Descubra quanto falta para o próximo nível.'),
+      ('/premium', 'gem', '', 'Premium', 'Pagamento único, sem mensalidade.')] %}
+    <a class="mod" href="{{ href }}">
+      <span class="icon-tile{{ cor }}"><i data-lucide="{{ icone }}"></i></span>
+      <span><strong>{{ nome }}</strong><small>{{ texto }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+</nav>
 
 {# ─────────────── NÍVEIS ─────────────── #}
 <section class="lp-section" id="recursos">

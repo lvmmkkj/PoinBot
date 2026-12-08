@@ -85,16 +85,12 @@
   }
 </style>
 
+{% from "_ui.html" import page_hero %}
+{{ page_hero('globe', 'Perfil', 'Editor de perfil global', 'Configure sua vitrine pública, links e efeitos.', 'blush') }}
 <div class="profile-wrapper">
 
   {{ pc.mensagens() }}
 
-  <div style="margin-bottom: 25px;">
-    <h1 style="margin: 0 0 5px; font-size: 1.8rem; color: var(--text); display: flex; align-items: center; gap: 10px;">
-      <i data-lucide="globe" style="color: var(--primary);"></i> Editor de Perfil Global
-    </h1>
-    <p style="color: var(--muted); margin: 0;">Configure sua vitrine pública, links e efeitos.</p>
-  </div>
 
   {% if not can_edit_profile %}
     <div class="paywall-box">
