@@ -3,6 +3,24 @@
 {% block dash_content %}
 {% include "dashboard/_economia_topo.html" %}
 {% set sym = config.get('currency_symbol') or '🪙' %}
+<style>
+  .pb-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; background: var(--bg-1); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+  .pb-row strong { display: block; font-size: .92rem; }
+  .pb-row small { color: var(--muted); font-size: .8rem; }
+  .pb-switch { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+  .pb-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .pb-switch span { position: absolute; inset: 0; border-radius: 24px; background: #3d2a1d; border: 1px solid var(--border); transition: background .15s; pointer-events: none; }
+  .pb-switch span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: #a89684; transition: transform .15s; }
+  .pb-switch input:checked + span { background: var(--primary); border-color: var(--primary); }
+  .pb-switch input:checked + span::before { transform: translateX(18px); background: #fff; }
+  .pb-switch input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .pb-link { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .pb-link > a:first-child { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; font-size: .85rem; }
+  .pb-link > a:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pb-link > a:first-child:hover { border-color: var(--primary); }
+  .pb-link svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted); }
+  .pb-link.off { opacity: .45; }
+</style>
 
 <form method="POST">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -99,12 +117,25 @@
 
       <section class="ec-box">
         <h3><i data-lucide="globe"></i> Página pública</h3>
-        <p class="ec-sub">Mostra no site o ranking de quem tem mais moedas e os itens da loja, para qualquer pessoa com o link.</p>
-        <label class="ec-check">
-          <input type="checkbox" name="economy_public" value="true" {{ 'checked' if config.get('economy_public') }}>
-          <span><strong>Publicar a economia deste servidor</strong>
-            <small>Endereço: poinbot.xyz/servidor/{{ guild.id }}/economia</small></span>
+        <p class="ec-sub">Uma página no site com o ranking de quem tem mais moedas e os itens da loja. Qualquer pessoa com o link pode ver.</p>
+        {% set _pub = config.get('economy_public') %}
+        {% set _url = 'https://www.poinbot.xyz/servidor/' ~ guild.id ~ '/economia' %}
+        <label class="pb-row">
+          <span><strong>Publicar a economia</strong>
+            <small id="pb-estado">{{ 'Ligada' if _pub else 'Desligada' }}</small></span>
+          <span class="pb-switch">
+            <input type="checkbox" name="economy_public" value="true" id="pb-toggle" {{ 'checked' if _pub }}>
+            <span aria-hidden="true"></span>
+          </span>
         </label>
+        {% if _pub %}
+        <div class="pb-link" id="pb-link">
+          <a href="{{ _url }}" target="_blank" rel="noopener" title="{{ _url }}"><i data-lucide="link"></i><span>poinbot.xyz/servidor/{{ guild.id }}/economia</span></a>
+          <button type="button" class="btn btn-ghost ec-btn-sm" id="pb-copiar"><i data-lucide="copy"></i> <span>Copiar</span></button>
+          <a class="btn btn-ghost ec-btn-sm" href="{{ _url }}" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Abrir</a>
+        </div>
+        {% endif %}
+        <p class="ec-note" id="pb-aviso" hidden></p>
       </section>
     </div>
   </div>
@@ -138,6 +169,26 @@
   ['f-daily', 'f-streak', 'f-streak-max'].forEach(id => document.getElementById(id).addEventListener('input', exemploStreak));
   document.getElementById('f-nivel').addEventListener('input', exemploNivel);
   exemploStreak(); exemploNivel();
+
+  const pbToggle = document.getElementById('pb-toggle');
+  const pbSalvo = pbToggle.checked;
+  pbToggle.addEventListener('change', () => {
+    const on = pbToggle.checked;
+    document.getElementById('pb-estado').textContent = on ? 'Ligada' : 'Desligada';
+    const aviso = document.getElementById('pb-aviso');
+    aviso.hidden = on === pbSalvo;
+    aviso.textContent = on ? 'Clique em Salvar para publicar e receber o link.' : 'Clique em Salvar para tirar a página do ar.';
+    const link = document.getElementById('pb-link');
+    if (link) link.classList.toggle('off', !on);
+  });
+  const pbCopiar = document.getElementById('pb-copiar');
+  if (pbCopiar) pbCopiar.addEventListener('click', async () => {
+    const url = {{ ('https://www.poinbot.xyz/servidor/' ~ guild.id ~ '/economia') | tojson }};
+    const rotulo = pbCopiar.querySelector('span');
+    try { await navigator.clipboard.writeText(url); rotulo.textContent = 'Copiado'; }
+    catch (e) { window.prompt('Copie o link:', url); }
+    setTimeout(() => { rotulo.textContent = 'Copiar'; }, 1800);
+  });
 
   document.getElementById('mult-add').addEventListener('click', () => {
     const lista = document.getElementById('mult-lista');
