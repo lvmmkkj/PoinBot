@@ -35,7 +35,14 @@ A página **Economia & Loja** do painel ganhou quatro abas:
 - Cada servidor pode publicar uma **página pública** com o ranking de quem tem mais moedas e os itens da loja. É só ligar no painel, salvar e copiar o link!
 - No seu **perfil público** agora dá para mostrar a sua **carteira** com as moedas de cada servidor. Liga em **Editar perfil → Mostrar Minha Carteira**.
 
-### ⚠️ Fica a dica
-O bônus do **/daily** agora conta os dias seguidos de daily (antes ele usava a sequência de mensagens), então todo mundo começa a sequência do zero. Bora começar hoje!
+### ⚠️ Atenção: a sequência do daily recomeçou!
+O bônus do **/daily** agora conta os dias seguidos de daily (antes ele usava a sequência de mensagens), então **todo mundo começa a sequência do zero** :warning:. Quem chegar primeiro sai na frente!
 
-Qualquer dúvida ou ideia, chama a gente na Toca do Poin. Até a próxima! 🦦🧡
+**O que você precisa fazer?** Nada! O Poin já está atualizado automaticamente. Que tal mandar um **/daily** agora para começar a sua sequência? E se você é da staff, corre no painel para configurar a nova economia do seu servidor! 🚀
+
+### 🔗 Acesse agora
+- **Site oficial:** [www.poinbot.xyz](https://www.poinbot.xyz)
+- **Adicione o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
+- **Toca do Poin (suporte):** [Entre no servidor](https://discord.com/invite/DchuBJgn58)
+
+Até a próxima atualização! 🦦🤎
