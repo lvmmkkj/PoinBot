@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% set otter_emoji = "star" %}
+{% set sym = config.get('currency_symbol') or '🪙' %}
+{% block title %}Economia de {{ servidor.name }} — PoinBot{% endblock %}
+{% block content %}
+{% macro n(v) %}{{ "{:,}".format(v or 0).replace(",", ".") }}{% endmacro %}
+<style>
+  .es-head { display: flex; align-items: center; gap: 16px; padding: 48px 0 28px; }
+  .es-head img, .es-head .avatar-fallback { width: 64px; height: 64px; border-radius: 16px; flex-shrink: 0; }
+  .es-head h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.15; overflow-wrap: anywhere; }
+  .es-head p { margin: 4px 0 0; color: var(--muted); }
+  .es-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 24px; align-items: start; padding-bottom: 64px; }
+  @media (max-width: 860px) { .es-grid { grid-template-columns: 1fr; } }
+  .es-item { display: flex; gap: 12px; padding: 14px 18px; border-top: 1px solid var(--border); }
+  .es-item:first-of-type { border-top: none; }
+  .es-item .em { font-size: 1.4rem; width: 30px; text-align: center; flex-shrink: 0; }
+  .es-item-main { flex: 1; min-width: 0; }
+  .es-item-main strong { display: block; }
+  .es-item-main p { margin: 2px 0 0; color: var(--muted); font-size: .85rem; }
+  .es-item-main small { display: block; margin-top: 4px; color: var(--muted); font-size: .76rem; }
+  .es-price { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .es-price s { display: block; color: var(--muted); font-weight: 400; font-size: .78rem; }
+  .es-price em { display: block; font-style: normal; color: var(--honey, #fbbf24); font-size: .74rem; font-weight: 600; }
+  .es-panel-title { padding: 16px 18px; margin: 0; border-bottom: 1px solid var(--border); font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .es-panel-title svg { width: 18px; height: 18px; color: var(--primary); }
+  .es-foot { color: var(--muted); font-size: .82rem; margin-top: 12px; }
+</style>
+
+<section class="page-body" style="padding-top:0">
+  <div class="wrap">
+    <div class="es-head">
+      {% if servidor.icon_url %}<img src="{{ servidor.icon_url }}" alt="" width="64" height="64">{% else %}<div class="avatar-fallback">{{ servidor.name[0] | upper }}</div>{% endif %}
+      <div>
+        <h1>{{ servidor.name }}</h1>
+        <p>Economia do servidor · {{ n(servidor.members) }} membros · moeda {{ sym }}</p>
+      </div>
+    </div>
+
+    <div class="es-grid">
+      <div>
+        <div class="ui-panel ui-panel--flush">
+          <h2 class="es-panel-title"><i data-lucide="trophy"></i> Quem tem mais moedas</h2>
+          <div class="tbl-scroll">
+          <table class="tbl">
+            <thead><tr><th class="c" style="width:56px">#</th><th>Membro</th><th class="num">Saldo</th></tr></thead>
+            <tbody>
+            {% for u in ranking %}
+              <tr>
+                <td class="c rank-pos">{{ loop.index }}</td>
+                <td><div class="user-cell"><img src="{{ u.avatar_url }}" alt="" width="32" height="32" loading="lazy" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'"><strong>{{ u.name }}</strong></div></td>
+                <td class="num xp-strong" style="white-space:nowrap">{{ n(u.balance) }} {{ sym }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="empty" style="padding:32px">Ninguém tem moedas ainda. Use /daily no servidor para começar.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          </div>
+        </div>
+        <p class="es-foot">Moedas se ganham com /daily, /trabalhar, subindo de nível e conversando em call, conforme o servidor configurou.</p>
+      </div>
+
+      <div class="ui-panel ui-panel--flush">
+        <h2 class="es-panel-title"><i data-lucide="shopping-cart"></i> Loja</h2>
+        {% for i in itens %}
+          <div class="es-item">
+            <span class="em">{{ i.icon or '📦' }}</span>
+            <div class="es-item-main">
+              <strong>{{ i.name }}</strong>
+              {% if i.description %}<p>{{ i.description }}</p>{% endif %}
+              {% set regras = [] %}
+              {% if i.stock == 0 %}{% set _ = regras.append('Esgotado') %}{% elif i.stock > 0 %}{% set _ = regras.append(i.stock ~ ' em estoque') %}{% endif %}
+              {% if i.duration_hours %}{% set _ = regras.append('cargo por ' ~ (i.duration_value ~ ' ' ~ i.duration_unit)) %}{% endif %}
+              {% if i.min_level %}{% set _ = regras.append('nível ' ~ i.min_level ~ '+') %}{% endif %}
+              {% if i.per_user_limit %}{% set _ = regras.append('máx. ' ~ i.per_user_limit ~ ' por pessoa') %}{% endif %}
+              {% if regras %}<small>{{ regras | join(' · ') }}</small>{% endif %}
+            </div>
+            <div class="es-price">
+              {{ n(i.preco_atual) }} {{ sym }}
+              {% if i.em_promocao %}<s>{{ n(i.price) }}</s><em>promoção</em>{% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="empty" style="padding:32px">A loja está vazia.</div>
+        {% endfor %}
+        <p class="es-foot" style="padding:0 18px 16px">Para comprar, use /loja no servidor.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

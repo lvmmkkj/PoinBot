@@ -378,6 +378,16 @@
               </div>
               <input type="checkbox" name="show_view_counter" value="true" {% if perfil.get('show_view_counter', True) %}checked{% endif %} style="width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer;">
             </label>
+            <label class="badge-row" style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <i data-lucide="wallet" style="color: var(--primary); width: 20px; height: 20px;"></i>
+                <div>
+                  <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">Mostrar Minha Carteira</div>
+                  <div style="font-size: 0.75rem; color: var(--muted);">Mostra seu saldo nos servidores que deixaram a economia pública.</div>
+                </div>
+              </div>
+              <input type="checkbox" name="show_wallet" value="true" {% if perfil.get('show_wallet') %}checked{% endif %} style="width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer;">
+            </label>
           </div>
         </div>
 

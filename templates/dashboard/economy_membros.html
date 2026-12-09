@@ -1,0 +1,88 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+{% include "dashboard/_economia_topo.html" %}
+{% set sym = config.get('currency_symbol') or '🪙' %}
+{% macro n(v) %}{{ "{:,}".format(v or 0).replace(",", ".") }}{% endmacro %}
+<style>
+  .mb-adjust { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+  .mb-adjust .ec-in { padding: 6px 8px; font-size: .85rem; }
+  .mb-adjust input[name=amount] { width: 100px; }
+  .mb-adjust input[name=reason] { width: 150px; }
+  .mb-adjust select { width: auto; }
+  @media (max-width: 760px) {
+    .mb-table, .mb-table tbody { display: block; }
+    .mb-table thead, .mb-table td.mb-streak { display: none; }
+    .mb-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: center; }
+    .mb-table td { border: none; padding: 0; }
+    .mb-table td.mb-ctrl { grid-column: 1 / -1; }
+    .mb-adjust { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+    .mb-adjust input[name=amount] { width: 100%; }
+    .mb-adjust input[name=reason] { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  }
+</style>
+
+<div class="ec-stats">
+  <div class="ec-stat"><span>Moedas em circulação</span><strong>{{ n(total) }} {{ sym }}</strong></div>
+  <div class="ec-stat"><span>Membros com saldo</span><strong>{{ n(carteiras) }}</strong></div>
+  <div class="ec-stat"><span>Média por membro</span><strong>{{ n((total // carteiras) if carteiras else 0) }} {{ sym }}</strong></div>
+</div>
+
+<section class="ec-box">
+  <form method="GET" class="ec-inline" style="margin-bottom:16px" role="search">
+    <input class="ec-in" type="search" name="q" value="{{ busca }}" maxlength="60" placeholder="Buscar membro por nome ou ID" aria-label="Buscar membro">
+    <button class="btn btn-ghost" type="submit"><i data-lucide="search"></i> Buscar</button>
+    {% if busca %}<a class="btn btn-ghost" href="/dashboard/{{ guild.id }}/economy/membros">Limpar</a>{% endif %}
+  </form>
+
+  <h3 style="margin-bottom:10px">{% if busca %}Resultado para “{{ busca }}”{% else %}<i data-lucide="trophy"></i> Mais ricos do servidor{% endif %}</h3>
+
+  {% if not linhas %}
+    <div class="ec-empty">{% if busca %}Nenhum membro encontrado.{% else %}Ninguém tem moedas ainda.{% endif %}</div>
+  {% else %}
+  <div class="ec-table-wrap">
+    <table class="ec-table mb-table">
+      <thead><tr><th>Membro</th><th class="num">Saldo</th><th class="num">Sequência</th><th class="num">Ajustar saldo</th></tr></thead>
+      <tbody>
+      {% for m in linhas %}
+        <tr>
+          <td><a class="ec-user" href="/dashboard/{{ guild.id }}/economy/extrato?membro={{ m.id }}" title="Ver extrato" style="color:inherit;text-decoration:none">
+            <img src="{{ m.avatar_url }}" alt="" loading="lazy" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+            <span>{{ m.name }}{% if not m.in_guild %} <small class="ec-muted">(saiu)</small>{% endif %}</span></a></td>
+          <td class="num"><strong>{{ n(m.balance) }}</strong> {{ sym }}</td>
+          <td class="num ec-muted mb-streak">{{ m.streak ~ (' dia' if m.streak == 1 else ' dias') if m.streak else '—' }}</td>
+          <td class="mb-ctrl">
+            <form method="POST" class="mb-adjust">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="form_type" value="adjust">
+              <input type="hidden" name="user_id" value="{{ m.id }}">
+              {% if busca %}<input type="hidden" name="q" value="{{ busca }}">{% endif %}
+              <select class="ec-in" name="action" aria-label="Ação">
+                <option value="add">Dar</option>
+                <option value="remove">Tirar</option>
+              </select>
+              <input class="ec-in" type="number" name="amount" min="1" max="1000000000" required placeholder="Valor" aria-label="Valor">
+              <input class="ec-in" type="text" name="reason" maxlength="100" placeholder="Motivo (opcional)" aria-label="Motivo">
+              <button class="btn btn-primary ec-btn-sm" type="submit">OK</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <p class="ec-note">Todo ajuste fica no extrato com o seu nome e o motivo. Para tirar, o máximo é o saldo atual do membro.</p>
+</section>
+
+<section class="ec-box ec-danger" style="margin-top:20px">
+  <h3><i data-lucide="triangle-alert"></i> Zerar a economia</h3>
+  <p class="ec-sub">Coloca o saldo de todos os membros em 0 e reinicia as sequências do daily. Itens comprados e o extrato continuam. Não dá para desfazer.</p>
+  <form method="POST" class="ec-inline" onsubmit="return confirm('Zerar o saldo de todos os membros? Não dá para desfazer.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="form_type" value="reset">
+    <input class="ec-in" type="text" name="confirm" required autocomplete="off" placeholder="Digite ZERAR para confirmar" aria-label="Confirmação" style="max-width:280px">
+    <button class="btn ec-btn-danger" type="submit">Zerar saldos</button>
+  </form>
+</section>
+{% endblock %}

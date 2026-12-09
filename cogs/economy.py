@@ -1,19 +1,20 @@
 # cogs/economy.py
-"""Comandos da economia — sem listeners (LevelingCore já cuida de XP/conquistas)."""
+"""Comandos da economia + moedas por nível e por tempo em call."""
 import asyncio
 import logging
 
 import discord
 from discord import app_commands, ui
-from discord.ext import commands
+from discord.ext import commands, tasks
 
-from shared.economy_service import EconomyService
+from shared.economy_service import (
+    EconomyService, frase_trabalho, multiplicador, taxa_pagamento,
+)
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
 
 ERRO_GENERICO = "Não foi possível concluir agora. Tente novamente em instantes."
-TAXA_TRANSFERENCIA = 0.05
 
 # Um lock por (servidor, usuário): impede que dois /pagar simultâneos
 # passem na checagem de saldo antes do débito (gasto duplo).
@@ -42,12 +43,25 @@ def _fmt_espera(segundos: int) -> str:
     return f"{s}s"
 
 
+def _fmt_mult(mult: float) -> str:
+    return f"{mult:g}x".replace(".", ",")
+
+
 class EconomyCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
         self.service = EconomyService(bot)
+        # (guild_id, user_id) -> moedas de call ainda não pagas
+        self._voz_pendente: dict[tuple[str, str], int] = {}
+        self.pagar_voz.start()
 
+    def cog_unload(self):
+        self.pagar_voz.cancel()
+
+    # ═══════════════════════════════════════════════════════
+    # Comandos
+    # ═══════════════════════════════════════════════════════
     @app_commands.command(name="saldo", description="Verifica o seu saldo (ou o de outro membro).")
     @app_commands.guild_only()
     @app_commands.describe(membro="Membro para consultar (padrão: você)")
@@ -59,17 +73,25 @@ class EconomyCog(commands.Cog):
             )
         await interaction.response.defer(ephemeral=True)
         try:
-            bal = await self.service.get_balance(alvo.id, interaction.guild_id)
+            carteira = await self.service.get_wallet(alvo.id, interaction.guild_id)
+            bal = int(carteira.get("balance") or 0)
             cfg = await self.service.get_config(interaction.guild_id)
             sym = cfg.get("currency_symbol", "🪙")
 
-            titulo = "Seu Saldo" if alvo.id == interaction.user.id else f"Saldo de {alvo.display_name}"
-            sujeito = "Você tem" if alvo.id == interaction.user.id else f"{alvo.mention} tem"
+            proprio = alvo.id == interaction.user.id
+            titulo = "Seu Saldo" if proprio else f"Saldo de {alvo.display_name}"
+            sujeito = "Você tem" if proprio else f"{alvo.mention} tem"
+            texto = f"## 💳 {titulo}\n{sujeito} **{bal:,}** {sym} neste servidor."
+
+            streak = int(carteira.get("daily_streak") or 0)
+            if streak > 1:
+                texto += f"\n🔥 Sequência do daily: **{streak} dias**"
+            mult = multiplicador(cfg, alvo)
+            if mult > 1:
+                texto += f"\n⚡ Multiplicador por cargo: **{_fmt_mult(mult)}**"
+
             c = comp.container(accent=embeds.PRIMARY)
-            c.add_item(comp.section(
-                f"## 💳 {titulo}\n{sujeito} **{bal:,}** {sym} neste servidor.",
-                accessory=comp.thumb(alvo.display_avatar.url)
-            ))
+            c.add_item(comp.section(texto, accessory=comp.thumb(alvo.display_avatar.url)))
 
             view = ui.LayoutView(timeout=None)
             view.add_item(c)
@@ -88,7 +110,9 @@ class EconomyCog(commands.Cog):
     async def daily(self, interaction: discord.Interaction):
         await interaction.response.defer()
         try:
-            res = await self.service.claim(interaction.user.id, interaction.guild_id, "daily")
+            res = await self.service.claim(
+                interaction.user.id, interaction.guild_id, "daily", interaction.user,
+            )
             cfg = await self.service.get_config(interaction.guild_id)
             sym = cfg.get("currency_symbol", "🪙")
 
@@ -99,58 +123,36 @@ class EconomyCog(commands.Cog):
                         embed=embeds.error(ERRO_GENERICO), ephemeral=True,
                     )
                 rem = int(res.get("remaining_seconds", 0))
+                streak = int(res.get("streak") or 0)
+                extra = f"\n🔥 Sua sequência está em **{streak} dias**. Não perca!" if streak > 1 else ""
                 return await interaction.followup.send(
                     embed=embeds.warn(
                         f"Você já pegou o seu daily.\n⏳ Volte <t:{int(discord.utils.utcnow().timestamp()) + rem}:R> "
-                        f"(em **{_fmt_espera(rem)}**).",
+                        f"(em **{_fmt_espera(rem)}**).{extra}",
                         title="⏳ Calma aí!"
                     ),
                     ephemeral=True
                 )
 
-            gid = str(interaction.guild.id)
-            uid = str(interaction.user.id)
-            bonus_pct = 0.0
-            streak = 0
-            try:
-                dados = await self.db.get_user_level(gid, uid)
-                streak = int(dados.get("streak", 0)) if dados else 0
-                bonus_pct = min(0.50, (streak // 7) * 0.10)
-            except Exception as e:
-                logger.warning("[economy/daily] erro streak: %s", e)
-
-            bonus_valor = int(res.get('amount', 0) * bonus_pct)
-
-            if bonus_valor > 0:
-                new_bal = await self.service.add_balance(
-                    uid, gid, bonus_valor, "daily_streak_bonus",
-                )
-                if new_bal is None:
-                    logger.warning(
-                        "[economy/daily] bônus de streak falhou para user=%s guild=%s",
-                        uid, gid,
-                    )
-                else:
-                    res['amount'] += bonus_valor
-                    res['new_balance'] = int(res.get('new_balance', 0)) + bonus_valor
-
-            c = comp.container(accent=embeds.SUCCESS)
-            c.add_item(comp.text("## 🪙 Recompensa Diária Resgatada!"))
+            streak = int(res.get("streak") or 1)
+            bonus = int(res.get("bonus") or 0)
+            mult = float(res.get("mult") or 1)
 
             texto = (
                 f"Você cuidou das lontras e ganhou:\n\n"
                 f"**+ {int(res.get('amount', 0)):,}** {sym}\n"
             )
+            if mult > 1:
+                texto += f"> ⚡ Multiplicador do seu cargo: **{_fmt_mult(mult)}**\n"
+            if bonus > 0:
+                texto += f"> 🔥 Bônus de sequência ({streak} dias, +{int(res.get('bonus_pct') or 0)}%): +{bonus:,} {sym}\n"
+            elif streak == 1 and int(cfg.get("daily_streak_pct") or 0) > 0:
+                texto += "> 🔥 Volte amanhã para começar uma sequência e ganhar bônus.\n"
 
-            if bonus_valor > 0 and res.get('new_balance'):
-                texto += f"> 🔥 **Bônus de Streak ({streak} dias):** +{bonus_valor:,} {sym}\n"
-                texto += "> *(A cada 7 dias seguidos, você ganha +10% de bônus!)*\n"
+            texto += f"\n*Saldo atual:* **{int(res.get('new_balance', 0)):,}** {sym}"
 
-            texto += (
-                f"\n*Saldo atual:* **{int(res.get('new_balance', 0)):,}** {sym}\n"
-                f"*Volte amanhã para pegar mais!*"
-            )
-
+            c = comp.container(accent=embeds.SUCCESS)
+            c.add_item(comp.text("## 🪙 Recompensa Diária Resgatada!"))
             c.add_item(comp.section(texto, accessory=comp.thumb(interaction.user.display_avatar.url)))
 
             view = ui.LayoutView()
@@ -170,7 +172,9 @@ class EconomyCog(commands.Cog):
     async def trabalhar(self, interaction: discord.Interaction):
         await interaction.response.defer()
         try:
-            res = await self.service.claim(interaction.user.id, interaction.guild_id, "work")
+            res = await self.service.claim(
+                interaction.user.id, interaction.guild_id, "work", interaction.user,
+            )
             cfg = await self.service.get_config(interaction.guild_id)
             sym = cfg.get("currency_symbol", "🪙")
 
@@ -190,14 +194,17 @@ class EconomyCog(commands.Cog):
                     ephemeral=True
                 )
 
+            valor = int(res.get("amount", 0))
+            mult = float(res.get("mult") or 1)
+            frase = frase_trabalho(cfg, f"**{valor:,}** {sym}")
+            texto = frase
+            if mult > 1:
+                texto += f"\n> ⚡ Multiplicador do seu cargo: **{_fmt_mult(mult)}**"
+            texto += f"\n\n*Saldo atual:* **{int(res.get('new_balance', 0)):,}** {sym}"
+
             c = comp.container(accent=embeds.SUCCESS)
             c.add_item(comp.text("## 💼 Trabalho Concluído!"))
-            c.add_item(comp.section(
-                f"Você trabalhou duro e ganhou:\n\n"
-                f"**+ {int(res.get('amount', 0))}** {sym}\n\n"
-                f"*Saldo atual:* **{int(res.get('new_balance', 0)):,}** {sym}",
-                accessory=comp.thumb(interaction.user.display_avatar.url)
-            ))
+            c.add_item(comp.section(texto, accessory=comp.thumb(interaction.user.display_avatar.url)))
 
             view = ui.LayoutView()
             view.add_item(c)
@@ -211,7 +218,7 @@ class EconomyCog(commands.Cog):
                 embed=embeds.error(ERRO_GENERICO), ephemeral=True,
             )
 
-    @app_commands.command(name="pagar", description="Transfira moedas para outro membro (taxa de 5%).")
+    @app_commands.command(name="pagar", description="Transfira moedas para outro membro.")
     @app_commands.guild_only()
     @app_commands.describe(membro="Quem vai receber", valor="Quantidade de moedas (mínimo 2)")
     @app_commands.checks.cooldown(3, 15.0)
@@ -229,6 +236,7 @@ class EconomyCog(commands.Cog):
         gid = interaction.guild.id
         cfg = await self.service.get_config(interaction.guild_id)
         sym = cfg.get("currency_symbol", "🪙")
+        pct = taxa_pagamento(cfg)
 
         async with _pay_lock(gid, interaction.user.id):
             bal = await self.service.get_balance(interaction.user.id, gid)
@@ -240,7 +248,9 @@ class EconomyCog(commands.Cog):
                     ephemeral=True,
                 )
 
-            taxa = max(1, int(valor * TAXA_TRANSFERENCIA))
+            taxa = int(valor * pct / 100)
+            if pct > 0:
+                taxa = max(1, taxa)
             valor_recebido = valor - taxa
             meta = {"to": str(membro.id), "from": str(interaction.user.id), "fee": taxa}
 
@@ -251,12 +261,6 @@ class EconomyCog(commands.Cog):
                 return await interaction.followup.send(
                     embed=embeds.error("Falha ao debitar o valor. Nada foi cobrado; tente novamente."),
                     ephemeral=True,
-                )
-            if new_bal_sender < 0:
-                # Defesa extra caso a RPC não impeça saldo negativo
-                await self.service.add_balance(interaction.user.id, gid, valor, "pay_refund", meta)
-                return await interaction.followup.send(
-                    embed=embeds.error("Saldo insuficiente."), ephemeral=True,
                 )
 
             new_bal_receiver = await self.service.add_balance(
@@ -275,11 +279,12 @@ class EconomyCog(commands.Cog):
                     ephemeral=True,
                 )
 
+        linha_taxa = f"**Taxa ({pct}%):** `{taxa:,}` {sym}\n" if taxa else ""
         c = comp.container(accent=embeds.SUCCESS)
         c.add_item(comp.section(
             f"## 💸 Transferência Realizada\n"
             f"{interaction.user.mention} enviou **{valor:,}** {sym} para {membro.mention}.\n\n"
-            f"**Taxa da Lontra (5%):** `{taxa:,}` {sym}\n"
+            f"{linha_taxa}"
             f"**Valor recebido:** `{valor_recebido:,}` {sym}\n\n"
             f"*Seu novo saldo:* **{new_bal_sender:,}** {sym}",
             accessory=comp.thumb(membro.display_avatar.url)
@@ -287,6 +292,75 @@ class EconomyCog(commands.Cog):
         view = ui.LayoutView()
         view.add_item(c)
         await interaction.followup.send(view=view)
+
+    # ═══════════════════════════════════════════════════════
+    # Moedas ao subir de nível
+    # ═══════════════════════════════════════════════════════
+    @commands.Cog.listener()
+    async def on_poin_level_up(
+        self, guild: discord.Guild, member: discord.Member,
+        channel, novo_nivel: int, settings: dict,
+    ):
+        try:
+            cfg = await self.service.get_config(guild.id)
+            por_nivel = int(cfg.get("level_up_coins") or 0)
+            if por_nivel <= 0 or member.bot:
+                return
+            valor = int(por_nivel * int(novo_nivel) * multiplicador(cfg, member))
+            if valor > 0:
+                await self.service.add_balance(
+                    member.id, guild.id, valor, "level_up", {"level": int(novo_nivel)},
+                )
+        except Exception as e:
+            logger.exception(
+                "Cog: Economy | level_up | Guild: %s | User: %s | %s",
+                guild.id, member.id, e,
+            )
+
+    # ═══════════════════════════════════════════════════════
+    # Moedas por tempo em call (acumula e paga a cada 5 min)
+    # ═══════════════════════════════════════════════════════
+    @commands.Cog.listener()
+    async def on_poin_voice_tick(self, rows: list[dict], members_map: dict):
+        configs: dict[str, dict] = {}
+        for row in rows:
+            gid, uid = str(row.get("guild_id")), str(row.get("user_id"))
+            if gid not in configs:
+                configs[gid] = await self.service.get_config(gid)
+            cfg = configs[gid]
+            por_minuto = int(cfg.get("voice_coins_per_minute") or 0)
+            if por_minuto <= 0:
+                continue
+            valor = int(por_minuto * multiplicador(cfg, members_map.get((gid, uid))))
+            if valor > 0:
+                chave = (gid, uid)
+                self._voz_pendente[chave] = self._voz_pendente.get(chave, 0) + valor
+
+    @tasks.loop(minutes=5)
+    async def pagar_voz(self):
+        await self._pagar_voz_pendente()
+
+    async def _pagar_voz_pendente(self):
+        if not self._voz_pendente:
+            return
+        pendente, self._voz_pendente = self._voz_pendente, {}
+        for (gid, uid), valor in pendente.items():
+            ok = await self.service.add_balance(uid, gid, valor, "voice", {"source": "call"})
+            if ok is None:
+                logger.warning("[economy/voz] falhou user=%s guild=%s valor=%s", uid, gid, valor)
+
+    @pagar_voz.before_loop
+    async def _antes_voz(self):
+        await self.bot.wait_until_ready()
+
+    @pagar_voz.after_loop
+    async def _depois_voz(self):
+        # Ao descarregar o cog, paga o que ficou acumulado
+        if self.pagar_voz.is_being_cancelled():
+            try:
+                await self._pagar_voz_pendente()
+            except Exception as e:
+                logger.warning("[economy/voz] pagamento final falhou: %s", e)
 
     async def cog_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
         original = getattr(error, "original", error)

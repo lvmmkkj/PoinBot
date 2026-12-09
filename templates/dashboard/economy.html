@@ -1,190 +1,150 @@
 {% extends "_dashboard_base.html" %}
 
 {% block dash_content %}
-<style>
-  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-top: 15px; }
-  .shop-item { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; transition: transform 0.2s, border-color 0.2s; display: flex; flex-direction: column; }
-  .shop-item:hover { transform: translateY(-3px); border-color: var(--primary); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
-  .shop-item-icon { font-size: 2rem; margin-bottom: 12px; }
-  .shop-item-name { font-weight: 700; color: var(--text); font-size: 1.05rem; margin-bottom: 6px; }
-  .shop-item-desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 15px; flex: 1; line-height: 1.4; }
-  .shop-item-price { background: rgba(240, 135, 66, 0.1); color: var(--primary); border: 1px solid rgba(240, 135, 66, 0.3); padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; align-self: flex-start; display: flex; align-items: center; gap: 6px; }
-  .shop-item-delete { position: absolute; top: 12px; right: 12px; color: #f87171; opacity: 0.5; transition: 0.2s; cursor: pointer; background: transparent; border: none; padding: 4px; }
-  .shop-item:hover .shop-item-delete { opacity: 1; }
-  .shop-item-delete:hover { color: #ff4d4d; transform: scale(1.1); }
-  .shop-item-meta { font-size: 0.75rem; color: var(--muted); margin-top: 10px; }
-  .shop-item:has(.shop-edit[open]) { grid-column: 1 / -1; transform: none; }
-  .shop-edit { margin-top: 12px; }
-  .shop-edit summary { cursor: pointer; color: var(--primary); font-weight: 700; font-size: 0.85rem; }
-  .shop-edit form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
-  .shop-edit label span { font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px; }
-  .shop-edit input, .shop-edit select { width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; }
-  .shop-edit .wide { grid-column: 1 / -1; }
-</style>
+{% include "dashboard/_economia_topo.html" %}
+{% set sym = config.get('currency_symbol') or '🪙' %}
 
-<div class="grid grid-2" style="gap: 30px; align-items: start;">
-  
-  <div style="display: flex; flex-direction: column; gap: 24px;">
-    <div class="card" style="padding: 25px; border-radius: 16px;">
-      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="settings"></i> Configurações de Economia
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Defina os valores base do sistema de moedas e os cooldowns.</p>
-      
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="form_type" value="config">
+<form method="POST">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-        <div class="grid grid-2" style="gap: 15px; margin-bottom: 15px;">
-          <label>
-            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Símbolo da Moeda</span>
-            <input type="text" name="currency_symbol" value="{{ config.get('currency_symbol', '🪙') }}" maxlength="4" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
-          </label>
-          <label>
-            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Salário Diário (/daily)</span>
-            <input type="number" name="daily_amount" value="{{ config.get('daily_amount', 100) }}" min="0" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
+  <div class="ec-grid">
+    <div class="ec-stack">
+      <section class="ec-box">
+        <h3><i data-lucide="calendar-check"></i> Daily</h3>
+        <p class="ec-sub">Quem resgata vários dias seguidos ganha um bônus que cresce a cada dia. Se pular um dia, a sequência volta para 1.</p>
+        <div class="ec-fields">
+          <label class="ec-field"><span>Valor do daily</span>
+            <input class="ec-in" type="number" name="daily_amount" min="0" max="1000000" value="{{ config.get('daily_amount', 100) }}" id="f-daily"></label>
+          <label class="ec-field"><span>Espera (horas)</span>
+            <input class="ec-in" type="number" name="daily_cooldown_hours" min="1" max="168" value="{{ config.get('daily_cooldown_hours', 24) }}"></label>
+          <label class="ec-field"><span>Bônus por dia seguido (%)</span>
+            <input class="ec-in" type="number" name="daily_streak_pct" min="0" max="100" value="{{ config.get('daily_streak_pct', 10) }}" id="f-streak"></label>
+          <label class="ec-field"><span>Bônus máximo (%)</span>
+            <input class="ec-in" type="number" name="daily_streak_max_pct" min="0" max="1000" value="{{ config.get('daily_streak_max_pct', 100) }}" id="f-streak-max"></label>
+        </div>
+        <p class="ec-note" id="streak-exemplo"></p>
+      </section>
+
+      <section class="ec-box">
+        <h3><i data-lucide="briefcase"></i> Trabalho</h3>
+        <p class="ec-sub">O /trabalhar sorteia um valor entre o mínimo e o máximo. Para um valor fixo, use o mesmo número nos dois.</p>
+        <div class="ec-fields">
+          <label class="ec-field"><span>Mínimo</span>
+            <input class="ec-in" type="number" name="work_min" min="0" max="1000000" value="{{ config.get('work_min') if config.get('work_min') is not none else config.get('work_amount', 75) }}"></label>
+          <label class="ec-field"><span>Máximo</span>
+            <input class="ec-in" type="number" name="work_max" min="0" max="1000000" value="{{ config.get('work_max') if config.get('work_max') is not none else config.get('work_amount', 75) }}"></label>
+          <label class="ec-field"><span>Espera (horas)</span>
+            <input class="ec-in" type="number" name="work_cooldown_hours" min="1" max="168" value="{{ config.get('work_cooldown_hours', 4) }}"></label>
+          <label class="ec-field wide"><span>Frases do trabalho (uma por linha)</span>
+            <textarea class="ec-in" name="work_messages" maxlength="3200" placeholder="Ex.: {{ frases_padrao[0] }}">{{ (config.get('work_messages') or []) | join('\n') }}</textarea>
+            <small>O bot escolhe uma por vez. Use <code>{valor}</code> onde o valor ganho deve aparecer. Vazio = frases padrão das lontras. Até 20 frases de 150 caracteres.</small>
           </label>
         </div>
+      </section>
 
-        <div class="grid grid-2" style="gap: 15px; margin-bottom: 15px;">
-          <label>
-            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Pagamento Trabalho (/work)</span>
-            <input type="number" name="work_amount" value="{{ config.get('work_amount', 75) }}" min="0" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
-          </label>
-          <label>
-            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Cooldown Diário (Horas)</span>
-            <input type="number" name="daily_cooldown_hours" value="{{ config.get('daily_cooldown_hours', 24) }}" min="1" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
-          </label>
+      <section class="ec-box">
+        <h3><i data-lucide="arrow-left-right"></i> Transferências e moeda</h3>
+        <p class="ec-sub">A taxa do /pagar tira moedas de circulação e segura a inflação. Use 0 para transferências sem taxa.</p>
+        <div class="ec-fields">
+          <label class="ec-field"><span>Taxa do /pagar (%)</span>
+            <input class="ec-in" type="number" name="pay_fee_pct" min="0" max="50" value="{{ config.get('pay_fee_pct', 5) }}"></label>
+          <label class="ec-field"><span>Símbolo da moeda</span>
+            <input class="ec-in" type="text" name="currency_symbol" maxlength="32" value="{{ sym }}"></label>
         </div>
-
-        <div class="grid grid-2" style="gap: 15px;">
-          <label>
-            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Cooldown Trabalho (Horas)</span>
-            <input type="number" name="work_cooldown_hours" value="{{ config.get('work_cooldown_hours', 4) }}" min="1" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px;">
-          </label>
-        </div>
-
-        <div style="margin-top: 25px; display: flex; justify-content: flex-end;">
-          <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
-            <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar Configurações
-          </button>
-        </div>
-      </form>
+      </section>
     </div>
-  </div>
 
-  <div class="card" style="padding: 25px; border-radius: 16px;">
-    <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-      <i data-lucide="shopping-cart"></i> Gerenciar Loja
-    </h3>
-    <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Crie itens para os membros comprarem com as moedas do servidor.</p>
-    
-    <div style="background: var(--bg-2); padding: 20px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px;">
-      <h4 style="margin: 0 0 15px 0; font-size: 0.9rem; color: var(--text); text-transform: uppercase;">Adicionar Novo Item</h4>
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="form_type" value="shop_create">
-        
-        <div class="grid grid-2" style="gap: 10px; margin-bottom: 10px;">
-          <label>
-            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Nome do Item</span>
-            <input type="text" name="name" required placeholder="Ex: Cargo VIP" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-          </label>
-          <label>
-            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Preço (Moedas)</span>
-            <input type="number" name="price" required min="1" placeholder="1000" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-          </label>
+    <div class="ec-stack">
+      <section class="ec-box">
+        <h3><i data-lucide="trending-up"></i> Moedas pela atividade</h3>
+        <p class="ec-sub">Junta a economia com o XP: quem participa do servidor ganha moedas sem precisar usar comandos.</p>
+        <div class="ec-fields">
+          <label class="ec-field"><span>Moedas por nível</span>
+            <input class="ec-in" type="number" name="level_up_coins" min="0" max="100000" value="{{ config.get('level_up_coins', 0) }}" id="f-nivel">
+            <small id="nivel-exemplo">Multiplicado pelo nível alcançado. 0 desliga.</small></label>
+          <label class="ec-field"><span>Moedas por minuto em call</span>
+            <input class="ec-in" type="number" name="voice_coins_per_minute" min="0" max="1000" value="{{ config.get('voice_coins_per_minute', 0) }}">
+            <small>Segue as regras do XP por voz (precisa estar ligado em XP &amp; Níveis). 0 desliga.</small></label>
         </div>
-        
-        <div class="grid grid-2" style="gap: 10px; margin-bottom: 10px;">
-          <label>
-            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Ícone (Emoji)</span>
-            <input type="text" name="icon" value="📦" maxlength="8" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-          </label>
-          <label>
-            <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Cargo Entregue</span>
-            <select name="role_id" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-              <option value="">Nenhum (Só item)</option>
-              {% for r in roles %}
-                <option value="{{ r.id }}">@{{ r.name }}</option>
-              {% endfor %}
+      </section>
+
+      <section class="ec-box">
+        <h3><i data-lucide="zap"></i> Multiplicador por cargo</h3>
+        <p class="ec-sub">Vale para daily, trabalho, moedas por nível e por call. Se a pessoa tiver mais de um desses cargos, conta o maior (não soma).</p>
+        <div id="mult-lista" class="ec-stack" style="gap:8px">
+          {% for m in mults %}
+          <div class="ec-inline mult-row">
+            <select class="ec-in" name="mult_role">
+              {% if not m.existe %}<option value="{{ m.role_id }}" selected>Cargo apagado</option>{% endif %}
+              {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == m.role_id }}>@{{ r.name }}</option>{% endfor %}
             </select>
-          </label>
-        </div>
-
-        <label style="display: block; margin-bottom: 10px;">
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Estoque (-1 = ilimitado)</span>
-          <input type="number" name="stock" value="-1" min="-1" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-        </label>
-
-        <label style="display: block; margin-bottom: 15px;">
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Descrição</span>
-          <input type="text" name="description" required placeholder="Descrição curta que aparece na loja" style="width: 100%; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-        </label>
-
-        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">
-          <i data-lucide="plus" style="width: 16px;"></i> Adicionar Item
-        </button>
-      </form>
-    </div>
-
-    <h4 style="margin: 20px 0 10px 0; font-size: 0.9rem; color: var(--text); text-transform: uppercase;">Itens na Loja</h4>
-    
-    {% if not items %}
-      <p style="color: var(--muted); text-align: center; padding: 20px;">Nenhum item na loja.</p>
-    {% else %}
-      <div class="shop-grid">
-        {% for item in items %}
-          <div class="shop-item">
-            <form method="POST" class="shop-item-delete" onsubmit="return confirm('Apagar este item?');">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="form_type" value="shop_delete">
-              <input type="hidden" name="item_id" value="{{ item.id }}">
-              <button type="submit" style="background: none; border: none; color: inherit; cursor: pointer; padding: 0;">
-                <i data-lucide="trash-2" style="width: 16px;"></i>
-              </button>
-            </form>
-
-            <div class="shop-item-icon">{{ item.icon }}</div>
-            <div class="shop-item-name">{{ item.name }}</div>
-            <div class="shop-item-desc">{{ item.description }}</div>
-            <div class="shop-item-price"><i data-lucide="coins" style="width: 14px; height: 14px;"></i> {{ "{:,}".format(item.price).replace(",", ".") }}</div>
-            {% set atual = item.role_id|string if item.role_id else "" %}
-            {% set estoque = item.stock if item.stock is not none else -1 %}
-            <div class="shop-item-meta">
-              {% if estoque < 0 %}Estoque ilimitado{% elif estoque == 0 %}Esgotado{% else %}{{ estoque }} em estoque{% endif %}
-              {% if atual %} · {% for r in roles if r.id == atual %}@{{ r.name }}{% else %}cargo indisponível{% endfor %}{% endif %}
-            </div>
-
-            <details class="shop-edit">
-              <summary>Editar item</summary>
-              <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="form_type" value="shop_update">
-                <input type="hidden" name="item_id" value="{{ item.id }}">
-                <label><span>Nome</span><input type="text" name="name" value="{{ item.name }}" maxlength="50" required></label>
-                <label><span>Preço</span><input type="number" name="price" value="{{ item.price }}" min="1" required></label>
-                <label><span>Estoque (-1 = ilimitado)</span><input type="number" name="stock" value="{{ estoque }}" min="-1" required></label>
-                <label><span>Ícone (Emoji)</span><input type="text" name="icon" value="{{ item.icon or '📦' }}" maxlength="8"></label>
-                <label class="wide"><span>Cargo entregue</span>
-                  <select name="role_id">
-                    <option value="">Nenhum (Só item)</option>
-                    {% for r in roles %}
-                      <option value="{{ r.id }}" {% if r.id == atual %}selected{% endif %}>@{{ r.name }}</option>
-                    {% endfor %}
-                    {% if atual and atual not in roles|map(attribute="id") %}
-                      <option value="{{ atual }}" selected>Cargo atual (indisponível)</option>
-                    {% endif %}
-                  </select>
-                </label>
-                <label class="wide"><span>Descrição</span><input type="text" name="description" value="{{ item.description or '' }}" maxlength="100"></label>
-                <button type="submit" class="btn btn-primary wide" style="padding: 10px;">Salvar alterações</button>
-              </form>
-            </details>
+            <input class="ec-in" style="max-width:90px" type="number" name="mult_value" min="1.01" max="{{ max_mult }}" step="0.01" value="{{ m.value }}" aria-label="Multiplicador">
+            <button type="button" class="btn btn-ghost ec-btn-sm" onclick="this.parentElement.remove()" aria-label="Remover"><i data-lucide="x"></i></button>
           </div>
-        {% endfor %}
-      </div>
-    {% endif %}
+          {% endfor %}
+        </div>
+        <template id="mult-modelo">
+          <div class="ec-inline mult-row">
+            <select class="ec-in" name="mult_role">
+              <option value="">Escolha um cargo</option>
+              {% for r in roles %}<option value="{{ r.id }}">@{{ r.name }}</option>{% endfor %}
+            </select>
+            <input class="ec-in" style="max-width:90px" type="number" name="mult_value" min="1.01" max="{{ max_mult }}" step="0.01" value="2" aria-label="Multiplicador">
+            <button type="button" class="btn btn-ghost ec-btn-sm" onclick="this.parentElement.remove()" aria-label="Remover"><i data-lucide="x"></i></button>
+          </div>
+        </template>
+        <button type="button" class="btn btn-ghost ec-btn-sm" style="margin-top:10px" id="mult-add"><i data-lucide="plus"></i> Adicionar cargo</button>
+        <p class="ec-note">Exemplo: 2 = o dobro, 1,5 = metade a mais. Máximo {{ max_mult }}x.</p>
+      </section>
+
+      <section class="ec-box">
+        <h3><i data-lucide="globe"></i> Página pública</h3>
+        <p class="ec-sub">Mostra no site o ranking de quem tem mais moedas e os itens da loja, para qualquer pessoa com o link.</p>
+        <label class="ec-check">
+          <input type="checkbox" name="economy_public" value="true" {{ 'checked' if config.get('economy_public') }}>
+          <span><strong>Publicar a economia deste servidor</strong>
+            <small>Endereço: poinbot.xyz/servidor/{{ guild.id }}/economia</small></span>
+        </label>
+      </section>
+    </div>
   </div>
-</div>
+
+  <div class="ec-actions" style="justify-content:flex-start">
+    <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Salvar</button>
+  </div>
+</form>
+
+<script>
+(() => {
+  const n = id => Math.max(0, parseInt(document.getElementById(id).value, 10) || 0);
+  const fmt = v => v.toLocaleString('pt-BR');
+  const sym = {{ sym | tojson }};
+
+  function exemploStreak() {
+    const base = n('f-daily'), pct = n('f-streak'), max = n('f-streak-max');
+    const el = document.getElementById('streak-exemplo');
+    if (!pct || !max) { el.textContent = 'Sem bônus de sequência.'; return; }
+    const dias = [1, 2, 3, 7];
+    const partes = dias.map(d => `dia ${d}: ${fmt(base + Math.floor(base * Math.min(max, pct * (d - 1)) / 100))}`);
+    const ate = Math.ceil(max / pct) + 1;
+    el.textContent = `${partes.join(' · ')} ${sym}. O bônus para de crescer no dia ${ate}.`;
+  }
+  function exemploNivel() {
+    const v = n('f-nivel');
+    document.getElementById('nivel-exemplo').textContent = v
+      ? `Ao chegar no nível 10, ganha ${fmt(v * 10)} ${sym}. No nível 30, ${fmt(v * 30)} ${sym}.`
+      : 'Multiplicado pelo nível alcançado. 0 desliga.';
+  }
+  ['f-daily', 'f-streak', 'f-streak-max'].forEach(id => document.getElementById(id).addEventListener('input', exemploStreak));
+  document.getElementById('f-nivel').addEventListener('input', exemploNivel);
+  exemploStreak(); exemploNivel();
+
+  document.getElementById('mult-add').addEventListener('click', () => {
+    const lista = document.getElementById('mult-lista');
+    if (lista.querySelectorAll('.mult-row').length >= 10) return;
+    lista.appendChild(document.getElementById('mult-modelo').content.cloneNode(true));
+    if (window.lucide) lucide.createIcons();
+  });
+})();
+</script>
 {% endblock %}

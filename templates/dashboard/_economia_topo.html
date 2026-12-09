@@ -1,0 +1,73 @@
+{# Abas e estilos comuns das páginas de economia do painel #}
+{% set _eb = '/dashboard/' ~ guild.id ~ '/economy' %}
+<style>
+  .ec-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .ec-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .92rem; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .ec-tabs a:hover { color: var(--text); }
+  .ec-tabs a.on { color: var(--text); border-bottom-color: var(--primary); }
+  .ec-tabs svg { width: 16px; height: 16px; }
+  .ec-tabs .ec-tabs-end { margin-left: auto; }
+
+  .ec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; align-items: start; }
+  .ec-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
+  .ec-box + .ec-box { margin-top: 0; }
+  .ec-box h3 { margin: 0 0 4px; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; }
+  .ec-box h3 svg { width: 18px; height: 18px; color: var(--primary); }
+  .ec-box > p.ec-sub { margin: 0 0 16px; color: var(--muted); font-size: .85rem; line-height: 1.45; }
+  .ec-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+  .ec-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
+  .ec-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .ec-field.wide { grid-column: 1 / -1; }
+  .ec-field > span { font-size: .78rem; color: var(--muted); font-weight: 700; }
+  .ec-field small { color: var(--muted); font-size: .75rem; line-height: 1.4; }
+  .ec-in { width: 100%; box-sizing: border-box; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); padding: 9px 11px; border-radius: 8px; font: inherit; font-size: .92rem; }
+  .ec-in:focus { outline: none; border-color: var(--primary); }
+  textarea.ec-in { resize: vertical; min-height: 110px; line-height: 1.45; }
+  .ec-inline { display: flex; gap: 8px; align-items: center; }
+  .ec-inline > .ec-in { flex: 1; min-width: 0; }
+
+  .ec-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+  .ec-check input { width: 18px; height: 18px; accent-color: var(--primary); margin-top: 2px; flex-shrink: 0; }
+  .ec-check strong { display: block; font-size: .92rem; }
+  .ec-check small { color: var(--muted); font-size: .8rem; }
+
+  .ec-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .ec-note { font-size: .8rem; color: var(--muted); margin: 10px 0 0; line-height: 1.45; }
+  .ec-note code, .ec-sub code { background: var(--bg-1); border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; color: var(--text); font-size: .78rem; }
+
+  .ec-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ec-stat { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .ec-stat span { display: block; font-size: .78rem; color: var(--muted); font-weight: 700; }
+  .ec-stat strong { display: block; font-size: 1.35rem; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .ec-table-wrap { overflow-x: auto; }
+  .ec-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .ec-table th { text-align: left; font-size: .75rem; color: var(--muted); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .ec-table td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .ec-table tr:last-child td { border-bottom: none; }
+  .ec-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ec-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ec-user img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
+  .ec-user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ec-pos { color: #4ade80; }
+  .ec-neg { color: var(--danger, #f87171); }
+  .ec-muted { color: var(--muted); }
+  .ec-empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+
+  .ec-btn-sm { padding: 7px 12px; font-size: .82rem; }
+  .ec-danger { border: 1px solid rgba(248, 113, 113, .35); }
+  .ec-danger h3 svg { color: var(--danger, #f87171); }
+  .ec-btn-danger { background: transparent; color: var(--danger, #f87171); border: 1px solid rgba(248, 113, 113, .5); }
+  .ec-btn-danger:hover { background: rgba(248, 113, 113, .1); }
+</style>
+
+<nav class="ec-tabs" aria-label="Economia">
+  <a href="{{ _eb }}" class="{{ 'on' if aba == 'config' }}"><i data-lucide="sliders-horizontal"></i> Ganhos</a>
+  <a href="{{ _eb }}/loja" class="{{ 'on' if aba == 'loja' }}"><i data-lucide="shopping-cart"></i> Loja</a>
+  <a href="{{ _eb }}/membros" class="{{ 'on' if aba == 'membros' }}"><i data-lucide="users"></i> Membros</a>
+  <a href="{{ _eb }}/extrato" class="{{ 'on' if aba == 'extrato' }}"><i data-lucide="receipt-text"></i> Extrato</a>
+  {% if config.get('economy_public') %}
+  <a class="ec-tabs-end" href="/servidor/{{ guild.id }}/economia" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Página pública</a>
+  {% endif %}
+</nav>

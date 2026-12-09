@@ -147,6 +147,15 @@
     width: 90%; text-align: center;
   }
 
+  .wallet-box { margin: 10px 0 0; text-align: left; }
+  .wallet-box h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,0.5); margin: 0 0 8px; font-weight: 700; }
+  .wallet-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 6px; color: #fff; text-decoration: none; font-size: 0.9rem; }
+  .wallet-row img, .wallet-row .wl { width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0; }
+  .wallet-row .wl { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.1); font-size: .75rem; font-weight: 700; }
+  .wallet-row .wl-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wallet-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wallet-row:hover { border-color: rgba(255,255,255,0.25); }
+
   .social-btn { 
     display: flex; align-items: center; justify-content: flex-start; gap: 12px; 
     width: 100%; padding: 14px 20px; margin-bottom: 12px; border-radius: 12px; 
@@ -272,6 +281,19 @@
         
       {% endif %}
     </div>
+
+    {% if carteiras %}
+      <div class="wallet-box">
+        <h2>Carteira</h2>
+        {% for c in carteiras %}
+          <a class="wallet-row" href="/servidor/{{ c.id }}/economia">
+            {% if c.icon_url %}<img src="{{ c.icon_url }}" alt="">{% else %}<span class="wl">{{ c.name[0] | upper }}</span>{% endif %}
+            <span class="wl-nome">{{ c.name }}</span>
+            <b>{{ "{:,}".format(c.balance).replace(",", ".") }} {{ c.symbol }}</b>
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
 
     {% if perfil.get('show_view_counter', True) %}
       <div style="margin-top: 25px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 0.75rem; color: rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; gap: 6px;">

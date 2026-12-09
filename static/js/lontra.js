@@ -20,7 +20,7 @@
     { p: "Como crio itens na loja?", k: ["loja", "item", "vender", "comprar item", "shop"], pg: ["economy", "overview"],
       r: "Em <b>Economia & Loja</b>, em Adicionar Novo Item. Os membros compram com <code>/loja</code> e veem o que têm com <code>/inventario</code>.", l: ["Abrir a loja", "/economy"] },
     { p: "Como se ganha moeda?", k: ["moeda", "daily", "trabalhar", "economia", "saldo", "pagar", "dinheiro"], pg: ["economy"],
-      r: "Com <code>/daily</code> e <code>/trabalhar</code>. <code>/saldo</code> mostra quanto você tem e <code>/pagar</code> transfere (com taxa de 5%).", l: ["Ajustar valores", "/economy"] },
+      r: "Com <code>/daily</code> (com bônus por dias seguidos) e <code>/trabalhar</code>. Dá para dar moedas também ao subir de nível e por tempo em call. <code>/pagar</code> transfere, com a taxa que você escolher.", l: ["Ajustar valores", "/economy"] },
     { p: "Como bloqueio links e spam?", k: ["link", "spam", "automod", "palavra", "palavrao", "filtro", "raid", "phishing"], pg: ["automod", "overview"],
       r: "No <b>AutoMod</b> você liga cada filtro, cadastra palavras proibidas, define punições e escolhe quem fica isento.", l: ["Abrir AutoMod", "/automod"] },
     { p: "Quem pode moderar?", k: ["moderar", "staff", "poinmod", "banir", "expulsar", "advert", "punicao", "silenciar"], pg: ["moderation"],

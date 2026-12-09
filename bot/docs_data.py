@@ -155,35 +155,51 @@ Mostra o histórico de ações de moderação que um staff aplicou.
 O Poin possui um sistema de economia completo para recompensar a atividade e o engajamento dos seus membros!
 
 ### /saldo
-Verifica quantas moedas você tem no servidor.
+Verifica quantas moedas você tem no servidor, a sua sequência do daily e o multiplicador do seu cargo.
 
 ### /daily
-Resgata a sua recompensa diária de moedas. O valor e o tempo de recarga (cooldown) são configuráveis pelos administradores.
+Resgata a recompensa diária. Quem resgata vários dias seguidos ganha um bônus que cresce a cada dia (por padrão +10% por dia, até +100%). Se pular um dia, a sequência volta para 1.
 
 ### /trabalhar
-Envia seu personagem para trabalhar e ganhar moedas. Possui um tempo de espera (cooldown) entre um trabalho e outro.
+Trabalha e ganha um valor sorteado entre o mínimo e o máximo que o servidor definiu. As frases do trabalho também podem ser personalizadas.
 
 ### /pagar
-Transfere moedas para outro membro. **Atenção:** O bot cobra uma taxa de 5% por transferência (dreno econômico).
+Transfere moedas para outro membro. O servidor define a taxa (padrão 5%; pode ser 0).
 
 | Argumento | Tipo | Obrigatório | Descrição |
 | :--- | :--- | :---: | :--- |
 | `membro` | Membro | ✅ | Quem vai receber. |
 | `valor` | Número | ✅ | Quantidade de moedas a enviar. |
 
+### Moedas pela atividade
+O servidor pode dar moedas ao subir de nível (valor × nível alcançado) e por minuto em call (segue as regras do XP por voz). Cargos podem ter multiplicador: quem tem o cargo ganha mais em tudo isso. Se a pessoa tiver mais de um, vale o maior.
+
 ---
 
 ### 🛒 Loja do Servidor
-Os administradores podem configurar uma loja personalizada via **Dashboard Web**.
+Os administradores montam a loja pelo **Dashboard Web**. Cada item pode:
 
-- **/loja** — Abre o menu interativo da loja. Os membros podem gastar moedas para comprar cargos, itens e vantagens.
-- **/inventario** — Veja todos os itens que você já comprou no servidor.
+- entregar um cargo para sempre ou por um tempo (o bot tira sozinho quando vence; comprar de novo soma o tempo);
+- pedir um nível mínimo;
+- ter limite de compras por pessoa e estoque;
+- entrar em promoção com data de início e fim;
+- avisar a staff num canal quando alguém compra (bom para itens entregues à mão).
+
+- **/loja** — Abre o menu da loja.
+- **/inventario** — Mostra o que você comprou e quando cada cargo temporário vence.
 
 ---
 
-### Gráficos de Economia
-Acompanhe a inflação, os membros mais ricos e o fluxo de moedas do seu servidor através dos gráficos interativos no **Dashboard Web**.
-        """,
+### Painel da economia
+No **Dashboard Web**, em Economia & Loja:
+
+- **Ganhos:** valores do daily, trabalho, taxa, moedas por nível e por call, multiplicadores.
+- **Membros:** busca, saldo de cada um, dar ou tirar moedas com motivo e zerar a economia.
+- **Extrato:** gráfico de moedas que entraram e saíram nos últimos 30 dias e todas as transações, com filtro por membro e tipo.
+
+### Página pública
+O servidor pode publicar a economia em `poinbot.xyz/servidor/<id>/economia`, com o ranking de quem tem mais moedas e os itens da loja. Cada membro escolhe se mostra a própria carteira no perfil público.
+""",
     },
     "niveis-xp": {
         "title": "Níveis, XP & Perfil",

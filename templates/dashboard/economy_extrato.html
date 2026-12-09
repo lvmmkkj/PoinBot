@@ -1,0 +1,110 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+{% include "dashboard/_economia_topo.html" %}
+{% set sym = config.get('currency_symbol') or '🪙' %}
+{% macro n(v) %}{{ "{:,}".format(v or 0).replace(",", ".") }}{% endmacro %}
+<style>
+  .fx-legend { display: flex; gap: 16px; font-size: .8rem; color: var(--muted); margin: 0 0 12px; flex-wrap: wrap; }
+  .fx-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .fx-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .fx-in { background: var(--primary); }
+  .fx-out { background: #8b6b55; }
+  .fx-chart { display: flex; align-items: flex-end; gap: 3px; height: 160px; border-bottom: 1px solid var(--border); }
+  .fx-day { flex: 1; display: flex; align-items: flex-end; gap: 1px; height: 100%; min-width: 0; }
+  .fx-day:hover { background: rgba(255, 255, 255, .03); }
+  .fx-day b { flex: 1; display: block; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .fx-labels { display: flex; gap: 3px; margin-top: 6px; }
+  .fx-labels span { flex: 1; font-size: .68rem; color: var(--muted); text-align: center; min-width: 0; overflow: visible; white-space: nowrap; }
+  .fx-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .fx-filtros .ec-in { width: auto; }
+  .fx-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .85rem; }
+  .fx-chip img { width: 20px; height: 20px; border-radius: 50%; }
+  .fx-chip a { color: var(--muted); display: inline-flex; }
+  .fx-pager { display: flex; justify-content: space-between; margin-top: 14px; }
+  @media (max-width: 760px) {
+    .fx-table, .fx-table tbody { display: block; }
+    .fx-table thead { display: none; }
+    .fx-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "membro valor" "tipo data" "det det"; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .fx-table td { border: none; padding: 0; }
+    .fx-table td.fx-membro { grid-area: membro; }
+    .fx-table td.fx-valor { grid-area: valor; }
+    .fx-table td.fx-tipo { grid-area: tipo; font-size: .82rem; }
+    .fx-table td.fx-data { grid-area: data; font-size: .78rem; text-align: right; }
+    .fx-table td.fx-det { grid-area: det; font-size: .8rem; }
+    .fx-table td.fx-det:empty { display: none; }
+  }
+</style>
+
+<div class="ec-stats">
+  <div class="ec-stat"><span>Entraram (30 dias)</span><strong>{{ n(total_entrou) }} {{ sym }}</strong></div>
+  <div class="ec-stat"><span>Saíram (30 dias)</span><strong>{{ n(total_saiu) }} {{ sym }}</strong></div>
+  <div class="ec-stat"><span>Saldo do período</span><strong class="{{ 'ec-pos' if total_entrou >= total_saiu else 'ec-neg' }}">{{ '+' if total_entrou >= total_saiu else '−' }}{{ n((total_entrou - total_saiu) | abs) }} {{ sym }}</strong></div>
+</div>
+
+<section class="ec-box" style="margin-bottom:20px">
+  <h3><i data-lucide="chart-column"></i> Moedas por dia</h3>
+  <p class="ec-sub">Entraram = daily, trabalho, nível, call e moedas dadas pela staff. Saíram = compras na loja, taxas do /pagar e moedas tiradas pela staff. Transferências entre membros não contam, porque só mudam de mão.</p>
+  {% if grafico %}
+  <div class="fx-legend"><span><i class="fx-in"></i> Entraram</span><span><i class="fx-out"></i> Saíram</span></div>
+  <div class="fx-chart" role="img" aria-label="Moedas que entraram e saíram nos últimos 30 dias">
+    {% for g in grafico %}
+    <div class="fx-day" title="{{ g.dia }}: +{{ n(g.entrou) }} / −{{ n(g.saiu) }}">
+      <b class="fx-in" style="height: {{ g.h_entrou }}%"></b>
+      <b class="fx-out" style="height: {{ g.h_saiu }}%"></b>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="fx-labels" aria-hidden="true">
+    {% for g in grafico %}<span>{{ g.dia if loop.index0 % 5 == 0 or loop.last else '' }}</span>{% endfor %}
+  </div>
+  {% else %}
+  <div class="ec-empty">Sem dados para o gráfico.</div>
+  {% endif %}
+</section>
+
+<section class="ec-box">
+  <h3 style="margin-bottom:12px"><i data-lucide="receipt-text"></i> Transações</h3>
+  <form method="GET" class="fx-filtros">
+    {% if membro %}
+      <input type="hidden" name="membro" value="{{ membro }}">
+      <span class="fx-chip">
+        {% if filtro_membro %}<img src="{{ filtro_membro.avatar_url }}" alt="">{{ filtro_membro.name }}{% else %}Usuário {{ membro }}{% endif %}
+        <a href="?tipo={{ tipo }}" aria-label="Tirar filtro de membro"><i data-lucide="x" style="width:14px;height:14px"></i></a>
+      </span>
+    {% endif %}
+    <select class="ec-in" name="tipo" onchange="this.form.submit()" aria-label="Tipo">
+      {% for valor, rotulo in filtros_tipo %}<option value="{{ valor }}" {{ 'selected' if valor == tipo }}>{{ rotulo }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-ghost ec-btn-sm">Filtrar</button></noscript>
+    {% if not membro %}<span class="ec-muted" style="font-size:.8rem">Para ver um membro só, clique no nome dele aqui ou na aba Membros.</span>{% endif %}
+  </form>
+
+  {% if not linhas %}
+    <div class="ec-empty">Nenhuma transação {{ 'com esses filtros' if membro or tipo else 'ainda' }}.</div>
+  {% else %}
+  <div class="ec-table-wrap">
+    <table class="ec-table fx-table">
+      <thead><tr><th>Quando</th><th>Membro</th><th>Tipo</th><th>Detalhes</th><th class="num">Valor</th></tr></thead>
+      <tbody>
+      {% for t in linhas %}
+        <tr>
+          <td class="ec-muted fx-data" style="white-space:nowrap">{{ t.data }}</td>
+          <td class="fx-membro"><a class="ec-user" href="?membro={{ t.membro.id }}&tipo={{ tipo }}" style="color:inherit;text-decoration:none">
+            <img src="{{ t.membro.avatar_url }}" alt="" loading="lazy" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'"><span>{{ t.membro.name }}</span></a></td>
+          <td class="fx-tipo">{{ t.tipo }}</td>
+          <td class="ec-muted fx-det">{{ t.detalhe or '' }}</td>
+          <td class="num fx-valor {{ 'ec-pos' if t.amount > 0 else 'ec-neg' if t.amount < 0 else 'ec-muted' }}">{{ '+' if t.amount > 0 else '−' if t.amount < 0 else '' }}{{ n(t.amount | abs) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="fx-pager">
+    {% set qs = ('membro=' ~ membro ~ '&' if membro else '') ~ ('tipo=' ~ tipo ~ '&' if tipo else '') %}
+    {% if pagina > 1 %}<a class="btn btn-ghost ec-btn-sm" href="?{{ qs }}p={{ pagina - 1 }}"><i data-lucide="chevron-left"></i> Mais recentes</a>{% else %}<span></span>{% endif %}
+    {% if tem_mais %}<a class="btn btn-ghost ec-btn-sm" href="?{{ qs }}p={{ pagina + 1 }}">Mais antigas <i data-lucide="chevron-right"></i></a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

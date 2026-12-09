@@ -261,19 +261,19 @@ DETALHES: dict[str, dict] = {
     },
     "saldo": {
         "resumo": "Verifica seu saldo atual de moedas.",
-        "explicacao": "Mostra quantas moedas você tem no servidor.",
+        "explicacao": "Mostra quantas moedas você tem no servidor, sua sequência do daily e o multiplicador do seu cargo.",
         "args": [],
         "exemplos": [{"cmd": "/saldo", "desc": "Vê o seu saldo."}],
     },
     "daily": {
         "resumo": "Resgata sua recompensa diária.",
-        "explicacao": "Você pode resgatar uma quantia fixa de moedas a cada 24 horas.",
+        "explicacao": "Resgata moedas uma vez por período (24h por padrão). Dias seguidos aumentam o bônus de sequência; pular um dia reinicia a contagem.",
         "args": [],
         "exemplos": [{"cmd": "/daily", "desc": "Pega a recompensa de hoje."}],
     },
     "loja": {
         "resumo": "Abre a loja de itens do servidor.",
-        "explicacao": "Exibe um menu com os itens disponíveis. Alguns podem entregar cargos automaticamente.",
+        "explicacao": "Exibe um menu com os itens disponíveis. Itens podem entregar cargos (permanentes ou temporários), pedir nível mínimo, ter limite por pessoa e estar em promoção.",
         "args": [],
         "exemplos": [{"cmd": "/loja", "desc": "Abre a loja."}],
     },

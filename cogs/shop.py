@@ -1,14 +1,15 @@
 # cogs/shop.py
-"""Loja da economia — entrega de cargo correta e erros logados."""
+"""Loja da economia: cargos (permanentes ou temporários), limites, promoções e avisos."""
 import logging
 import re
-from datetime import datetime
 
 import discord
 from discord import app_commands, ui
-from discord.ext import commands
+from discord.ext import commands, tasks
 
-from shared.shop_service import ShopService
+from shared.shop_service import (
+    ShopService, fmt_duracao, ler_data, preco_atual, promocao_ativa,
+)
 from shared.economy_service import EconomyService
 from shared.emoji import emoji_valido
 from utils import components as comp, embeds
@@ -34,12 +35,48 @@ def _int(value, default: int) -> int:
         return default
 
 
+def _ts(valor, estilo: str = "R") -> str:
+    dt = ler_data(valor)
+    return f"<t:{int(dt.timestamp())}:{estilo}>" if dt else ""
+
+
+def _detalhes_item(item: dict) -> list[str]:
+    """Regras do item em frases curtas (para o menu e a mensagem da compra)."""
+    partes = []
+    stock = _int(item.get("stock"), -1)
+    if stock == 0:
+        partes.append("Esgotado")
+    elif stock > 0:
+        partes.append(f"{stock} em estoque")
+    duracao = fmt_duracao(item.get("duration_hours"))
+    if duracao:
+        partes.append(f"Dura {duracao}")
+    nivel = _int(item.get("min_level"), 0)
+    if nivel > 0:
+        partes.append(f"Nível {nivel}+")
+    limite = _int(item.get("per_user_limit"), 0)
+    if limite > 0:
+        partes.append(f"Máx. {limite} por pessoa")
+    return partes
+
+
+ERROS_COMPRA = {
+    "insufficient_balance": "Você não tem moedas suficientes.",
+    "out_of_stock": "Este item está esgotado.",
+    "not_found": "Este item não existe mais.",
+}
+
+
 class ShopCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
         self.service = ShopService(bot)
         self.econ = EconomyService(bot)
+        self.retirar_cargos.start()
+
+    def cog_unload(self):
+        self.retirar_cargos.cancel()
 
     @app_commands.command(name="loja", description="Abre a loja de itens do servidor.")
     @app_commands.guild_only()
@@ -67,24 +104,24 @@ class ShopCog(commands.Cog):
         cfg = await self.econ.get_config(interaction.guild_id)
         sym = cfg.get("currency_symbol", "🪙")
 
+        items.sort(key=preco_atual)
         items_by_id = {str(i["id"]): i for i in items}
         options = []
+        promocoes = 0
         for item in items[:25]:
-            stock = _int(item.get("stock"), -1)
-            if stock == 0:
-                stock_txt = "❌ ESGOTADO"
-            elif stock < 0:
-                stock_txt = "Ilimitado"
-            else:
-                stock_txt = f"{stock} em estoque"
-
-            preco = _int(item.get("price"), 0)
+            preco = preco_atual(item)
+            em_promo = promocao_ativa(item)
+            promocoes += em_promo
             label = f"{item.get('name') or 'Item'} — {preco:,} {sym}"
-            descricao = str(item.get("description") or "").strip()[:60]
+            if em_promo:
+                label += f" (era {_int(item.get('price'), 0):,})"
+            detalhes = _detalhes_item(item) or ["Ilimitado"]
+            descricao = str(item.get("description") or "").strip()[:50]
+            texto = " · ".join(([descricao] if descricao else []) + detalhes)
             options.append(discord.SelectOption(
                 label=label[:100],
                 value=str(item["id"]),
-                description=(f"{descricao} | {stock_txt}" if descricao else stock_txt)[:100],
+                description=texto[:100],
                 emoji=_safe_emoji(item.get("icon")) or "📦",
             ))
 
@@ -99,78 +136,31 @@ class ShopCog(commands.Cog):
                 )
             # Compra + entrega de cargo podem passar de 3s: confirma a interação antes
             await select_interaction.response.defer(ephemeral=True, thinking=True)
-
-            try:
-                res = await self.service.buy_item(
-                    select_interaction.user.id,
-                    select_interaction.guild_id,
-                    int(item_id),
-                )
-            except Exception as e:
-                logger.exception(
-                    "Cog: Shop | _buy_callback | User: %s | Item: %s | %s",
-                    select_interaction.user.id, item_id, e,
-                )
-                return await select_interaction.followup.send(
-                    embed=embeds.error("Erro ao processar compra."), ephemeral=True,
-                )
-
-            if not res.get("ok"):
-                err = res.get("error")
-                msg = (
-                    "❌ Você não tem moedas suficientes!" if err == "insufficient_balance"
-                    else "❌ Este item está esgotado!" if err == "out_of_stock"
-                    else "❌ Ocorreu um erro."
-                )
-                return await select_interaction.followup.send(
-                    embed=embeds.error(msg), ephemeral=True,
-                )
-
-            aviso_cargo = ""
-            role_id = _int(item.get("role_id"), 0)
-            if role_id and select_interaction.guild:
-                role = select_interaction.guild.get_role(role_id)
-                membro = select_interaction.user
-                if role and isinstance(membro, discord.Member) and role not in membro.roles:
-                    try:
-                        await membro.add_roles(role, reason="Compra na loja")
-                        aviso_cargo = f"\n🎁 Você recebeu o cargo {role.mention}!"
-                    except discord.HTTPException as e:
-                        logger.warning(
-                            "Cog: Shop | add_roles | Role: %s | User: %s | %s",
-                            role.id, membro.id, e,
-                        )
-                        aviso_cargo = (
-                            "\n⚠️ Não consegui entregar o cargo deste item (meu cargo precisa "
-                            "estar acima dele). Avise a staff do servidor."
-                        )
-
-            new_balance = int(res.get("new_balance", 0))
-            c = comp.container(accent=embeds.SUCCESS)
-            c.add_item(comp.text("## ✅ Compra Realizada!"))
-            c.add_item(comp.section(
-                f"Você comprou **{item.get('name') or 'Item'}**!{aviso_cargo}\n\n"
-                f"*Saldo atual:* **{new_balance:,}** {sym}",
-                accessory=comp.thumb(select_interaction.user.display_avatar.url),
-            ))
-            view_sucesso = ui.LayoutView(timeout=None)
-            view_sucesso.add_item(c)
-            await select_interaction.followup.send(view=view_sucesso, ephemeral=True)
+            await self._comprar(select_interaction, item, sym)
 
         select.callback = _buy_callback
 
-        c = comp.container(accent=embeds.PRIMARY)
-        c.add_item(comp.section(
+        cabecalho = (
             f"## 🛒 Loja do Servidor\n"
             f"Seu saldo atual é **{balance:,}** {sym}.\n"
-            f"Escolha um item no menu abaixo para comprar.",
+            f"Escolha um item no menu abaixo para comprar."
+        )
+        if promocoes:
+            cabecalho += f"\n🏷️ **{promocoes}** item(ns) em promoção agora."
+
+        c = comp.container(accent=embeds.PRIMARY)
+        c.add_item(comp.section(
+            cabecalho,
             accessory=comp.thumb(
                 interaction.guild.icon.url if interaction.guild.icon
                 else interaction.user.display_avatar.url
             ),
         ))
         c.add_item(comp.separator())
-        c.add_item(comp.text("-# Os itens comprados vão para o seu inventário. Alguns entregam cargos automaticamente."))
+        c.add_item(comp.text(
+            "-# Os itens comprados vão para o seu inventário (/inventario). "
+            "Cargos temporários saem sozinhos quando o tempo acaba."
+        ))
 
         view = ui.LayoutView(timeout=180)
         view.add_item(c)
@@ -191,6 +181,98 @@ class ShopCog(commands.Cog):
                 )
                 opcao.emoji = "📦"
         await interaction.followup.send(view=view)
+
+    async def _comprar(self, inter: discord.Interaction, item: dict, sym: str):
+        try:
+            res = await self.service.buy_item(inter.user.id, inter.guild_id, int(item["id"]))
+        except Exception as e:
+            logger.exception(
+                "Cog: Shop | compra | User: %s | Item: %s | %s",
+                inter.user.id, item.get("id"), e,
+            )
+            return await inter.followup.send(
+                embed=embeds.error("Erro ao processar compra."), ephemeral=True,
+            )
+
+        if not res.get("ok"):
+            err = res.get("error")
+            if err == "level_too_low":
+                msg = (f"Este item pede nível **{res.get('min_level')}**. "
+                       f"Você está no nível **{res.get('level', 0)}**.")
+            elif err == "limit_reached":
+                msg = f"Você já comprou este item o máximo de vezes permitido ({res.get('limit')})."
+            elif err == "insufficient_balance" and res.get("price") is not None:
+                msg = f"Você não tem moedas suficientes. O item custa **{int(res['price']):,}** {sym}."
+            else:
+                msg = ERROS_COMPRA.get(err, "Ocorreu um erro.")
+            return await inter.followup.send(embed=embeds.error(f"❌ {msg}"), ephemeral=True)
+
+        expira = res.get("expires_at")
+        aviso_cargo = ""
+        role_id = _int(item.get("role_id"), 0)
+        if role_id and inter.guild:
+            role = inter.guild.get_role(role_id)
+            membro = inter.user
+            if role and isinstance(membro, discord.Member):
+                if role in membro.roles:
+                    if expira and res.get("renewed"):
+                        aviso_cargo = f"\n⏳ Tempo somado: o cargo {role.mention} agora vale até {_ts(expira, 'f')}."
+                    elif expira:
+                        # Cargo dado antes pela staff: não some quando a compra vencer
+                        try:
+                            await self.service.keep_role_on_expiry(inter.user.id, inter.guild_id, int(item["id"]))
+                        except Exception as e:
+                            logger.warning("Cog: Shop | keep_role | %s", e)
+                        aviso_cargo = f"\nVocê já tinha o cargo {role.mention}, então ele continua com você."
+                else:
+                    try:
+                        await membro.add_roles(role, reason="Compra na loja")
+                        aviso_cargo = f"\n🎁 Você recebeu o cargo {role.mention}!"
+                        if expira:
+                            aviso_cargo += f"\n⏳ Ele sai {_ts(expira)} ({_ts(expira, 'f')})."
+                    except discord.HTTPException as e:
+                        logger.warning(
+                            "Cog: Shop | add_roles | Role: %s | User: %s | %s",
+                            role.id, membro.id, e,
+                        )
+                        aviso_cargo = (
+                            "\n⚠️ Não consegui entregar o cargo deste item (meu cargo precisa "
+                            "estar acima dele). Avise a staff do servidor."
+                        )
+
+        await self._avisar_staff(inter, item, res, sym)
+
+        new_balance = int(res.get("new_balance", 0))
+        preco = int(res.get("price") or 0)
+        c = comp.container(accent=embeds.SUCCESS)
+        c.add_item(comp.text("## ✅ Compra Realizada!"))
+        c.add_item(comp.section(
+            f"Você comprou **{item.get('name') or 'Item'}** por **{preco:,}** {sym}.{aviso_cargo}\n\n"
+            f"*Saldo atual:* **{new_balance:,}** {sym}",
+            accessory=comp.thumb(inter.user.display_avatar.url),
+        ))
+        view_sucesso = ui.LayoutView(timeout=None)
+        view_sucesso.add_item(c)
+        await inter.followup.send(view=view_sucesso, ephemeral=True)
+
+    async def _avisar_staff(self, inter: discord.Interaction, item: dict, res: dict, sym: str):
+        canal_id = _int(res.get("notify_channel_id") or item.get("notify_channel_id"), 0)
+        if not canal_id or not inter.guild:
+            return
+        canal = inter.guild.get_channel(canal_id)
+        if not isinstance(canal, discord.abc.Messageable):
+            return
+        try:
+            await canal.send(
+                f"🛒 {inter.user.mention} comprou **{item.get('icon') or '📦'} {item.get('name') or 'Item'}** "
+                f"por **{int(res.get('price') or 0):,}** {sym}.",
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.HTTPException as e:
+            logger.warning(
+                "Cog: Shop | aviso de compra | Guild: %s | Canal: %s | %s",
+                inter.guild_id, canal_id, e,
+            )
 
     @app_commands.command(name="inventario", description="Veja os itens que você comprou.")
     @app_commands.guild_only()
@@ -218,21 +300,59 @@ class ShopCog(commands.Cog):
         if len(inv) > 10:
             c.add_item(comp.text(f"-# Mostrando os 10 itens mais recentes de {len(inv)}."))
 
+        agora = discord.utils.utcnow()
         for entry in inv[:10]:
             item = entry.get("shop_items") or {}
-            try:
-                dt = datetime.fromisoformat(entry["bought_at"].replace("Z", "+00:00"))
-                date_txt = f"<t:{int(dt.timestamp())}:d>"
-            except Exception:
-                date_txt = "Data desconhecida"
-
-            c.add_item(comp.text(
-                f"**{item.get('icon', '📦')} {item.get('name', 'Item')}**\n> Comprado em {date_txt}"
-            ))
+            comprado = _ts(entry.get("bought_at"), "d") or "data desconhecida"
+            nome = item.get("name") or entry.get("item_name") or "Item"
+            linha = f"**{item.get('icon') or '📦'} {nome}**\n> Comprado em {comprado}"
+            expira = ler_data(entry.get("expires_at"))
+            if expira:
+                if entry.get("role_removed_at") or expira <= agora:
+                    linha += " · expirou"
+                else:
+                    linha += f" · expira {_ts(entry['expires_at'])}"
+            c.add_item(comp.text(linha))
 
         view = ui.LayoutView(timeout=None)
         view.add_item(c)
         await interaction.followup.send(view=view, ephemeral=True)
+
+    # ═══════════════════════════════════════════════════════
+    # Cargos temporários vencidos
+    # ═══════════════════════════════════════════════════════
+    @tasks.loop(minutes=5)
+    async def retirar_cargos(self):
+        vencidos = await self.service.get_expired_roles()
+        for entry in vencidos:
+            try:
+                await self._retirar(entry)
+            except Exception as e:
+                logger.warning(
+                    "Cog: Shop | retirar cargo | Inv: %s | %s", entry.get("id"), e,
+                )
+
+    async def _retirar(self, entry: dict):
+        role_id = _int(entry.get("role_id"), 0)
+        guild = self.bot.get_guild(_int(entry.get("guild_id"), 0))
+        if role_id and guild and not await self.service.has_active_role(
+            entry["user_id"], entry["guild_id"], entry["role_id"],
+        ):
+            role = guild.get_role(role_id)
+            membro = guild.get_member(_int(entry.get("user_id"), 0))
+            if role and membro and role in membro.roles:
+                try:
+                    await membro.remove_roles(role, reason="Cargo temporário da loja expirou")
+                except discord.Forbidden:
+                    logger.warning(
+                        "Cog: Shop | sem permissão para tirar cargo %s em %s", role_id, guild.id,
+                    )
+        # Sem servidor (bot saiu) ou sem cargo: marca para não tentar de novo
+        await self.service.mark_role_removed(entry["id"])
+
+    @retirar_cargos.before_loop
+    async def _antes_retirar(self):
+        await self.bot.wait_until_ready()
 
     async def cog_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
         original = getattr(error, "original", error)

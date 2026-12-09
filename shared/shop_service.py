@@ -2,8 +2,58 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
+
+
+def _agora() -> str:
+    """Agora em UTC sem o "+00:00" (o "+" atrapalha nos filtros da URL)."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ler_data(valor) -> datetime | None:
+    """ISO do Supabase -> datetime com fuso. Texto inválido vira None."""
+    if not valor:
+        return None
+    if isinstance(valor, datetime):
+        return valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+    try:
+        dt = datetime.fromisoformat(str(valor).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def promocao_ativa(item: dict, agora: datetime | None = None) -> bool:
+    if item.get("sale_price") is None:
+        return False
+    agora = agora or datetime.now(timezone.utc)
+    inicio, fim = ler_data(item.get("sale_starts_at")), ler_data(item.get("sale_ends_at"))
+    return (inicio is None or inicio <= agora) and (fim is None or fim > agora)
+
+
+def preco_atual(item: dict, agora: datetime | None = None) -> int:
+    """Preço cobrado agora (mesma regra do buy_shop_item_v2)."""
+    try:
+        if promocao_ativa(item, agora):
+            return int(item["sale_price"])
+        return int(item.get("price") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def fmt_duracao(horas) -> str:
+    try:
+        horas = int(horas or 0)
+    except (TypeError, ValueError):
+        return ""
+    if horas <= 0:
+        return ""
+    if horas % 24 == 0:
+        dias = horas // 24
+        return f"{dias} dia" + ("s" if dias > 1 else "")
+    return f"{horas} hora" + ("s" if horas > 1 else "")
 
 
 class ShopService:
@@ -28,9 +78,13 @@ class ShopService:
             return []
 
     async def buy_item(self, user_id: str, guild_id: str, item_id: int) -> dict:
-        """Compra um item. Retorna dict com `ok` e, se ok, `new_balance` e (opcional) `role_id`."""
+        """Compra um item (confere nível, limite e promoção no banco).
+
+        Retorna dict com `ok` e, se ok, `new_balance`, `price`, `role_id`,
+        `expires_at` (cargo temporário) e `notify_channel_id`.
+        """
         def _q():
-            res = self.supabase.rpc("buy_shop_item", {
+            res = self.supabase.rpc("buy_shop_item_v2", {
                 "p_user_id": str(user_id),
                 "p_guild_id": str(guild_id),
                 "p_item_id": int(item_id),
@@ -65,3 +119,62 @@ class ShopService:
                 user_id, guild_id, e,
             )
             return []
+
+    async def get_expired_roles(self, limite: int = 200) -> list[dict]:
+        """Compras de cargo temporário que venceram e ainda não foram retiradas."""
+        def _q():
+            res = (
+                self.supabase.table("user_inventory")
+                .select("id, user_id, guild_id, role_id, expires_at")
+                .lt("expires_at", _agora())
+                .is_("role_removed_at", "null")
+                .order("expires_at").limit(limite).execute()
+            )
+            return res.data or []
+
+        try:
+            return await self.db._run(_q)
+        except Exception as e:
+            logger.exception("[ShopService.get_expired_roles] %s", e)
+            return []
+
+    async def has_active_role(self, user_id: str, guild_id: str, role_id: str) -> bool:
+        """True se outra compra do mesmo cargo ainda vale (renovação ou compra permanente)."""
+        def _q():
+            res = (
+                self.supabase.table("user_inventory")
+                .select("id")
+                .eq("user_id", str(user_id)).eq("guild_id", str(guild_id))
+                .eq("role_id", str(role_id)).is_("role_removed_at", "null")
+                .or_(f"expires_at.is.null,expires_at.gt.{_agora()}")
+                .limit(1).execute()
+            )
+            return bool(res.data)
+
+        return await self.db._run(_q)
+
+    async def mark_role_removed(self, inventory_id: int) -> None:
+        def _q():
+            (
+                self.supabase.table("user_inventory")
+                .update({"role_removed_at": _agora()})
+                .eq("id", int(inventory_id)).execute()
+            )
+
+        await self.db._run(_q)
+
+    async def keep_role_on_expiry(self, user_id: str, guild_id: str, item_id: int) -> None:
+        """A pessoa já tinha o cargo antes da compra: o vencimento não deve tirá-lo."""
+        def _q():
+            res = (
+                self.supabase.table("user_inventory")
+                .select("id")
+                .eq("user_id", str(user_id)).eq("guild_id", str(guild_id))
+                .eq("item_id", int(item_id)).is_("role_removed_at", "null")
+                .order("bought_at", desc=True).limit(1).execute()
+            )
+            return res.data[0]["id"] if res.data else None
+
+        inv_id = await self.db._run(_q)
+        if inv_id:
+            await self.mark_role_removed(inv_id)

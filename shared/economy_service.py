@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import random
 
 from shared.cache import TTLCache
 
@@ -12,7 +13,69 @@ _config_cache = TTLCache(ttl=120, max_size=2000)
 DEFAULT_CONFIG = {
     "currency_symbol": "🪙", "daily_amount": 100, "work_amount": 75,
     "daily_cooldown_hours": 24, "work_cooldown_hours": 4,
+    "work_min": None, "work_max": None, "work_messages": [],
+    "daily_streak_pct": 10, "daily_streak_max_pct": 100,
+    "pay_fee_pct": 5, "level_up_coins": 0, "voice_coins_per_minute": 0,
+    "role_multipliers": {}, "economy_public": False,
 }
+
+FRASES_TRABALHO = [
+    "Você organizou a toca das lontras e ganhou {valor}.",
+    "Você pescou peixes para o jantar e vendeu o que sobrou por {valor}.",
+    "Você consertou a represa do rio e recebeu {valor}.",
+    "Você deu aula de natação para lontrinhas e ganhou {valor}.",
+    "Você entregou encomendas pela margem do rio e ganhou {valor}.",
+]
+
+MULT_MAX = 10.0
+
+
+def _int(valor, padrao: int) -> int:
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return padrao
+
+
+def multiplicador(cfg: dict, member) -> float:
+    """Maior multiplicador entre os cargos do membro (não acumula). Padrão 1x."""
+    regras = cfg.get("role_multipliers") or {}
+    if not isinstance(regras, dict) or member is None:
+        return 1.0
+    melhor = 1.0
+    for role in getattr(member, "roles", []) or []:
+        try:
+            m = float(regras.get(str(role.id), 0))
+        except (TypeError, ValueError):
+            continue
+        if m > melhor:
+            melhor = m
+    return min(melhor, MULT_MAX)
+
+
+def taxa_pagamento(cfg: dict) -> int:
+    """Percentual cobrado no /pagar (0 a 50)."""
+    return max(0, min(50, _int(cfg.get("pay_fee_pct"), 5)))
+
+
+def valor_trabalho(cfg: dict) -> int:
+    """Sorteia o pagamento do /trabalhar. Sem faixa definida, usa o valor fixo."""
+    fixo = max(0, _int(cfg.get("work_amount"), 75))
+    minimo, maximo = cfg.get("work_min"), cfg.get("work_max")
+    if minimo is None or maximo is None:
+        return fixo
+    minimo, maximo = max(0, _int(minimo, fixo)), max(0, _int(maximo, fixo))
+    if minimo > maximo:
+        minimo, maximo = maximo, minimo
+    return random.randint(minimo, maximo)
+
+
+def frase_trabalho(cfg: dict, valor_txt: str) -> str:
+    frases = [f for f in (cfg.get("work_messages") or []) if isinstance(f, str) and f.strip()]
+    frase = random.choice(frases or FRASES_TRABALHO)
+    if "{valor}" not in frase:
+        frase = f"{frase} (+{valor_txt})"
+    return frase.replace("{valor}", valor_txt)
 
 
 class EconomyService:
@@ -30,7 +93,8 @@ class EconomyService:
         def _q():
             res = self.supabase.table("guild_config") \
                 .select("*").eq("guild_id", str(guild_id)).execute()
-            return {**DEFAULT_CONFIG, **(res.data[0] if res.data else {})}
+            dados = {k: v for k, v in (res.data[0] if res.data else {}).items() if v is not None}
+            return {**DEFAULT_CONFIG, **dados}
 
         try:
             data = await self.db._run(_q)
@@ -42,8 +106,25 @@ class EconomyService:
             )
             return dict(DEFAULT_CONFIG)
 
-    def invalidate_config(self, guild_id: str) -> None:
+    @staticmethod
+    def invalidate_config(guild_id: str) -> None:
         _config_cache.invalidate(f"econf:{guild_id}")
+
+    async def get_wallet(self, user_id: str, guild_id: str) -> dict:
+        """Saldo e sequência do daily."""
+        def _q():
+            res = self.supabase.table("user_economy") \
+                .select("balance, daily_streak, last_daily").eq("user_id", str(user_id)) \
+                .eq("guild_id", str(guild_id)).execute()
+            return res.data[0] if res.data else {}
+
+        try:
+            return await self.db._run(_q)
+        except Exception as e:
+            logger.exception(
+                "[EconomyService.get_wallet] user=%s guild=%s: %s", user_id, guild_id, e,
+            )
+            return {}
 
     async def get_balance(self, user_id: str, guild_id: str) -> int:
         def _q():
@@ -80,15 +161,27 @@ class EconomyService:
                 user_id, guild_id, tipo, e,
             )
 
+    async def _track_coins(self, guild_id: str, amount: int) -> None:
+        if amount <= 0:
+            return
+        try:
+            await self.db._run(lambda: self.supabase.rpc("track_guild_activity", {
+                "p_guild_id": str(guild_id),
+                "p_field": "coins",
+                "p_amount": int(amount),
+            }).execute())
+        except Exception as e:
+            logger.warning("[EconomyService] track coins guild=%s: %s", guild_id, e)
+
     async def add_balance(
         self, user_id: str, guild_id: str, amount: int,
         tipo: str = "admin", meta: dict | None = None,
     ) -> int | None:
         """Altera o saldo via RPC atômica + registra a transação.
 
-        Retorna o novo saldo em sucesso, ou `None` em falha (RPC indisponível
-        ou retornou null). O caller DEVE tratar o `None` quando o resultado
-        for importante (ex.: transferências).
+        Retorna o novo saldo em sucesso, ou `None` em falha (RPC indisponível,
+        saldo insuficiente ou retorno nulo). O caller DEVE tratar o `None`
+        quando o resultado for importante (ex.: transferências).
         """
         amount = int(amount)
 
@@ -112,45 +205,38 @@ class EconomyService:
             return None
 
         await self._registrar_transacao(user_id, guild_id, amount, tipo, meta)
-
-        if amount > 0:
-            try:
-                await self.db._run(lambda: self.supabase.rpc("track_guild_activity", {
-                    "p_guild_id": str(guild_id),
-                    "p_field": "coins",
-                    "p_amount": amount,
-                }).execute())
-            except Exception as e:
-                logger.warning(
-                    "[EconomyService.add_balance] track coins guild=%s: %s",
-                    guild_id, e,
-                )
-
+        await self._track_coins(guild_id, amount)
         return new_balance
 
-    async def claim(self, user_id: str, guild_id: str, tipo: str) -> dict:
+    async def claim(self, user_id: str, guild_id: str, tipo: str, member=None) -> dict:
         """Tenta resgatar daily/work.
 
-        Retorna dict com `ok` e (se ok) `amount`/`new_balance`.
-        Se falhar, retorna `{"ok": False, "error": "..."}` + `remaining_seconds` quando aplicável.
+        Retorna dict com `ok` e (se ok) `amount`, `base`, `bonus`, `streak`,
+        `mult` e `new_balance`. Se falhar, `{"ok": False, "error": ...}` ou
+        `remaining_seconds` quando ainda está em espera.
         """
         cfg = await self.get_config(guild_id)
         if tipo == "daily":
-            amount = int(cfg.get("daily_amount", 100))
-            cooldown = int(cfg.get("daily_cooldown_hours", 24))
+            base = max(0, _int(cfg.get("daily_amount"), 100))
+            cooldown = max(1, _int(cfg.get("daily_cooldown_hours"), 24))
         elif tipo == "work":
-            amount = int(cfg.get("work_amount", 75))
-            cooldown = int(cfg.get("work_cooldown_hours", 4))
+            base = valor_trabalho(cfg)
+            cooldown = max(1, _int(cfg.get("work_cooldown_hours"), 4))
         else:
             return {"ok": False, "error": "invalid_type"}
 
+        mult = multiplicador(cfg, member)
+        amount = int(base * mult)
+
         def _q():
-            res = self.supabase.rpc("econ_claim", {
+            res = self.supabase.rpc("econ_claim_v2", {
                 "p_user_id": str(user_id),
                 "p_guild_id": str(guild_id),
-                "p_amount": amount,
                 "p_type": tipo,
+                "p_amount": amount,
                 "p_cooldown_hours": cooldown,
+                "p_streak_pct": max(0, _int(cfg.get("daily_streak_pct"), 10)),
+                "p_streak_max_pct": max(0, _int(cfg.get("daily_streak_max_pct"), 100)),
             }).execute()
             return res.data or {"ok": False, "error": "rpc_empty"}
 
@@ -164,22 +250,6 @@ class EconomyService:
             return {"ok": False, "error": "internal_error"}
 
         if result.get("ok"):
-            result["amount"] = amount
-
-            await self._registrar_transacao(
-                user_id, guild_id, amount, tipo,
-                meta={"source": "claim", "cooldown_hours": cooldown},
-            )
-
-            try:
-                await self.db._run(lambda: self.supabase.rpc("track_guild_activity", {
-                    "p_guild_id": str(guild_id),
-                    "p_field": "coins",
-                    "p_amount": amount,
-                }).execute())
-            except Exception as e:
-                logger.warning(
-                    "[EconomyService.claim] analytics guild=%s: %s", guild_id, e,
-                )
-
+            result["mult"] = mult
+            await self._track_coins(guild_id, int(result.get("amount") or 0))
         return result

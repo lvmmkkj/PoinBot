@@ -13,7 +13,6 @@ import bleach  # type: ignore
 from bleach.css_sanitizer import CSSSanitizer  # type: ignore
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from flask import flash, url_for, send_from_directory
 from markupsafe import Markup
@@ -32,8 +31,6 @@ from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from bot.docs_data import DOCS_DB
 from bot.rate_limit import _rate_limit
 from bot.rbac import require_guild_access
-from utils.checks import validar_cargo_automatico
-from shared.emoji import emoji_valido
 
 logger = logging.getLogger(__name__)
 
@@ -1029,12 +1026,18 @@ def perfil_publico(param):
             except Exception as e:
                 logger.exception("[perfil_publico] erro views: %s", e)
 
+    carteiras = []
+    if perfil.get("show_wallet"):
+        from bot.web_economia import carteira_publica
+        carteiras = carteira_publica(user_id)
+
     return render_template(
         "perfil_publico.html",
         usuario={"id": user_id, "name": nome, "avatar_url": avatar},
         perfil=perfil,
         xp=xp,
-        is_premium=is_premium
+        is_premium=is_premium,
+        carteiras=carteiras,
     )
 
 
@@ -1378,132 +1381,6 @@ def dashboard_levels(guild_id: str):
         text_channels=text_channels,
         **ctx,
     )
-
-
-# ============================================================
-# Dashboard — Economia
-# ============================================================
-def _erro_cargo_loja(guild_id: str, role_id: str) -> str | None:
-    """Mesma regra de utils.checks.validar_cargo_automatico, para o painel web."""
-    bot = _get_bot()
-    guild = bot.get_guild(int(guild_id)) if bot else None
-    role = guild.get_role(int(role_id)) if guild and role_id.isdigit() else None
-    if role is None:
-        return "Cargo não encontrado neste servidor."
-    user_id = str((session.get("discord_user") or {}).get("id") or "")
-    member = guild.get_member(int(user_id)) if user_id.isdigit() else None
-    if member is None and user_id.isdigit():
-        member = _run_async(guild.fetch_member(int(user_id)), quiet=True)
-    if member is None:
-        return "Não consegui confirmar suas permissões neste servidor."
-    erro = validar_cargo_automatico(SimpleNamespace(guild=guild, user=member), role)
-    # a mensagem é a do Discord: troca a menção pelo nome do cargo
-    return erro.replace(role.mention, f"@{role.name}").replace("**", "") if erro else None
-
-
-def _dados_item_loja(form, guild_id: str, cargo_atual: str | None = None) -> tuple[dict | None, str | None]:
-    """Valida o formulário de item da loja. Retorna (dados, erro)."""
-    nome = (form.get("name") or "").strip()[:50]
-    if not nome:
-        return None, "Dê um nome ao item."
-    try:
-        preco = int(form.get("price", ""))
-        estoque = int((form.get("stock") or "").strip() or -1)
-    except ValueError:
-        return None, "Preço e estoque precisam ser números inteiros."
-    if not 1 <= preco <= 1_000_000_000:
-        return None, "O preço deve ficar entre 1 e 1.000.000.000."
-    if not -1 <= estoque <= 1_000_000_000:
-        return None, "Estoque inválido: use -1 para ilimitado."
-    cargo = (form.get("role_id") or "").strip() or None
-    # cargo que já estava no item não é revalidado (permite editar o resto)
-    if cargo and cargo != str(cargo_atual or ""):
-        erro = _erro_cargo_loja(guild_id, cargo)
-        if erro:
-            return None, erro
-    icone = (form.get("icon") or "").strip() or "📦"
-    if len(icone) > 8 or not emoji_valido(icone):
-        return None, "O ícone precisa ser um único emoji (ex: 🎁)."
-    return {
-        "name": nome,
-        "description": (form.get("description") or "").strip()[:100],
-        "price": preco,
-        "stock": estoque,
-        "role_id": cargo,
-        "icon": icone,
-    }, None
-
-
-@web_bp.route("/dashboard/<guild_id>/economy", methods=["GET", "POST"])
-def dashboard_economy(guild_id: str):
-    ctx, err = _dashboard_ctx(guild_id, "economy", "Economia & Loja", "coins")
-    if err:
-        return err
-    assert ctx is not None
-    bot = _get_bot()
-
-    if request.method == "POST":
-        if not _check_csrf():
-            flash("Sessão expirada.", "error")
-            return redirect(f"/dashboard/{guild_id}/economy")
-        form_type = request.form.get("form_type")
-        try:
-            if form_type == "config":
-                payload = {
-                    "guild_id": guild_id,
-                    "currency_symbol": request.form.get("currency_symbol", "🪙")[:4],
-                    "daily_amount": max(0, int(request.form.get("daily_amount", 100))),
-                    "work_amount": max(0, int(request.form.get("work_amount", 75))),
-                    "daily_cooldown_hours": max(1, int(request.form.get("daily_cooldown_hours", 24))),
-                    "work_cooldown_hours": max(1, int(request.form.get("work_cooldown_hours", 4))),
-                }
-                bot.supabase.table("guild_config").upsert(payload, on_conflict="guild_id").execute()
-                flash("Economia salva!", "success")
-            elif form_type == "shop_create":
-                dados, erro = _dados_item_loja(request.form, guild_id)
-                if erro:
-                    flash(erro, "error")
-                else:
-                    bot.supabase.table("shop_items").insert({"guild_id": guild_id, **dados}).execute()
-                    flash("Item adicionado à loja!", "success")
-            elif form_type == "shop_update":
-                item_id = request.form.get("item_id") or ""
-                atual = bot.supabase.table("shop_items").select("*") \
-                    .eq("id", item_id).eq("guild_id", guild_id).execute().data if item_id.isdigit() else None
-                if not atual:
-                    flash("Item não encontrado.", "error")
-                else:
-                    dados, erro = _dados_item_loja(request.form, guild_id, atual[0].get("role_id"))
-                    if erro:
-                        flash(erro, "error")
-                    else:
-                        bot.supabase.table("shop_items").update(dados) \
-                            .eq("id", item_id).eq("guild_id", guild_id).execute()
-                        flash("Item atualizado!", "success")
-            elif form_type == "shop_delete":
-                item_id = request.form.get("item_id")
-                if item_id:
-                    bot.supabase.table("shop_items").delete().eq("id", item_id).eq("guild_id", guild_id).execute()
-                    flash("Item removido.", "success")
-        except Exception as e:
-            logger.exception(
-                "[Dashboard/economy] erro guild=%s form=%s: %s",
-                guild_id, form_type, e,
-            )
-            flash(f"Erro: {e}", "error")
-
-        return redirect(f"/dashboard/{guild_id}/economy")
-
-    config_res = bot.supabase.table("guild_config").select("*").eq("guild_id", guild_id).execute().data or [{}]  # type: ignore
-    config = config_res[0] if isinstance(config_res, list) else {}
-
-    items = bot.supabase.table("shop_items").select("*").eq("guild_id", guild_id) \
-        .order("price").execute().data or []
-    guild_obj = bot.get_guild(int(guild_id))
-
-    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
-
-    return render_template("dashboard/economy.html", config=config, items=items, roles=roles, **ctx)
 
 
 # ============================================================
@@ -1978,6 +1855,7 @@ def meu_perfil():
                     payload["profile_animation"] = anim if anim in _ALLOWED_ANIMS else "none"
 
                     payload["show_view_counter"] = request.form.get("show_view_counter") == "true"
+                    payload["show_wallet"] = request.form.get("show_wallet") == "true"
                     payload["custom_slug"] = rascunho["custom_slug"]
                     payload["social_links"] = rascunho["social_links"]
 
@@ -2456,3 +2334,7 @@ def _err_502(e):
     if request.path.startswith("/internal/") or request.path.startswith("/api/"):
         return jsonify({"error": "bad_gateway"}), 502
     return render_template("502.html"), 502
+
+
+# Painel e páginas públicas da economia (usa o web_bp acima)
+from bot import web_economia  # noqa: E402,F401

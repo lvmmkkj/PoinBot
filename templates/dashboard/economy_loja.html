@@ -1,0 +1,87 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+{% include "dashboard/_economia_topo.html" %}
+{% set sym = config.get('currency_symbol') or '🪙' %}
+<style>
+  .lj-list { display: flex; flex-direction: column; gap: 10px; }
+  .lj-item { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .lj-top { display: flex; gap: 14px; align-items: flex-start; }
+  .lj-icon { font-size: 1.6rem; line-height: 1; width: 34px; text-align: center; flex-shrink: 0; padding-top: 2px; }
+  .lj-main { flex: 1; min-width: 0; }
+  .lj-name { font-weight: 700; }
+  .lj-desc { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+  .lj-rules { color: var(--muted); font-size: .78rem; margin-top: 6px; }
+  .lj-price { text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .lj-price strong { display: block; font-size: 1.02rem; }
+  .lj-price s { color: var(--muted); font-size: .8rem; }
+  .lj-price small { display: block; color: var(--muted); font-size: .75rem; margin-top: 2px; }
+  .lj-promo { color: var(--honey, #fbbf24); font-size: .78rem; margin-top: 4px; }
+  .lj-item details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .lj-item summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: .85rem; }
+  .lj-item details[open] summary { margin-bottom: 12px; }
+  .lj-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+  @media (max-width: 560px) { .lj-top { flex-wrap: wrap; } .lj-price { text-align: left; width: 100%; padding-left: 48px; } }
+</style>
+
+<div class="ec-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));">
+  <section class="ec-box">
+    <h3><i data-lucide="plus"></i> Novo item</h3>
+    <p class="ec-sub">Pode ser um cargo (para sempre ou por um tempo) ou um item que a staff entrega, como um pedido de música.</p>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="form_type" value="shop_create">
+      {% set it = {} %}
+      {% include "dashboard/_item_loja_campos.html" %}
+      <div class="ec-actions"><button type="submit" class="btn btn-primary"><i data-lucide="plus"></i> Adicionar à loja</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h3 style="margin:0 0 12px;font-size:1.02rem">Itens na loja ({{ items | length }})</h3>
+    {% if not items %}
+      <div class="ec-box ec-empty">Nenhum item na loja ainda.</div>
+    {% else %}
+    <div class="lj-list">
+      {% for item in items %}
+      <article class="lj-item">
+        <div class="lj-top">
+          <div class="lj-icon">{{ item.icon or '📦' }}</div>
+          <div class="lj-main">
+            <div class="lj-name">{{ item.name }}</div>
+            {% if item.description %}<div class="lj-desc">{{ item.description }}</div>{% endif %}
+            <div class="lj-rules">{{ item.regras | join(' · ') }}</div>
+            {% if item.promo_txt %}<div class="lj-promo">{{ item.promo_txt }}</div>{% endif %}
+          </div>
+          <div class="lj-price">
+            <strong>{{ "{:,}".format(item.preco_atual).replace(",", ".") }} {{ sym }}</strong>
+            {% if item.em_promocao %}<s>{{ "{:,}".format(item.price).replace(",", ".") }}</s>{% endif %}
+            <small>{{ item.vendas_30d }} venda{{ 's' if item.vendas_30d != 1 }} em 30 dias</small>
+          </div>
+        </div>
+        <details>
+          <summary>Editar</summary>
+          <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="form_type" value="shop_update">
+            <input type="hidden" name="item_id" value="{{ item.id }}">
+            {% set it = item %}
+            {% include "dashboard/_item_loja_campos.html" %}
+            <div class="lj-bar">
+              <button type="submit" class="btn btn-primary ec-btn-sm">Salvar alterações</button>
+              <button type="submit" form="apagar-{{ item.id }}" class="btn ec-btn-danger ec-btn-sm"><i data-lucide="trash-2"></i> Apagar item</button>
+            </div>
+          </form>
+          <form method="POST" id="apagar-{{ item.id }}" onsubmit='return confirm({{ ("Apagar " ~ item.name ~ "? Quem já comprou continua com o item e com o cargo até ele vencer.") | tojson }});'>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="form_type" value="shop_delete">
+            <input type="hidden" name="item_id" value="{{ item.id }}">
+          </form>
+        </details>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

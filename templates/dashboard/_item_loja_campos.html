@@ -1,0 +1,53 @@
+{# Campos do formulário de item da loja. Espera `it` (item ou {}) #}
+<div class="ec-fields">
+  <label class="ec-field"><span>Nome</span>
+    <input class="ec-in" type="text" name="name" maxlength="50" required value="{{ it.get('name', '') }}" placeholder="Ex.: Cargo VIP"></label>
+  <label class="ec-field"><span>Preço</span>
+    <input class="ec-in" type="number" name="price" min="1" max="1000000000" required value="{{ it.get('price', '') }}" placeholder="1000"></label>
+  <label class="ec-field"><span>Ícone (emoji)</span>
+    <input class="ec-in" type="text" name="icon" maxlength="8" value="{{ it.get('icon') or '📦' }}"></label>
+  <label class="ec-field"><span>Estoque</span>
+    <input class="ec-in" type="number" name="stock" min="-1" max="1000000000" value="{{ it.get('stock', -1) }}">
+    <small>-1 = ilimitado</small></label>
+  <label class="ec-field wide"><span>Descrição</span>
+    <input class="ec-in" type="text" name="description" maxlength="100" value="{{ it.get('description') or '' }}" placeholder="Aparece no menu da /loja"></label>
+
+  <label class="ec-field wide"><span>Cargo entregue</span>
+    <select class="ec-in" name="role_id">
+      <option value="">Nenhum (item sem cargo)</option>
+      {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == it.get('role_id') }}>@{{ r.name }}</option>{% endfor %}
+      {% if it.get('role_id') and it.get('role_id') not in roles | map(attribute='id') %}
+        <option value="{{ it.get('role_id') }}" selected>Cargo atual (indisponível)</option>
+      {% endif %}
+    </select></label>
+  <div class="ec-field"><span>Duração do cargo</span>
+    <div class="ec-inline">
+      <input class="ec-in" type="number" name="duration" min="0" max="8760" value="{{ it.get('duration_value', '') }}" placeholder="Para sempre" aria-label="Duração">
+      <select class="ec-in" name="duration_unit" style="max-width:96px" aria-label="Unidade">
+        <option value="dias" {{ 'selected' if it.get('duration_unit', 'dias') == 'dias' }}>dias</option>
+        <option value="horas" {{ 'selected' if it.get('duration_unit') == 'horas' }}>horas</option>
+      </select>
+    </div>
+    <small>Vazio = o cargo fica para sempre. Comprar de novo soma o tempo.</small></div>
+  <label class="ec-field"><span>Nível mínimo</span>
+    <input class="ec-in" type="number" name="min_level" min="0" max="1000" value="{{ it.get('min_level') or 0 }}">
+    <small>0 = qualquer nível</small></label>
+  <label class="ec-field"><span>Limite por pessoa</span>
+    <input class="ec-in" type="number" name="per_user_limit" min="0" max="1000" value="{{ it.get('per_user_limit') or 0 }}">
+    <small>0 = sem limite</small></label>
+  <label class="ec-field"><span>Avisar a staff no canal</span>
+    <select class="ec-in" name="notify_channel_id">
+      <option value="">Não avisar</option>
+      {% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if c.id == it.get('notify_channel_id') }}>#{{ c.name }}</option>{% endfor %}
+    </select>
+    <small>Útil para itens que a staff entrega à mão.</small></label>
+
+  <label class="ec-field"><span>Preço promocional</span>
+    <input class="ec-in" type="number" name="sale_price" min="1" max="1000000000" value="{{ it.get('sale_price') if it.get('sale_price') is not none else '' }}" placeholder="Sem promoção"></label>
+  <label class="ec-field"><span>Promoção começa</span>
+    <input class="ec-in" type="datetime-local" name="sale_starts_at" value="{{ it.get('sale_starts_local', '') }}">
+    <small>Vazio = já começa</small></label>
+  <label class="ec-field"><span>Promoção termina</span>
+    <input class="ec-in" type="datetime-local" name="sale_ends_at" value="{{ it.get('sale_ends_local', '') }}">
+    <small>Horário de Brasília. Vazio = até você tirar</small></label>
+</div>

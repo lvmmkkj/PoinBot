@@ -100,6 +100,9 @@ class VoiceXP(commands.Cog):
             logger.exception("[VOICE LOOP] erro bulk increment: %s", e)
             return
 
+        # Economia: moedas por minuto em call (EconomyCog acumula e paga)
+        self.bot.dispatch("poin_voice_tick", rows, members_map)
+
         # 4. Track voice seconds
         try:
             gids: dict[str, list[str]] = {}
