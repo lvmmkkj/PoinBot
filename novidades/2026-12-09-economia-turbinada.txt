@@ -1,0 +1,41 @@
+titulo: 🦦 Economia Turbinada: Sequência no Daily, Loja Completa e Página Pública!
+---
+Olá, moradores da Toca! 🐾 A economia do Poin ganhou a maior atualização desde que nasceu. Mais formas de ganhar moedas, uma loja de verdade e um painel novinho para a staff cuidar de tudo :positive:. Pega o café que lá vem coisa!
+
+### 🔥 Daily com sequência
+- O **/daily** agora dá um **bônus por dias seguidos**: quanto mais dias sem faltar, mais moedas você ganha!
+- Por padrão são **+10% por dia**, até **+100%**. Se pular um dia, a sequência volta do começo, então não esquece da lontra :warning:.
+- O **/saldo** mostra a sua sequência atual.
+
+### 💼 Trabalho com surpresa
+- O **/trabalhar** agora sorteia um valor entre o mínimo e o máximo que o servidor escolher.
+- A staff pode escrever **frases próprias** para o trabalho, com o jeitinho do servidor.
+
+### 💰 Mais jeitos de ganhar moedas
+- **Subiu de nível? Ganhou moedas!** O valor cresce junto com o nível.
+- **Conversar em call** também rende moedas por minuto :positive:.
+- **Multiplicador por cargo:** o servidor pode dar 2x (ou mais) para VIPs, boosters e quem mais quiser. Se você tiver vários, vale o maior.
+- A taxa do **/pagar** agora é configurável pelo servidor, e pode até ser zero.
+
+### 🛒 Loja completa
+- **Cargos temporários:** compre um VIP por 7 dias e o Poin tira o cargo sozinho quando vencer. Comprou de novo? O tempo é somado!
+- **Nível mínimo** e **limite por pessoa** para itens especiais.
+- **Promoções com data** para começar e terminar :premium:.
+- **Itens que não são cargos:** um pedido de música, um destaque no servidor... a staff recebe um aviso num canal quando alguém compra.
+- O **/inventario** mostra quando cada cargo vence.
+
+### 🖥️ Painel novo para a staff
+A página **Economia & Loja** do painel ganhou quatro abas:
+- **Ganhos:** todas as configurações acima num lugar só.
+- **Loja:** crie e edite itens e veja quantas vendas cada um teve em 30 dias.
+- **Membros:** procure alguém, veja o saldo, dê ou tire moedas com motivo, e até zere a economia se precisar.
+- **Extrato:** gráfico das moedas que entraram e saíram e a lista de todas as transações, com filtros.
+
+### 🌐 Economia no site
+- Cada servidor pode publicar uma **página pública** com o ranking de quem tem mais moedas e os itens da loja. É só ligar no painel, salvar e copiar o link!
+- No seu **perfil público** agora dá para mostrar a sua **carteira** com as moedas de cada servidor. Liga em **Editar perfil → Mostrar Minha Carteira**.
+
+### ⚠️ Fica a dica
+O bônus do **/daily** agora conta os dias seguidos de daily (antes ele usava a sequência de mensagens), então todo mundo começa a sequência do zero. Bora começar hoje!
+
+Qualquer dúvida ou ideia, chama a gente na Toca do Poin. Até a próxima! 🦦🧡

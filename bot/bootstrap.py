@@ -13,6 +13,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from bot.errors import install as install_error_handler, report_error
+from shared.novidades import publicar_novidades
 from shared.supabase_client import build_database
 
 logger = logging.getLogger(__name__)
@@ -187,6 +188,9 @@ class LevelBot(commands.AutoShardedBot):
             logger.info("✨ %s comandos slash sincronizados!", len(synced))
         except Exception as e:
             logger.exception("❌ Erro ao sincronizar slash: %s", e)
+
+        # Posts novos da pasta novidades/ vão para a aba Novidades do site
+        asyncio.create_task(publicar_novidades(self))
 
         if self.extensions_falhas:
             logger.warning(
