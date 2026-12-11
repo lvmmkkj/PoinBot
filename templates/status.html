@@ -29,6 +29,28 @@
         <div class="kpi-value">{{ "{:,}".format(dados.users).replace(",", ".") }}</div>
       </div>
     </div>
+
+    {% if discloud_erro %}
+    <div class="ui-panel" style="margin-top:24px;color:#faa61a">⚠️ Apps na Discloud: {{ discloud_erro }}</div>
+    {% endif %}
+    {% if apps %}
+    <h2 style="margin:32px 0 12px">Apps na Discloud</h2>
+    <div class="grid-2c">
+      {% for a in apps %}
+      <div class="ui-panel kpi">
+        <span class="icon-tile {% if a.online %}icon-tile--green{% else %}icon-tile--red{% endif %}"><i data-lucide="bot"></i></span>
+        <div style="flex:1">
+          <div class="kpi-label"><span class="dot-status {% if a.online %}dot-status--on{% else %}dot-status--off{% endif %}"></span>{{ a.nome }}</div>
+          <div class="kpi-value" style="font-size:1rem">RAM {{ a.ram }} · CPU {{ a.cpu }}</div>
+          <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:6px">
+            <div style="height:100%;width:{{ a.ram_pct }}%;border-radius:3px;background:{% if a.ram_pct > 85 %}#ed4245{% elif a.ram_pct > 65 %}#faa61a{% else %}#3ba55c{% endif %}"></div>
+          </div>
+          <div class="kpi-label" style="margin-top:4px">Último restart: {{ a.desde }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

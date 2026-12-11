@@ -927,6 +927,54 @@ def ranking():
     )
 
 
+_DISCLOUD_CACHE: dict = {"ts": 0.0, "apps": [], "erro": None}
+
+
+def _discloud_apps() -> list[dict]:
+    """Status dos apps na Discloud (cache de 60s). Precisa de DISCLOUD_TOKEN no .env."""
+    token = os.getenv("DISCLOUD_TOKEN")
+    if not token:
+        _DISCLOUD_CACHE["erro"] = "DISCLOUD_TOKEN não encontrado no .env"
+        return []
+    if _time.time() - _DISCLOUD_CACHE["ts"] < 60:
+        return _DISCLOUD_CACHE["apps"]
+    import json
+    import urllib.request
+
+    def _get(url):
+        req = urllib.request.Request(url, headers={"api-token": token, "User-Agent": "PoinBot"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read().decode())
+        apps = data.get("apps") or []
+        return apps if isinstance(apps, list) else [apps]
+
+    try:
+        nomes = {a.get("id"): a.get("name") or a.get("id") for a in _get("https://api.discloud.app/v2/app/all")}
+        apps = []
+        for a in _get("https://api.discloud.app/v2/app/all/status"):
+            usado, _, total = str(a.get("memory") or "").partition("/")
+            pct = 0
+            try:
+                pct = round(float(re.sub(r"[^0-9.]", "", usado)) / float(re.sub(r"[^0-9.]", "", total)) * 100)
+            except (ValueError, ZeroDivisionError):
+                pass
+            apps.append({
+                "nome": nomes.get(a.get("id"), a.get("id")),
+                "online": str(a.get("container", "")).lower() == "online",
+                "cpu": a.get("cpu") or "—",
+                "ram": a.get("memory") or "—",
+                "ram_pct": max(0, min(pct, 100)),
+                "desde": a.get("last_restart") or "—",
+            })
+        apps.sort(key=lambda x: str(x["nome"]).lower())
+        _DISCLOUD_CACHE.update(ts=_time.time(), apps=apps, erro=None if apps else "A API da Discloud não retornou apps")
+    except Exception as e:
+        logger.warning("[status] discloud: %s", e)
+        _DISCLOUD_CACHE["erro"] = f"{type(e).__name__}: {e}"[:200]
+        _DISCLOUD_CACHE["ts"] = _time.time() - 30  # tenta de novo em 30s
+    return _DISCLOUD_CACHE["apps"]
+
+
 @web_bp.route("/status")
 def status():
     bot = _get_bot()
@@ -949,7 +997,10 @@ def status():
             if m > 0: partes.append(f"{m}m")
             dados["uptime"] = " ".join(partes) if partes else f"{s}s"
 
-    return render_template("status.html", dados=dados)
+    dono = _is_owner()
+    apps = _discloud_apps() if dono else []
+    erro = _DISCLOUD_CACHE.get("erro") if dono and not apps else None
+    return render_template("status.html", dados=dados, apps=apps, discloud_erro=erro)
 
 
 # ============================================================
@@ -1031,8 +1082,18 @@ def perfil_publico(param):
         from bot.web_economia import carteira_publica
         carteiras = carteira_publica(user_id)
 
+    conquistas = []
+    try:
+        from shared.conquistas import CONQUISTAS
+        res_c = bot.supabase.table("user_achievements").select("ach_id").eq("user_id", user_id).execute()
+        ids = {r["ach_id"] for r in (res_c.data or [])}
+        conquistas = [{"emoji": c[1], "nome": c[2], "desc": c[3]} for c in CONQUISTAS if c[0] in ids]
+    except Exception as e:
+        logger.warning("[perfil_publico] conquistas: %s", e)
+
     return render_template(
         "perfil_publico.html",
+        conquistas=conquistas,
         usuario={"id": user_id, "name": nome, "avatar_url": avatar},
         perfil=perfil,
         xp=xp,

@@ -274,6 +274,7 @@ class LevelingCore(commands.Cog):
 
         if user_data:
             await self._update_streak(guild_id, user_id, user_data)
+            self.bot.dispatch("poin_stats", message, user_data)
 
         # ─── 4) Level up ───
         if result and result.get("leveled_up"):

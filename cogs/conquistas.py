@@ -1,0 +1,145 @@
+"""Conquistas automáticas: nível, mensagens, call, sequência e mini-games."""
+import logging
+from datetime import datetime, timedelta, timezone
+
+import discord
+from discord import app_commands
+from discord.ext import commands, tasks
+
+from shared.conquistas import CONQUISTAS, POR_ID, atingidas, valor_campo
+from utils import embeds
+
+logger = logging.getLogger(__name__)
+
+
+class Conquistas(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.db = bot.db
+        self._cache: dict[tuple[str, str], set[str]] = {}
+        self._ultimo_scan = datetime.now(timezone.utc) - timedelta(minutes=15)
+        self.scan_loop.start()
+
+    def cog_unload(self):
+        self.scan_loop.cancel()
+
+    # ─── Banco ───
+    async def _desbloqueadas(self, gid: str, uid: str) -> set[str]:
+        chave = (gid, uid)
+        if chave not in self._cache:
+            res = await self.db._run(
+                lambda: self.bot.supabase.table("user_achievements")
+                .select("ach_id").eq("guild_id", gid).eq("user_id", uid).execute()
+            )
+            self._cache[chave] = {r["ach_id"] for r in (res.data or [])}
+            if len(self._cache) > 20000:
+                self._cache.clear()
+                self._cache[chave] = {r["ach_id"] for r in (res.data or [])}
+        return self._cache[chave]
+
+    async def _wins(self, gid: str, uid: str) -> int:
+        res = await self.db._run(
+            lambda: self.bot.supabase.table("minigame_stats")
+            .select("wins").eq("guild_id", gid).eq("user_id", uid).execute()
+        )
+        return int(res.data[0]["wins"]) if res.data else 0
+
+    async def verificar(self, gid: str, uid: str, row: dict) -> list[tuple]:
+        """Grava conquistas novas e devolve a lista delas."""
+        gid, uid = str(gid), str(uid)
+        ja = await self._desbloqueadas(gid, uid)
+        novas = sorted(atingidas(row) - ja, key=lambda i: CONQUISTAS.index(POR_ID[i]))
+        if not novas:
+            return []
+        await self.db._run(
+            lambda: self.bot.supabase.table("user_achievements").upsert(
+                [{"guild_id": gid, "user_id": uid, "ach_id": a} for a in novas],
+                on_conflict="guild_id,user_id,ach_id", ignore_duplicates=True,
+            ).execute()
+        )
+        ja.update(novas)
+        return [POR_ID[a] for a in novas]
+
+    async def _anunciar(self, canal, membro, novas):
+        if not novas or canal is None:
+            return
+        linhas = "\n".join(f"{c[1]} **{c[2]}** — {c[3]}" for c in novas)
+        try:
+            await canal.send(
+                content=membro.mention,
+                embed=embeds.success(linhas, title="🏆 Conquista desbloqueada!"),
+                allowed_mentions=discord.AllowedMentions(users=[membro]),
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+
+    # ─── Gatilhos ───
+    @commands.Cog.listener()
+    async def on_poin_stats(self, message: discord.Message, row: dict):
+        try:
+            novas = await self.verificar(message.guild.id, message.author.id, row)
+            await self._anunciar(message.channel, message.author, novas)
+        except Exception as e:
+            logger.warning("[conquistas] msg user=%s: %s", message.author.id, e)
+
+    @commands.Cog.listener()
+    async def on_poin_minigame_win(self, guild, membro, canal, wins: int):
+        try:
+            novas = await self.verificar(guild.id, membro.id, {"wins": wins})
+            await self._anunciar(canal, membro, novas)
+        except Exception as e:
+            logger.warning("[conquistas] minigame user=%s: %s", membro.id, e)
+
+    @tasks.loop(minutes=10)
+    async def scan_loop(self):
+        """Pega quem ganhou XP de call (ou qualquer XP) desde o último scan."""
+        desde = self._ultimo_scan.isoformat()
+        self._ultimo_scan = datetime.now(timezone.utc)
+        try:
+            res = await self.db._run(
+                lambda: self.bot.supabase.table("user_levels")
+                .select("guild_id,user_id,level,message_count,voice_seconds,streak")
+                .gt("updated_at", desde).limit(2000).execute()
+            )
+        except Exception as e:
+            logger.warning("[conquistas] scan: %s", e)
+            return
+        for row in res.data or []:
+            try:
+                await self.verificar(row["guild_id"], row["user_id"], row)
+            except Exception as e:
+                logger.warning("[conquistas] scan user=%s: %s", row.get("user_id"), e)
+
+    @scan_loop.before_loop
+    async def _antes(self):
+        await self.bot.wait_until_ready()
+
+    # ─── Comando ───
+    @app_commands.command(name="conquistas", description="Veja as conquistas suas (ou de alguém) neste servidor.")
+    @app_commands.guild_only()
+    @app_commands.describe(membro="De quem ver (padrão: você)")
+    async def conquistas(self, interaction: discord.Interaction, membro: discord.Member | None = None):
+        membro = membro or interaction.user
+        gid, uid = str(interaction.guild_id), str(membro.id)
+        await interaction.response.defer()
+        row = await self.db.get_user_level(gid, uid) or {}
+        row = dict(row)
+        row["wins"] = await self._wins(gid, uid)
+        await self.verificar(gid, uid, row)
+        ja = await self._desbloqueadas(gid, uid)
+
+        linhas = []
+        for cid, emoji, nome, desc, campo, meta in CONQUISTAS:
+            if cid in ja:
+                linhas.append(f"{emoji} **{nome}** — {desc} ✅")
+            else:
+                atual = min(valor_campo(row, campo), meta)
+                linhas.append(f"🔒 {nome} — {desc} `{atual}/{meta}`")
+
+        e = embeds.info("\n".join(linhas), title=f"🏆 Conquistas de {membro.display_name} — {len(ja)}/{len(CONQUISTAS)}")
+        e.set_thumbnail(url=membro.display_avatar.url)
+        await interaction.followup.send(embed=e)
+
+
+async def setup(bot):
+    await bot.add_cog(Conquistas(bot))
