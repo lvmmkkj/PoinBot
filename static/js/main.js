@@ -37,4 +37,13 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.setAttribute("aria-expanded", String(open));
     });
   });
+
+  // 4. Animação de entrada ao rolar
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll(".lp-section .feat-copy, .lp-section .feat-media, .lp-faixa, .lp-head, main > section .card, .srv, .blog-card")
+      .forEach((el) => { el.classList.add("reveal"); io.observe(el); });
+  }
 });

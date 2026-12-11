@@ -115,27 +115,29 @@ Apaga mensagens do canal em massa. Pode filtrar por autor.
 
 ---
 
-### /bloquear-canal e /desbloquear-canal
-Tranca ou destranca o canal atual para o cargo @everyone, impedindo ou permitindo que todos enviem mensagens.
-
----
-
-### /modolento
-Define o slowmode (modo lento) do canal, limitando o envio de mensagens.
+### /canal
+Ações no canal atual.
 
 | Argumento | Tipo | Obrigatório | Descrição |
 | :--- | :--- | :---: | :--- |
-| `segundos` | Número | ✅ | 0 desliga. Máx 21600 (6h). |
+| `acao` | Escolha | ✅ | Bloquear, Desbloquear ou Modo lento. |
+| `segundos` | Número | ❌ | Só para Modo lento. 0 desliga, máx 21600 (6h). |
 
 ---
 
 ### 🚨 Ações em Massa
 Punições aplicadas a vários usuários de uma só vez (requer IDs separados por vírgula).
 
-- **/massa banir** `membros:` `motivo:` — Bane múltiplos usuários.
-- **/massa expulsar** `membros:` `motivo:` — Expulsa múltiplos usuários.
-- **/massa silenciar** `membros:` `minutos:` `motivo:` — Silencia múltiplos usuários.
-- **/massa cargo** `acao:` `cargo:` `membros:` — Adiciona/remove um cargo de vários membros.
+- **/massa** `acao:` `membros:` `motivo:` `minutos:` `cargo:` — Banir, Expulsar, Silenciar, Dar cargo ou Tirar cargo de vários membros.
+
+---
+
+### ⚖️ Tribunal
+Denúncias decididas no voto pela staff. Configure em **Painel → Tribunal**.
+
+- **/denunciar** `membro:` `motivo:` `provas:` `detalhes:` — Abre um tópico no fórum para a staff votar em Punir ou Absolver.
+- Ao atingir os votos do motivo, o PoinBot aplica a punição e fecha o tópico. Sem decisão no prazo, o caso expira.
+- Com o tribunal ativo, `/banir`, `/expulsar`, `/silenciar`, `/advertir` e `/massa` ficam liberados só para cargos superiores.
 
 ---
 
@@ -294,7 +296,7 @@ Abre um Modal para você digitar o **Título** e a **Mensagem** customizada do l
 
 ### /autorole
 Define o cargo automático que todos ganham ao entrar.
-- `/autorole definir` · `/autorole remover` · `/autorole ver`
+- `/autorole acao:Definir cargo:@Cargo` · `acao:Remover` · `acao:Ver`
 
 ### /listanegra
 Abre o painel visual para bloquear XP para membros com cargos específicos (ex: @Muted, @Bot) ou em canais específicos.
@@ -372,14 +374,14 @@ Um extra para animar o chat. Nada aqui mexe em XP ou moedas.
 - **/interagir** `acao:` `membro:` — Abraçar, fazer cafuné, high five, cutucar, morder, dar um tapa, dançar ou pagar um café. Quem recebe pode retribuir.
 
 ### Sorteios
-- **/sorte bola8** · **/sorte dado** · **/sorte moeda** · **/sorte escolher**
+- **/sorte** `jogo:` Bola 8, Dado, Moeda ou Escolher
 
 ---
 
 ### Controle da moderação
 Para desligar todos os comandos de diversão em um canal, use `/travas adicionar` e informe `diversao` no campo do comando. Para bloquear só um, informe o nome dele (ex: `ship`). Por padrão, administradores e PoinMod ignoram as travas (`/travas ignorar-admins`).
 
-O texto digitado em `/f`, `/sorte bola8` e `/sorte escolher` respeita as palavras proibidas do AutoMod, e links e menções são removidos.
+O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
         """,
     },
     "premium": {

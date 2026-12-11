@@ -43,6 +43,6 @@ O bônus do **/daily** agora conta os dias seguidos de daily (antes ele usava a 
 ### 🔗 Acesse agora
 - **Site oficial:** [www.poinbot.xyz](https://www.poinbot.xyz)
 - **Adicione o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
-- **Toca do Poin (suporte):** [Entre no servidor](https://discord.com/invite/DchuBJgn58)
+- **Toca do Poin (suporte):** [Entre no servidor](https://discord.gg/gYxQ292WGW)
 
 Até a próxima atualização! 🦦🤎

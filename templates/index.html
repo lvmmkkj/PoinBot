@@ -8,7 +8,8 @@
 <section class="lp-hero">
   <div class="wrap">
     <div>
-      <h1 class="h-display">Níveis, economia e moderação para o seu servidor do Discord</h1>
+      <span class="pill"><span class="dot"></span> Online e de graça</span>
+      <h1 class="h-display">Níveis, economia e moderação para o seu <span class="accent">servidor do Discord</span></h1>
       <p class="lead-text">
         XP por mensagem, cargos por nível, loja, AutoMod e logs são de graça. XP por voz e multiplicadores vêm no Premium.
         Configure por comandos ou por aqui no site.
@@ -17,9 +18,7 @@
         <a href="{{ bot_invite }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Adicionar ao Discord</a>
         <a href="{{ painel_url }}" class="btn btn-ghost btn-lg">Abrir painel</a>
       </div>
-      {% if stats.guilds %}
-      <p class="lp-numeros"><b>{{ "{:,}".format(stats.guilds).replace(",", ".") }}</b> servidores · <b>{{ "{:,}".format(stats.users).replace(",", ".") }}</b> membros · <b>{{ stats.commands }}</b> comandos</p>
-      {% endif %}
+
     </div>
 
     <div class="lp-visual" aria-hidden="true">
@@ -72,10 +71,24 @@
   </div>
 </section>
 
+{% if stats.guilds %}
+<section aria-label="Números do PoinBot">
+  <div class="wrap">
+    <div class="lp-faixa">
+      <div><strong>{{ "{:,}".format(stats.guilds).replace(",", ".") }}</strong><span>servidores</span></div>
+      <div><strong>{{ "{:,}".format(stats.users).replace(",", ".") }}</strong><span>membros</span></div>
+      <div><strong>{{ stats.commands }}</strong><span>comandos</span></div>
+      <div><strong>R$ 0</strong><span>para começar</span></div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {# ─────────────── NÍVEIS ─────────────── #}
 <section class="lp-section" id="recursos">
   <div class="wrap feat">
     <div class="feat-copy">
+      <span class="eyebrow">Comunidade</span>
       <h2 class="h-section">Níveis e XP</h2>
       <p class="lead-text">Membros ganham XP conversando. Ao subir de nível, recebem cargos automaticamente e um anúncio do jeito que você configurar.</p>
       <ul class="feat-list">
@@ -112,11 +125,13 @@
 <section class="lp-section lp-section--alt">
   <div class="wrap feat feat--rev">
     <div class="feat-copy">
+      <span class="eyebrow">Proteção</span>
       <h2 class="h-section">Moderação e AutoMod</h2>
       <p class="lead-text">O AutoMod barra spam, flood, convites e links de phishing antes que virem problema. Para o resto, comandos de moderação com histórico completo.</p>
       <ul class="feat-list">
         <li><i data-lucide="check-circle-2"></i> Ban, kick, castigo e advertências com motivo e histórico</li>
         <li><i data-lucide="check-circle-2"></i> Punição automática por número de advertências</li>
+        <li><i data-lucide="check-circle-2"></i> Tribunal: a staff denuncia e decide a punição no voto</li>
         <li><i data-lucide="check-circle-2"></i> Logs de mensagens, membros, cargos, canais e ghost pings</li>
       </ul>
       <a href="/docs/moderacao" class="link-arrow">Ver recursos de moderação <i data-lucide="arrow-right"></i></a>
@@ -139,6 +154,7 @@
 <section class="lp-section">
   <div class="wrap feat">
     <div class="feat-copy">
+      <span class="eyebrow">Diversão</span>
       <h2 class="h-section">Economia e loja</h2>
       <p class="lead-text">Moedas com <code>/daily</code> e <code>/trabalhar</code>, transferências entre membros e uma loja montada por você, com itens que entregam cargos na hora.</p>
       <ul class="feat-list">

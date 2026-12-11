@@ -13,7 +13,8 @@
   ('Comunidade', [('levels', 'levels', 'XP & Níveis', 'bar-chart-2'),
                   ('economy', 'economy', 'Economia & Loja', 'coins')]),
   ('Proteção', [('moderation', 'moderation', 'Moderação', 'gavel'),
-                ('automod', 'automod', 'AutoMod', 'shield-alert')]),
+                ('automod', 'automod', 'AutoMod', 'shield-alert'),
+                ('tribunal', 'tribunal', 'Tribunal', 'scale')]),
   ('Servidor', [('settings', 'settings', 'Configurações', 'settings-2'),
                 ('premium', 'premium', 'Premium', 'gem')]),
 ] %}
@@ -23,6 +24,7 @@
   'economy':    ('heart',    'Moedas, recompensas e os itens da sua loja.'),
   'moderation': ('salute',   'Cargo da staff e as punições mais recentes.'),
   'automod':    ('warning',  'Filtros automáticos e punições.'),
+  'tribunal':   ('staff',    'Denúncias que a staff decide no voto.'),
   'settings':   ('thinking', 'Canais de logs e lista negra de XP.'),
   'premium':    ('premium',  'Multiplicadores, XP por voz e mais.'),
 } %}
@@ -116,5 +118,6 @@
 {% block scripts %}
 {{ super() }}
 <script src="{{ static_url('js/lontra.js') }}" defer></script>
+<script src="{{ static_url('js/painel.js') }}" defer></script>
 {% block dash_scripts %}{% endblock %}
 {% endblock %}

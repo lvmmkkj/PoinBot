@@ -34,6 +34,7 @@ EXTENSIONS = [
     "cogs.config.logs_panel",
     "cogs.moderation.moderation",
     "cogs.moderation.automod",
+    "cogs.moderation.tribunal",
     "cogs.utility.help",
     "cogs.utility.info",
     "cogs.utility.utils",

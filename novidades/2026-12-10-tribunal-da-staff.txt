@@ -1,0 +1,41 @@
+titulo: ⚖️ Chegou o Tribunal: Punições Decididas no Voto da Staff!
+---
+Olá, moradores da Toca! 🐾 Essa atualização é para quem cuida dos servidores: chegou um jeito mais justo de punir, os comandos ficaram mais organizados e o site ganhou um visual novo. E tem endereço novo da Toca também, então lê até o final :warning:!
+
+### ⚖️ Tribunal da staff
+Chega de punição no impulso! Com o **Tribunal** ligado, as punições passam por uma votação da equipe :staff::
+- Use **/denunciar**, escolha o membro e o motivo, e o caso vira um **tópico no fórum** do servidor.
+- A staff vota a favor ou contra. Quando um lado atinge os votos necessários, o **Poin aplica a punição sozinho** (ou arquiva o caso) :positive:.
+- Cada motivo tem a sua punição e o número de votos: advertência, castigo, expulsão ou banimento.
+- O caso tem **prazo para a votação**. Se ninguém decidir a tempo, ele é encerrado.
+- Com o Tribunal ativo, só os **cargos superiores** (e os administradores) podem punir direto com os comandos de moderação.
+- Tudo se configura no painel, na nova página **Tribunal**: o fórum, quem vota, quem é superior, o prazo e os motivos. Lá também aparecem os últimos casos.
+
+### 🧹 Comandos mais organizados
+Juntamos comandos parecidos em um só para deixar a lista mais limpa:
+- **/massa:** banir, expulsar, silenciar, dar cargo ou tirar cargo de vários membros de uma vez.
+- **/canal:** bloquear, desbloquear ou ajustar o modo lento do canal.
+- **/autorole:** definir, remover ou ver o cargo de entrada.
+- **/sorte:** bola 8, dado, moeda ou escolher entre opções.
+
+É só escolher a ação na opção do comando. Se você tinha algum desses comandos bloqueado no servidor, o bloqueio continua valendo :positive:.
+
+### 🖥️ Painel mais fácil
+- A **Visão Geral** ganhou uma lista de **Primeiros passos** com o que falta configurar no servidor.
+- Módulo desligado agora fica com as opções **travadas**, para ninguém configurar algo que não está funcionando.
+
+### 🎨 Site de cara nova
+- Fundo com brilho e **estrelinhas**, cards mais bonitos e animações leves ao rolar a página :premium:.
+- A página inicial mostra os números do Poin: servidores, membros e comandos.
+
+### ⚠️ Atenção: novo endereço da Toca do Poin!
+O link do nosso servidor de suporte mudou. Se você ainda não está lá, entra pelo link novo aqui embaixo!
+
+**O que você precisa fazer?** Nada! O Poin já está atualizado automaticamente. Se você é da staff, que tal abrir o painel e ligar o **Tribunal** no seu servidor? 🚀
+
+### 🔗 Acesse agora
+- **Site oficial:** [www.poinbot.xyz](https://www.poinbot.xyz)
+- **Adicione o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
+- **Nova Toca do Poin (suporte):** [Entre no servidor](https://discord.gg/gYxQ292WGW)
+
+Até a próxima atualização! 🦦🤎

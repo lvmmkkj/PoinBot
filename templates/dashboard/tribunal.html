@@ -1,0 +1,204 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .tb-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 1000px) { .tb-grid { grid-template-columns: 1fr; } }
+  .tb-card { background: var(--bg-1); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 24px; }
+  .tb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: var(--bg-2); border-bottom: 1px solid var(--border); }
+  .tb-head h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+  .tb-head h3 i { color: var(--primary); width: 18px; height: 18px; }
+  .tb-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .tb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .tb-row { grid-template-columns: 1fr; } }
+  .tb-field { display: flex; flex-direction: column; gap: 6px; }
+  .tb-field > span { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .tb-field small { color: var(--muted); font-size: .75rem; }
+  .tb-input { background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; width: 100%; box-sizing: border-box; outline: none; }
+  .tb-input:focus { border-color: var(--primary); }
+  select[multiple].tb-input { height: 130px; padding: 6px; }
+  select[multiple].tb-input option:checked { background: var(--primary); color: #fff; }
+
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-3, #3d2a1d); border-radius: 24px; transition: .25s; border: 1px solid var(--border); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #a89684; border-radius: 50%; transition: .25s; }
+  .switch input:checked + .slider { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+
+  .tb-motivo { display: grid; grid-template-columns: 1.6fr 1fr 90px 80px 36px; gap: 8px; align-items: center; }
+  .tb-motivo-head { font-size: .7rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+  @media (max-width: 640px) { .tb-motivo { grid-template-columns: 1fr 1fr; } .tb-motivo-head { display: none; } }
+  .tb-rm { background: transparent; border: none; color: #f87171; cursor: pointer; border-radius: 6px; padding: 6px; display: flex; justify-content: center; }
+  .tb-rm:hover { background: rgba(248,113,113,.12); }
+  .tb-add { background: transparent; border: 1px dashed var(--primary); color: var(--primary); padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 700; display: flex; justify-content: center; align-items: center; gap: 6px; }
+  .tb-add:hover { background: var(--primary-soft); }
+
+  .tb-nota { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--muted); font-size: .85rem; }
+  .tb-nota i, .tb-nota svg { color: var(--primary); width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
+  .tb-info { display: flex; gap: 10px; background: var(--primary-soft, rgba(240,135,66,.1)); border: 1px solid var(--primary-border, rgba(240,135,66,.25)); border-radius: 10px; padding: 12px 14px; font-size: .85rem; color: var(--muted); line-height: 1.45; }
+  .tb-info i { color: var(--primary); flex-shrink: 0; width: 18px; height: 18px; }
+  .tb-info ol { margin: 0; padding-left: 18px; }
+
+  .tb-caso { display: flex; gap: 12px; align-items: center; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; }
+  .tb-caso + .tb-caso { margin-top: 8px; }
+  .tb-id { font-weight: 800; color: var(--primary); min-width: 42px; }
+  .tb-caso-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .tb-caso-info strong { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-caso-info span { font-size: .75rem; color: var(--muted); }
+  .tb-tag { font-size: .7rem; font-weight: 800; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+  .tb-open { background: rgba(254,231,92,.14); color: #fee75c; }
+  .tb-approved { background: rgba(237,66,69,.14); color: #ed4245; }
+  .tb-rejected { background: rgba(87,242,135,.14); color: #57f287; }
+  .tb-expired { background: rgba(255,255,255,.06); color: var(--muted); }
+  .tb-vazio { text-align: center; color: var(--muted); padding: 30px 10px; }
+</style>
+
+{% set status_txt = {'open': 'Em votação', 'approved': 'Punido', 'rejected': 'Absolvido', 'expired': 'Expirado'} %}
+
+{% if cfg.enabled and not cfg.forum_channel_id %}
+<div class="dx-aviso"><i data-lucide="alert-triangle"></i><span><b>O tribunal está ligado, mas falta escolher o fórum dos casos.</b> Sem ele, /denunciar não funciona.</span></div>
+{% elif cfg.enabled and not cfg.staff_role_ids %}
+<div class="dx-aviso"><i data-lucide="alert-triangle"></i><span><b>Nenhum cargo de staff escolhido.</b> Só o dono e os administradores conseguem denunciar e votar.</span></div>
+{% elif not cfg.enabled %}
+<div class="dx-aviso"><i data-lucide="power"></i><span><b>O tribunal está desligado.</b> Ligue no botão ao lado do título e salve.</span></div>
+{% endif %}
+
+<div class="tb-grid">
+  <form method="POST" id="tb-form" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="tb-card">
+      <div class="tb-head">
+        <h3><i data-lucide="scale"></i> Tribunal</h3>
+        <label class="switch" title="Ativar tribunal">
+          <input type="checkbox" name="enabled" data-liga="#tb-form" {% if cfg.enabled %}checked{% endif %}><span class="slider"></span>
+        </label>
+      </div>
+      <div class="tb-body">
+        <div class="dx-passos">
+          <div class="dx-passo"><span class="n">1</span><span class="dx-icon"><i data-lucide="flag"></i></span><strong>Staff denuncia</strong><p>Com <b>/denunciar</b>: membro, motivo e prova.</p></div>
+          <div class="dx-passo"><span class="n">2</span><span class="dx-icon mel"><i data-lucide="vote"></i></span><strong>Staff vota</strong><p>O caso vira um tópico no fórum com Punir e Absolver.</p></div>
+          <div class="dx-passo"><span class="n">3</span><span class="dx-icon rosa"><i data-lucide="gavel"></i></span><strong>Poin aplica</strong><p>Bateu os votos do motivo, a punição sai e o tópico fecha.</p></div>
+        </div>
+        <p class="tb-nota"><i data-lucide="lock"></i><span>Com o tribunal ligado, <b>/banir</b>, <b>/expulsar</b>, <b>/silenciar</b>, <b>/advertir</b> e <b>/massa</b> ficam só para os superiores.</span></p>
+
+        <div class="tb-row">
+          <label class="tb-field">
+            <span>Fórum dos casos</span>
+            <select name="forum_channel_id" class="tb-input">
+              <option value="">Selecione um canal de fórum</option>
+              {% for f in forums %}
+                <option value="{{ f.id }}" {% if cfg.forum_channel_id == f.id|string %}selected{% endif %}>#{{ f.name }}</option>
+              {% endfor %}
+            </select>
+            {% if not forums %}<small>Nenhum canal de fórum no servidor. Crie um no Discord.</small>{% endif %}
+          </label>
+          <label class="tb-field">
+            <span>Prazo da votação (horas)</span>
+            <input type="number" name="vote_hours" min="1" max="336" class="tb-input" value="{{ cfg.vote_hours }}">
+            <small>Sem decisão no prazo, o caso expira.</small>
+          </label>
+        </div>
+
+        <div class="tb-row">
+          <label class="tb-field">
+            <span>Staff (abre casos e vota)</span>
+            <select name="staff_role_ids" multiple class="tb-input">
+              {% for r in roles %}
+                <option value="{{ r.id }}" {% if r.id in cfg.staff_role_ids %}selected{% endif %}>@{{ r.name }}</option>
+              {% endfor %}
+            </select>
+            <small>Sem nenhum, só dono e administradores podem denunciar e votar.</small>
+          </label>
+          <label class="tb-field">
+            <span>Superiores (punem direto)</span>
+            <select name="superior_role_ids" multiple class="tb-input">
+              {% for r in roles %}
+                <option value="{{ r.id }}" {% if r.id in cfg.superior_role_ids %}selected{% endif %}>@{{ r.name }}</option>
+              {% endfor %}
+            </select>
+            <small>Dono e administradores já contam como superiores.</small>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="tb-card">
+      <div class="tb-head"><h3><i data-lucide="list-checks"></i> Motivos e punições</h3></div>
+      <div class="tb-body" id="tb-motivos">
+        <div class="tb-motivo tb-motivo-head"><span>Motivo</span><span>Punição</span><span>Minutos</span><span>Votos</span><span></span></div>
+        {% for r in cfg.reasons %}
+        <div class="tb-motivo">
+          <input class="tb-input" name="r_label[]" maxlength="80" value="{{ r.label }}" required>
+          <select class="tb-input" name="r_action[]" onchange="tbAcao(this)">
+            {% for k, v in acoes.items() %}<option value="{{ k }}" {% if r.action == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          <input class="tb-input" type="number" name="r_duration[]" min="1" max="40320" value="{{ r.duration or 60 }}" {% if r.action != 'timeout' %}disabled{% endif %}>
+          <input class="tb-input" type="number" name="r_votes[]" min="1" max="25" value="{{ r.votes }}">
+          <button type="button" class="tb-rm" onclick="this.parentElement.remove()" title="Remover"><i data-lucide="trash-2"></i></button>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="tb-body" style="padding-top:0">
+        <button type="button" class="tb-add" onclick="tbNovo()"><i data-lucide="plus"></i> Adicionar motivo</button>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary"><i data-lucide="save" style="width:16px;height:16px"></i> Salvar</button>
+    </div>
+  </form>
+
+  <div class="tb-card">
+    <div class="tb-head"><h3><i data-lucide="folder-open"></i> Casos recentes</h3></div>
+    <div class="tb-body" style="max-height: 720px; overflow-y: auto;">
+      {% if not casos %}
+        <div class="tb-vazio"><i data-lucide="inbox" style="width:36px;height:36px;opacity:.5"></i><p>Nenhum caso aberto ainda.</p></div>
+      {% else %}
+        <div>
+        {% for c in casos %}
+          <div class="tb-caso">
+            <span class="tb-id">#{{ c.id }}</span>
+            <div class="tb-caso-info">
+              <strong>{{ nomes.get(c.target_id|string, c.target_id) }} · {{ c.reason_label }}</strong>
+              <span>Aberto por {{ nomes.get(c.reporter_id|string, c.reporter_id) }} em {{ (c.created_at or '')[:10].replace('-', '/') }}{% if c.result_note %} · {{ c.result_note }}{% endif %}</span>
+            </div>
+            <span class="tb-tag tb-{{ c.status }}">{{ status_txt.get(c.status, c.status) }}</span>
+          </div>
+        {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<template id="tb-modelo">
+  <div class="tb-motivo">
+    <input class="tb-input" name="r_label[]" maxlength="80" placeholder="Ex: Flood no chat" required>
+    <select class="tb-input" name="r_action[]" onchange="tbAcao(this)">
+      {% for k, v in acoes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+    </select>
+    <input class="tb-input" type="number" name="r_duration[]" min="1" max="40320" value="60" disabled>
+    <input class="tb-input" type="number" name="r_votes[]" min="1" max="25" value="2">
+    <button type="button" class="tb-rm" onclick="this.parentElement.remove()" title="Remover"><i data-lucide="trash-2"></i></button>
+  </div>
+</template>
+
+<script>
+  function tbAcao(sel) {
+    const dur = sel.parentElement.querySelector('[name="r_duration[]"]');
+    dur.disabled = sel.value !== 'timeout';
+  }
+  function tbNovo() {
+    const lista = document.getElementById('tb-motivos');
+    if (lista.querySelectorAll('.tb-motivo:not(.tb-motivo-head)').length >= 25) return;
+    lista.appendChild(document.getElementById('tb-modelo').content.cloneNode(true));
+    if (window.lucide) lucide.createIcons();
+  }
+  // Campos desabilitados não vão no POST; reabilita antes de enviar para manter as listas alinhadas.
+  document.getElementById('tb-form').addEventListener('submit', function () {
+    this.querySelectorAll('[name="r_duration[]"]').forEach(function (i) { i.disabled = false; });
+  });
+</script>
+{% endblock %}

@@ -18,8 +18,10 @@
 <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
 <link rel="stylesheet" href="{{ static_url('css/site.css') }}">
 {% block head %}{% endblock %}
+<link rel="stylesheet" href="{{ static_url('css/tema.css') }}">
 </head>
 <body>
+<div class="stars" aria-hidden="true"></div>
 <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
 {% set current_path = request.path %}

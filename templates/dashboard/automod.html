@@ -74,14 +74,22 @@
   .btn-add:hover { background: var(--primary-soft); }
 </style>
 
-<form method="POST">
+{% set am = settings.get('automod_config') or {} %}
+{% set _mods_on = (am.get('modules') or {}).values() | selectattr('enabled') | list %}
+{% if not am.get('enabled') %}
+<div class="dx-aviso"><i data-lucide="power"></i><span><b>O AutoMod está desligado.</b> Ligue em Configurações Globais e salve.</span></div>
+{% elif not _mods_on %}
+<div class="dx-aviso"><i data-lucide="alert-triangle"></i><span><b>O AutoMod está ligado, mas nenhum filtro está ativo.</b> Ative pelo menos um filtro abaixo.</span></div>
+{% elif not am.get('log_channel_id') %}
+<div class="dx-aviso"><i data-lucide="info"></i><span><b>Sem canal de registros.</b> Escolha um para saber o que o AutoMod apagou.</span></div>
+{% endif %}
+<form method="POST" id="am-form" autocomplete="off">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {% set am = settings.get('automod_config', {}) %}
 
   <div class="am-section">
     <div class="am-header">
       <h3 class="am-title"><i data-lucide="settings" style="color: var(--primary);"></i> Configurações Globais do AutoMod</h3>
-      <label class="switch"><input type="checkbox" name="automod_enabled" {% if am.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
+      <label class="switch"><input type="checkbox" name="automod_enabled" data-liga="#am-form" {% if am.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
     </div>
     <div class="am-body">
       <div class="grid-2">
@@ -111,7 +119,7 @@
   <div class="am-section">
     <div class="am-header">
       <h3 class="am-title"><i data-lucide="gavel" style="color: var(--primary);"></i> Escalonamento de Punições</h3>
-      <label class="switch"><input type="checkbox" name="escalation_enabled" {% if am.get('escalation_enabled') %}checked{% endif %}><span class="slider"></span></label>
+      <label class="switch"><input type="checkbox" name="escalation_enabled" data-liga=".am-section" {% if am.get('escalation_enabled') %}checked{% endif %}><span class="slider"></span></label>
     </div>
     <div class="am-body">
       <p style="font-size: 0.85rem; color: var(--muted); margin-top: 0; margin-bottom: 15px;">Pune automaticamente membros que acumulam advertências em pouco tempo.</p>
@@ -212,7 +220,7 @@
             <div>
               <div class="toggle-header">
                 <div class="toggle-title"><i data-lucide="{{ icon }}"></i> {{ title }}</div>
-                <label class="switch"><input type="checkbox" name="mod_{{ id }}_enabled" {% if config.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
+                <label class="switch"><input type="checkbox" name="mod_{{ id }}_enabled" data-liga=".toggle-box" {% if config.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
               </div>
               <p class="toggle-desc">{{ desc }}</p>
             </div>
@@ -310,7 +318,7 @@
   <div class="am-section">
     <div class="am-header">
       <h3 class="am-title"><i data-lucide="shield-ban" style="color: var(--primary);"></i> Palavras Proibidas e Expressões Regulares (Regex)</h3>
-      <label class="switch"><input type="checkbox" name="mod_words_enabled" {% if words_config.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
+      <label class="switch"><input type="checkbox" name="mod_words_enabled" data-liga=".am-section" {% if words_config.get('enabled') %}checked{% endif %}><span class="slider"></span></label>
     </div>
     <div class="am-body">
       

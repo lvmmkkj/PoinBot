@@ -406,65 +406,66 @@ class FunCog(commands.Cog):
         )
 
     # ── Sorteios ────────────────────────────────────────────
-    sorte = app_commands.Group(
-        name="sorte", description="Deixe o Poin decidir por você.", guild_only=True,
+    @app_commands.command(name="sorte", description="Deixe o Poin decidir por você.")
+    @app_commands.guild_only()
+    @app_commands.describe(
+        jogo="Bola 8, dado, moeda ou escolher",
+        texto="Pergunta (bola 8) ou opções separadas por vírgula (escolher)",
+        lados="Lados do dado (padrão: 6)",
+        quantidade="Quantos dados (padrão: 1)",
     )
-
-    @sorte.command(name="bola8", description="Faça uma pergunta de sim ou não.")
-    @app_commands.describe(pergunta="Sua pergunta")
+    @app_commands.choices(jogo=[
+        app_commands.Choice(name="Bola 8", value="bola8"),
+        app_commands.Choice(name="Dado", value="dado"),
+        app_commands.Choice(name="Moeda", value="moeda"),
+        app_commands.Choice(name="Escolher", value="escolher"),
+    ])
     @_cooldown()
-    async def bola8(
+    async def sorte(
         self, interaction: discord.Interaction,
-        pergunta: app_commands.Range[str, 3, 200],
-    ):
-        if await _barrado_pelo_automod(interaction, pergunta):
-            return
-        await interaction.response.send_message(
-            view=_cartao(f"### 🎱 {_limpar(pergunta)}\n{random.choice(_BOLA8)}"),
-            allowed_mentions=_SEM_PING,
-        )
-
-    @sorte.command(name="dado", description="Rola um ou mais dados.")
-    @app_commands.describe(lados="Lados do dado (padrão: 6)", quantidade="Quantos dados (padrão: 1)")
-    @_cooldown()
-    async def dado(
-        self, interaction: discord.Interaction,
+        jogo: app_commands.Choice[str],
+        texto: app_commands.Range[str, 3, 500] | None = None,
         lados: app_commands.Range[int, 2, 1000] = 6,
         quantidade: app_commands.Range[int, 1, 10] = 1,
     ):
-        rolagens = [random.randint(1, lados) for _ in range(quantidade)]
-        texto = " · ".join(f"**{r}**" for r in rolagens)
-        total = f"\nTotal: **{sum(rolagens)}**" if quantidade > 1 else ""
-        await interaction.response.send_message(
-            view=_cartao(f"### 🎲 {quantidade}d{lados}\n{texto}{total}"),
-        )
+        modo = jogo.value
 
-    @sorte.command(name="moeda", description="Cara ou coroa.")
-    @_cooldown()
-    async def moeda(self, interaction: discord.Interaction):
-        lado = random.choice(("🙂 Cara", "👑 Coroa"))
-        await interaction.response.send_message(view=_cartao(f"### 🪙 Deu **{lado}**!"))
+        if modo == "moeda":
+            lado = random.choice(("🙂 Cara", "👑 Coroa"))
+            return await interaction.response.send_message(view=_cartao(f"### 🪙 Deu **{lado}**!"))
 
-    @sorte.command(name="escolher", description="O Poin escolhe entre as suas opções.")
-    @app_commands.describe(opcoes="Opções separadas por vírgula")
-    @_cooldown()
-    async def escolher(
-        self, interaction: discord.Interaction,
-        opcoes: app_commands.Range[str, 3, 500],
-    ):
-        itens = [o.strip() for o in opcoes.split(",") if o.strip()]
+        if modo == "dado":
+            rolagens = [random.randint(1, lados) for _ in range(quantidade)]
+            res = " · ".join(f"**{r}**" for r in rolagens)
+            total = f"\nTotal: **{sum(rolagens)}**" if quantidade > 1 else ""
+            return await interaction.response.send_message(
+                view=_cartao(f"### 🎲 {quantidade}d{lados}\n{res}{total}"),
+            )
+
+        if not texto:
+            dica = "a sua pergunta" if modo == "bola8" else "as opções separadas por vírgula"
+            return await interaction.response.send_message(
+                embed=embeds.error(f"Escreva {dica} no campo **texto**."), ephemeral=True,
+            )
+        if await _barrado_pelo_automod(interaction, texto):
+            return
+
+        if modo == "bola8":
+            return await interaction.response.send_message(
+                view=_cartao(f"### 🎱 {_limpar(texto[:200])}\n{random.choice(_BOLA8)}"),
+                allowed_mentions=_SEM_PING,
+            )
+
+        itens = [o.strip() for o in texto.split(",") if o.strip()]
         if len(itens) < 2:
             return await interaction.response.send_message(
                 embed=embeds.error("Informe pelo menos duas opções separadas por vírgula."),
                 ephemeral=True,
             )
-        if await _barrado_pelo_automod(interaction, opcoes):
-            return
         await interaction.response.send_message(
             view=_cartao(f"### 🤔 Eu escolho...\n**{_limpar(random.choice(itens))}**"),
             allowed_mentions=_SEM_PING,
         )
-
 
 async def setup(bot):
     await bot.add_cog(FunCog(bot))

@@ -46,7 +46,7 @@
 .dx-alert-ok { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); }
 
 /* Padroniza o visual das páginas já existentes */
-.dx-main .card, .dx-main .control-card, .dx-main .am-section { background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 6px 20px rgba(10,5,3,.3); }
+.dx-main .card, .dx-main .control-card, .dx-main .am-section { background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 6px 20px rgba(10, 5, 3,.3); }
 .dx-main .card:hover { transform: none; }
 .dx-main .control-header, .dx-main .am-header { background: var(--card-2); }
 .dx-main input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), .dx-main select, .dx-main textarea { border-radius: 10px !important; }
@@ -124,3 +124,64 @@
 .lontra-botao:hover { transform: none; }
 .lontra-balao, .lontra-msg, .lontra-msg.eu, .lontra-chips button { border-radius: 8px; }
 .lontra-chat header { background: var(--card-2); }
+
+/* ── Etiquetas (select múltiplo) ─────────────────────────── */
+.chips { display: flex; flex-direction: column; gap: 8px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.chips:focus-within { border-color: var(--primary); }
+.chips-escolhidos, .chips-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips-lista { max-height: 132px; overflow-y: auto; padding-top: 8px; border-top: 1px dashed var(--border); }
+.chip-on, .chip-off { font: inherit; font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 4px 10px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.chip-on { background: var(--primary-soft); color: var(--text); border: 1px solid var(--primary-border); }
+.chip-on span { color: var(--primary); margin-left: 2px; }
+.chip-on:hover { background: rgba(248,113,113,.14); border-color: rgba(248,113,113,.5); }
+.chip-off { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.chip-off:hover { color: var(--text); border-color: var(--primary-border); }
+.chips-busca { background: transparent !important; border: 0 !important; color: var(--text); padding: 4px 2px !important; font: inherit; font-size: .85rem; outline: none; box-shadow: none !important; }
+.chips-vazio { color: var(--muted); font-size: .8rem; padding: 3px 2px; }
+
+/* ── Barra de alterações não salvas ──────────────────────── */
+.savebar { position: fixed; left: 50%; bottom: 18px; z-index: 90; display: flex; align-items: center; gap: 18px; padding: 12px 14px 12px 20px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--primary-border); box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); transform: translate(-50%, 140%); opacity: 0; transition: transform .25s ease, opacity .25s ease; max-width: calc(100% - 24px); }
+.savebar.on { transform: translate(-50%, 0); opacity: 1; }
+.savebar span { display: flex; flex-direction: column; line-height: 1.3; }
+.savebar small { color: var(--muted); }
+.savebar > div { display: flex; gap: 8px; flex-shrink: 0; }
+@media (max-width: 640px) { .savebar { flex-direction: column; align-items: stretch; left: 12px; right: 12px; transform: translateY(140%); } .savebar.on { transform: none; } }
+
+/* ── Avisos de configuração ──────────────────────────────── */
+.dx-aviso { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 18px; border-radius: 12px; background: var(--honey-soft); border: 1px solid rgba(251,191,36,.4); font-size: .92rem; }
+.dx-aviso svg { color: var(--honey); width: 20px; height: 20px; flex-shrink: 0; }
+.dx-aviso b { color: var(--text); }
+.dx-aviso a { margin-left: auto; white-space: nowrap; font-weight: 700; }
+
+/* ── Passos ──────────────────────────────────────────────── */
+.dx-passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.dx-passo { position: relative; padding: 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--border); }
+.dx-passo .n { position: absolute; top: 10px; right: 12px; font-weight: 800; color: var(--muted); opacity: .5; }
+.dx-passo .dx-icon { margin-bottom: 8px; }
+.dx-passo strong { display: block; font-size: .92rem; }
+.dx-passo p { margin: 4px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+@media (max-width: 640px) { .dx-passos { grid-template-columns: 1fr; } }
+
+/* ── Primeiros passos (Visão geral) ──────────────────────── */
+.dx-check { padding: 20px 22px; margin-bottom: 22px; }
+.dx-check-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.dx-check-topo h2 { margin: 0; font-size: 1.1rem; }
+.dx-check-topo small { color: var(--muted); }
+.dx-check-barra { height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; margin-bottom: 14px; }
+.dx-check-barra span { display: block; height: 100%; width: var(--p); background: var(--primary); border-radius: inherit; transition: width .6s ease; }
+.dx-check-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.dx-check-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); color: var(--text); background: var(--bg-2); }
+.dx-check-item:hover { border-color: var(--primary-border); text-decoration: none; }
+.dx-check-item svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--muted); }
+.dx-check-item.ok { opacity: .65; }
+.dx-check-item.ok svg { color: #34d399; }
+.dx-check-item span { display: flex; flex-direction: column; line-height: 1.3; font-size: .88rem; }
+.dx-check-item small { color: var(--muted); font-size: .75rem; }
+.dx-check-item em { margin-left: auto; font-style: normal; font-size: .7rem; color: var(--muted); }
+
+/* ── Módulo desligado ────────────────────────────────────── */
+.bloqueado { opacity: .4; filter: grayscale(.6); pointer-events: none; user-select: none; transition: opacity .2s, filter .2s; }
+.mod-aviso { display: flex; align-items: center; gap: 8px; margin: 12px 20px 0; padding: 9px 12px; border-radius: 10px; font-size: .85rem; color: var(--muted); background: var(--bg-2); border: 1px dashed var(--border); }
+.mod-aviso::before { content: "🔒"; }
+.chips, .toggle-box, .grid-2 > *, .grid-3 > * { min-width: 0; }
+.chips-busca { width: 100%; min-width: 0; }

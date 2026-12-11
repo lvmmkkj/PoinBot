@@ -323,7 +323,7 @@ def static_url(filename):
     return url_for("web.static", filename=filename, v=mtime)
 
 
-DISCORD_INVITE = "https://discord.gg/DchuBJgn58"
+DISCORD_INVITE = "https://discord.gg/gYxQ292WGW"
 GITBOOK_URL = "https://www.poinbot.xyz/docs"
 BOT_INVITE = (
     "https://discord.com/oauth2/authorize"
@@ -1663,6 +1663,88 @@ def dashboard_moderation(guild_id: str):
     settings = _get_settings_cached(guild_id)
 
     return render_template("dashboard/moderation.html", infractions=infractions, user_cache=user_cache, roles=roles, settings=settings, **ctx)
+
+
+# ============================================================
+# Dashboard — Tribunal
+# ============================================================
+@web_bp.route("/dashboard/<guild_id>/tribunal", methods=["GET", "POST"])
+def dashboard_tribunal(guild_id: str):
+    from cogs.moderation.tribunal import config_tribunal, ACOES
+    ctx, err = _dashboard_ctx(guild_id, "tribunal", "Tribunal", "scale")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/tribunal")
+        try:
+            motivos = []
+            labels = request.form.getlist("r_label[]")
+            acoes = request.form.getlist("r_action[]")
+            duracoes = request.form.getlist("r_duration[]")
+            votos = request.form.getlist("r_votes[]")
+            ids_usados = set()
+            for i, label in enumerate(labels):
+                label = label.strip()[:80]
+                if not label:
+                    continue
+                acao = acoes[i] if i < len(acoes) and acoes[i] in ACOES else "warn"
+                rid = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:40] or f"motivo-{i}"
+                while rid in ids_usados:
+                    rid += "-2"
+                ids_usados.add(rid)
+                motivos.append({
+                    "id": rid, "label": label, "action": acao,
+                    "duration": max(1, min(40320, int(duracoes[i] or 60))) if acao == "timeout" else 0,
+                    "votes": max(1, min(25, int(votos[i] or 2))),
+                })
+            cfg = {
+                "enabled": request.form.get("enabled") == "on",
+                "forum_channel_id": request.form.get("forum_channel_id") or None,
+                "staff_role_ids": request.form.getlist("staff_role_ids"),
+                "superior_role_ids": request.form.getlist("superior_role_ids"),
+                "vote_hours": max(1, min(336, int(request.form.get("vote_hours") or 24))),
+                "reasons": motivos[:25],
+            }
+            bot.supabase.table("guild_settings").upsert(
+                {"guild_id": guild_id, "tribunal_config": cfg}, on_conflict="guild_id",
+            ).execute()
+            flash("Tribunal salvo.", "success")
+        except Exception as e:
+            logger.exception("[Dashboard/tribunal] guild=%s: %s", guild_id, e)
+            flash("Não foi possível salvar. Confira os campos.", "error")
+        from shared.cache import guild_cache
+        guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/tribunal")
+
+    cfg = config_tribunal(_get_settings_cached(guild_id))
+    guild_obj = bot.get_guild(int(guild_id))
+    forums = list(guild_obj.forums) if guild_obj else []
+    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
+
+    casos = []
+    try:
+        casos = bot.supabase.table("tribunal_cases").select("*") \
+            .eq("guild_id", guild_id).order("created_at", desc=True).limit(30).execute().data or []
+    except Exception as e:
+        logger.warning("[Dashboard/tribunal] casos: %s", e)
+
+    nomes = {}
+    for c in casos:
+        for k in ("target_id", "reporter_id"):
+            uid = str(c.get(k) or "")
+            if uid and uid not in nomes:
+                u = bot.get_user(int(uid)) if uid.isdigit() else None
+                nomes[uid] = u.name if u else uid
+
+    return render_template(
+        "dashboard/tribunal.html", cfg=cfg, forums=forums, roles=roles,
+        casos=casos, nomes=nomes, acoes=ACOES, **ctx,
+    )
 
 
 # ============================================================

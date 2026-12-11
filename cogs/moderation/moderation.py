@@ -62,10 +62,26 @@ def _fmt_duracao(minutos: int) -> str:
     return " ".join(partes)
 
 
+PUNITIVOS = {"banir", "expulsar", "silenciar", "advertir"}
+
+
+class TribunalBloqueio(app_commands.CheckFailure):
+    """Tribunal ativo: só cargos superiores punem direto."""
+
+
 class ModeracaoCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        cmd = interaction.command
+        if not interaction.guild or not cmd or cmd.name not in PUNITIVOS:
+            return True
+        tribunal = self.bot.get_cog("TribunalCog")
+        if tribunal and not await tribunal.pode_punir_direto(interaction.user):
+            raise TribunalBloqueio()
+        return True
 
     # ═══════════════════════════════════════════════════════
     # Helpers
@@ -584,32 +600,28 @@ class ModeracaoCog(commands.Cog):
         view.add_item(c)
         await interaction.response.send_message(view=view)
 
-    @app_commands.command(name="bloquear-canal", description="Bloqueia o envio de mensagens no canal atual.")
+    @app_commands.command(name="canal", description="Bloqueia, desbloqueia ou ajusta o modo lento do canal atual.")
     @app_commands.guild_only()
+    @app_commands.describe(acao="O que fazer no canal", segundos="Modo lento: segundos entre mensagens (0 desliga)")
+    @app_commands.choices(acao=[
+        app_commands.Choice(name="Bloquear", value="bloquear"),
+        app_commands.Choice(name="Desbloquear", value="desbloquear"),
+        app_commands.Choice(name="Modo lento", value="lento"),
+    ])
     @app_commands.default_permissions(manage_channels=True)
     @app_commands.checks.has_permissions(manage_channels=True)
-    @app_commands.checks.bot_has_permissions(manage_roles=True)
-    async def lock(self, interaction: discord.Interaction):
-        await self._alternar_bloqueio(interaction, True)
-
-    @app_commands.command(name="desbloquear-canal", description="Desbloqueia o canal atual.")
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_channels=True)
-    @app_commands.checks.has_permissions(manage_channels=True)
-    @app_commands.checks.bot_has_permissions(manage_roles=True)
-    async def unlock(self, interaction: discord.Interaction):
-        await self._alternar_bloqueio(interaction, False)
-
-    @app_commands.command(name="modolento", description="Define o modo lento do canal (0 desliga).")
-    @app_commands.guild_only()
-    @app_commands.describe(segundos="Segundos entre mensagens (0 a 21600)")
-    @app_commands.default_permissions(manage_channels=True)
-    @app_commands.checks.has_permissions(manage_channels=True)
-    @app_commands.checks.bot_has_permissions(manage_channels=True)
-    async def slowmode(
+    @app_commands.checks.bot_has_permissions(manage_channels=True, manage_roles=True)
+    async def canal(
         self, interaction: discord.Interaction,
-        segundos: app_commands.Range[int, 0, 21600],
+        acao: app_commands.Choice[str],
+        segundos: app_commands.Range[int, 0, 21600] | None = None,
     ):
+        if acao.value != "lento":
+            return await self._alternar_bloqueio(interaction, acao.value == "bloquear")
+        if segundos is None:
+            return await interaction.response.send_message(
+                embed=embeds.error("Informe **segundos** para o modo lento (0 desliga)."), ephemeral=True,
+            )
         channel = interaction.channel
         if not hasattr(channel, "slowmode_delay"):
             return await interaction.response.send_message(
@@ -690,6 +702,10 @@ class ModeracaoCog(commands.Cog):
         if isinstance(original, app_commands.BotMissingPermissions):
             perms = ", ".join(p.replace("_", " ") for p in original.missing_permissions)
             return await _avisar(f"Eu preciso da permissão **{perms}** para fazer isso.")
+        if isinstance(original, TribunalBloqueio):
+            return await _avisar(
+                "O tribunal está ativo: punições passam por votação. Use **/denunciar**."
+            )
         if isinstance(original, (app_commands.CheckFailure, app_commands.MissingPermissions)):
             return await _avisar("Você não tem permissão para usar este comando.")
         if isinstance(original, discord.Forbidden):

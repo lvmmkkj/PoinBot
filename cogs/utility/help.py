@@ -60,14 +60,10 @@ COMANDOS = {
         ("advertencias", "Mostra o histórico de warns", "📋"),
         ("remover-infracao", "Remove uma infração pelo ID", "🗑️"),
         ("limpar", "Apaga mensagens em massa", "🧹"),
-        ("bloquear-canal", "Bloqueia o canal atual", "🔒"),
-        ("desbloquear-canal", "Desbloqueia o canal atual", "🔓"),
-        ("modolento", "Define o slowmode do canal", "🐌"),
+        ("canal", "Bloqueia, desbloqueia ou ativa modo lento", "🔒"),
         ("historico-staff", "Punições aplicadas por um membro da equipe", "📜"),
-        ("massa banir", "Bane vários usuários de uma vez", "🔨"),
-        ("massa expulsar", "Expulsa vários usuários de uma vez", "👢"),
-        ("massa silenciar", "Silencia vários usuários de uma vez", "🔇"),
-        ("massa cargo", "Dá ou tira um cargo de vários usuários", "🏷️"),
+        ("massa", "Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
+        ("denunciar", "Abre um caso no tribunal da staff", "⚖️"),
     ],
     "xp": [
         ("perfil ver", "Exibe o perfil completo em embed", "👤"),
@@ -89,9 +85,7 @@ COMANDOS = {
         ("niveis canal", "Canal dos anúncios de level up", "📢"),
         ("niveis mensagem", "Título e mensagem do level up", "💬"),
         ("niveis visual", "Estilo, cor e imagem do level up", "🎨"),
-        ("autorole definir", "Define cargo automático de entrada", "🤖"),
-        ("autorole remover", "Remove o autorole", "🗑️"),
-        ("autorole ver", "Mostra o autorole atual", "👁️"),
+        ("autorole", "Define, remove ou mostra o cargo de entrada", "🤖"),
         ("listanegra", "Painel para bloquear XP em cargos e canais", "🚫"),
         ("travas painel", "Painel visual de bloqueios de comandos", "🎛️"),
         ("travas adicionar", "Bloqueia comando num canal específico", "🚫"),
@@ -134,10 +128,7 @@ COMANDOS = {
         ("ship", "Compatibilidade entre duas pessoas", "💗"),
         ("f", "Aperte F para prestar respeito", "🫡"),
         ("interagir", "Abrace, cutuque ou pague um café", "🤗"),
-        ("sorte bola8", "Pergunte algo à bola 8", "🎱"),
-        ("sorte dado", "Rola um ou mais dados", "🎲"),
-        ("sorte moeda", "Cara ou coroa", "🪙"),
-        ("sorte escolher", "O Poin escolhe por você", "🤔"),
+        ("sorte", "Bola 8, dado, moeda ou escolher", "🎲"),
     ],
     "prem": [
         ("premium status", "Verifica o estado da assinatura", "📊"),
@@ -161,14 +152,11 @@ PAIS: dict[str, str] = {
     "premium": "Gerencie o Premium do servidor (ativar, renovar, estado).",
     "boost": "Aplique multiplicadores de XP personalizados por cargo ou canal.",
     "listanegra": "Bloqueie a obtenção de XP em cargos e canais específicos.",
-    "autorole": "Configure cargos automáticos entregues na entrada de membros.",
     "travas": "Restrinja o uso de comandos em canais específicos do servidor.",
     "xp": "Gerencie o nível e o XP dos membros manualmente.",
     "niveis": "Configure como o servidor ganha XP e como o level up aparece.",
     "config": "Veja ou volte ao padrão todas as configurações do servidor.",
-    "massa": "Ações de moderação em vários membros de uma vez.",
     "info": "Consulte informações detalhadas e links úteis.",
-    "sorte": "Deixe o Poin decidir por você.",
 }
 
 DETALHES: dict[str, dict] = {
@@ -184,29 +172,35 @@ DETALHES: dict[str, dict] = {
         ],
         "notas": "Requer a permissão de **Banir Membros**.",
     },
-    "massa banir": {
-        "resumo": "Bane múltiplos usuários simultaneamente.",
-        "explicacao": "Separe os IDs por vírgula. O bot pedirá uma confirmação antes de aplicar.",
+    "massa": {
+        "resumo": "Aplica uma ação em vários membros de uma vez.",
+        "explicacao": "Escolha a ação e informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
         "args": [
+            {"nome": "acao", "tipo": "Escolha", "obrigatorio": True, "desc": "Banir, Expulsar, Silenciar, Dar cargo ou Tirar cargo."},
             {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
             {"nome": "motivo", "tipo": "Texto", "obrigatorio": False, "desc": "Motivo aplicado a todos."},
+            {"nome": "minutos", "tipo": "Número", "obrigatorio": False, "desc": "Duração, só para Silenciar."},
+            {"nome": "cargo", "tipo": "Cargo", "obrigatorio": False, "desc": "Só para Dar ou Tirar cargo."},
         ],
         "exemplos": [
-            {"cmd": "/massa banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
+            {"cmd": "/massa acao:Banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
+            {"cmd": "/massa acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
         ],
-        "notas": "Requer **Banir Membros**. Ação limitada a 100 membros por vez.",
+        "notas": "Cada ação exige a permissão correspondente. Limite de 100 membros por vez.",
     },
-    "massa cargo": {
-        "resumo": "Adiciona ou remove um cargo de vários usuários.",
-        "explicacao": "Útil para dar cargos em massa ou limpar cargos de punição.",
+    "denunciar": {
+        "resumo": "Abre um caso no tribunal para a staff votar.",
+        "explicacao": "O caso vira um tópico no fórum configurado. Ao atingir os votos do motivo, o PoinBot aplica a punição.",
         "args": [
-            {"nome": "acao", "tipo": "Escolha", "obrigatorio": True, "desc": "Adicionar ou Remover."},
-            {"nome": "cargo", "tipo": "Cargo", "obrigatorio": True, "desc": "Cargo alvo."},
-            {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
+            {"nome": "membro", "tipo": "Membro", "obrigatorio": True, "desc": "Quem está sendo denunciado."},
+            {"nome": "motivo", "tipo": "Escolha", "obrigatorio": True, "desc": "Motivos definidos no painel."},
+            {"nome": "provas", "tipo": "Arquivo", "obrigatorio": False, "desc": "Print ou arquivo."},
+            {"nome": "detalhes", "tipo": "Texto", "obrigatorio": False, "desc": "Contexto do ocorrido."},
         ],
         "exemplos": [
-            {"cmd": "/massa cargo acao:Adicionar cargo:@Membro membros:123,456", "desc": "Dá o cargo @Membro aos usuários."},
+            {"cmd": "/denunciar membro:@Fulano motivo:Ofensa a membros", "desc": "Abre o caso para votação."},
         ],
+        "notas": "Configure em Painel → Tribunal. Só a staff pode abrir casos e votar.",
     },
     "perfil ver": {
         "resumo": "Exibe o perfil completo de um membro em embed.",
@@ -409,7 +403,7 @@ class HelpView(ui.LayoutView):
         b_support = ui.Button(
             label="Servidor de Suporte", emoji="🛠️",
             style=discord.ButtonStyle.link,
-            url="https://discord.gg/DchuBJgn58",
+            url="https://discord.gg/gYxQ292WGW",
         )
         b_invite = ui.Button(
             label="Convidar Bot", emoji="➕",

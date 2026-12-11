@@ -63,7 +63,7 @@
               <i data-lucide="mic"></i> XP por Voz (Call)
             </h3>
             <label class="toggle-switch">
-              <input type="checkbox" name="voice_enabled" {% if settings.get('voice_enabled') %}checked{% endif %}>
+              <input type="checkbox" name="voice_enabled" data-liga=".card" {% if settings.get('voice_enabled') %}checked{% endif %}>
               <span class="slider"></span>
             </label>
           </div>

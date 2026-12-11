@@ -98,7 +98,7 @@ class ConfirmMassActionView(discord.ui.View):
             child.disabled = True
 
         await interaction.response.edit_message(
-            embed=embeds.warn("⏳ Iniciando...", title="Executando"),
+            embed=embeds.warn("Iniciando...", title="Executando"),
             view=self,
         )
         try:
@@ -130,7 +130,7 @@ class ConfirmMassActionView(discord.ui.View):
             child.disabled = True
 
         await interaction.response.edit_message(
-            embed=embeds.info("❌ Operação cancelada.", title="Cancelado"),
+            embed=embeds.info("Operação cancelada.", title="Cancelado"),
             view=self,
         )
         self.stop()
@@ -140,240 +140,91 @@ class MassActions(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    massa = app_commands.Group(
-        name="massa",
-        description="Ações de moderação em vários membros de uma vez.",
-        guild_only=True,
-    )
-
-    @massa.command(
-        name="banir",
-        description="Bane múltiplos usuários. (IDs separados por vírgula)",
-    )
-    @app_commands.guild_only()
-    @app_commands.describe(membros="IDs dos membros", motivo="Motivo do banimento")
-    @app_commands.checks.has_permissions(ban_members=True)
-    async def massban(
-        self, interaction: discord.Interaction,
-        membros: str, motivo: str = "Não especificado",
-    ):
-        assert interaction.guild is not None
-
-        ids = _parse_ids(membros)
-        if not ids:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum ID válido fornecido."), ephemeral=True,
-            )
-
-        targets, ignored = _filter_targets(
-            interaction.guild, ids, interaction.user, interaction.guild.me,
-        )
-        if not targets:
-            return await interaction.response.send_message(
-                embed=embeds.error(
-                    "Nenhum membro válido (o bot não pode punir a si mesmo, "
-                    "o autor, ou membros com cargo maior/igual)."
-                ),
-                ephemeral=True,
-            )
-
-        aviso = ""
-        if ignored:
-            aviso = f"\n\n*⚠️ {len(ignored)} ID(s) ignorado(s) (inválidos, hierarquia, etc).*"
-
-        emb = embeds.warn(
-            f"Você está prestes a banir **{len(targets)}** membros.\n\n"
-            f"**Motivo:** {motivo}{aviso}",
-            title="⚠️ Confirmação de Banimento em Massa",
-        )
-        await interaction.response.send_message(
-            embed=emb,
-            view=ConfirmMassActionView(
-                "ban", targets, motivo, author_id=interaction.user.id,
-            ),
-            ephemeral=True,
-        )
-
-    @massa.command(
-        name="expulsar",
-        description="Expulsa múltiplos usuários. (IDs separados por vírgula)",
-    )
-    @app_commands.guild_only()
-    @app_commands.describe(membros="IDs dos membros", motivo="Motivo da expulsão")
-    @app_commands.checks.has_permissions(kick_members=True)
-    async def masskick(
-        self, interaction: discord.Interaction,
-        membros: str, motivo: str = "Não especificado",
-    ):
-        assert interaction.guild is not None
-
-        ids = _parse_ids(membros)
-        if not ids:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum ID válido fornecido."), ephemeral=True,
-            )
-
-        targets, ignored = _filter_targets(
-            interaction.guild, ids, interaction.user, interaction.guild.me,
-        )
-        if not targets:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum membro válido."), ephemeral=True,
-            )
-
-        aviso = ""
-        if ignored:
-            aviso = f"\n\n*⚠️ {len(ignored)} ID(s) ignorado(s).*"
-
-        emb = embeds.warn(
-            f"Você está prestes a expulsar **{len(targets)}** membros.\n\n"
-            f"**Motivo:** {motivo}{aviso}",
-            title="⚠️ Confirmação de Expulsão em Massa",
-        )
-        await interaction.response.send_message(
-            embed=emb,
-            view=ConfirmMassActionView(
-                "kick", targets, motivo, author_id=interaction.user.id,
-            ),
-            ephemeral=True,
-        )
-
-    @massa.command(
-        name="silenciar",
-        description="Silencia múltiplos usuários. (IDs separados por vírgula)",
-    )
+    @app_commands.command(name="massa", description="Aplica uma ação em vários membros de uma vez.")
     @app_commands.guild_only()
     @app_commands.describe(
-        membros="IDs dos membros", minutos="Duração do castigo (1-40320)",
-        motivo="Motivo",
-    )
-    @app_commands.checks.has_permissions(moderate_members=True)
-    async def massmute(
-        self, interaction: discord.Interaction,
-        membros: str, minutos: int, motivo: str = "Não especificado",
-    ):
-        assert interaction.guild is not None
-
-        if not (1 <= minutos <= MAX_MUTE_MINUTES):
-            return await interaction.response.send_message(
-                embed=embeds.error(
-                    f"A duração deve estar entre **1** e **{MAX_MUTE_MINUTES}** minutos."
-                ),
-                ephemeral=True,
-            )
-
-        ids = _parse_ids(membros)
-        if not ids:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum ID válido fornecido."), ephemeral=True,
-            )
-
-        targets, ignored = _filter_targets(
-            interaction.guild, ids, interaction.user, interaction.guild.me,
-        )
-        if not targets:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum membro válido."), ephemeral=True,
-            )
-
-        aviso = ""
-        if ignored:
-            aviso = f"\n\n*⚠️ {len(ignored)} ID(s) ignorado(s).*"
-
-        emb = embeds.warn(
-            f"Você está prestes a silenciar **{len(targets)}** membros "
-            f"por **{minutos}** minutos.\n\n**Motivo:** {motivo}{aviso}",
-            title="⚠️ Confirmação de Silenciamento em Massa",
-        )
-        await interaction.response.send_message(
-            embed=emb,
-            view=ConfirmMassActionView(
-                "mute", targets, motivo, duration=minutos,
-                author_id=interaction.user.id,
-            ),
-            ephemeral=True,
-        )
-
-    @massa.command(
-        name="cargo",
-        description="Adiciona ou remove um cargo de múltiplos usuários.",
-    )
-    @app_commands.guild_only()
-    @app_commands.describe(
-        acao="Adicionar ou Remover", cargo="Cargo alvo",
-        membros="IDs dos membros",
+        acao="O que fazer com os membros",
+        membros="IDs dos membros, separados por vírgula",
+        motivo="Motivo (banir, expulsar e silenciar)",
+        minutos="Duração do castigo, de 1 a 40320 (só para silenciar)",
+        cargo="Cargo (só para dar ou tirar cargo)",
     )
     @app_commands.choices(acao=[
-        app_commands.Choice(name="Adicionar", value="add"),
-        app_commands.Choice(name="Remover", value="remove"),
+        app_commands.Choice(name="Banir", value="ban"),
+        app_commands.Choice(name="Expulsar", value="kick"),
+        app_commands.Choice(name="Silenciar", value="mute"),
+        app_commands.Choice(name="Dar cargo", value="role_add"),
+        app_commands.Choice(name="Tirar cargo", value="role_remove"),
     ])
-    @app_commands.checks.has_permissions(manage_roles=True)
-    async def massrole(
+    @app_commands.default_permissions(moderate_members=True)
+    async def massa(
         self, interaction: discord.Interaction,
-        acao: app_commands.Choice[str],
-        cargo: discord.Role, membros: str,
+        acao: app_commands.Choice[str], membros: str,
+        motivo: app_commands.Range[str, 1, 400] = "Não especificado",
+        minutos: app_commands.Range[int, 1, MAX_MUTE_MINUTES] | None = None,
+        cargo: discord.Role | None = None,
     ):
-        assert interaction.guild is not None
+        assert interaction.guild is not None and isinstance(interaction.user, discord.Member)
+        guild, autor = interaction.guild, interaction.user
+        tipo = acao.value
 
-        if cargo >= interaction.guild.me.top_role:
-            return await interaction.response.send_message(
-                embed=embeds.error(
-                    "O cargo escolhido é maior que o meu na hierarquia. "
-                    "Mova meu cargo para cima."
-                ),
-                ephemeral=True,
-            )
+        async def erro(texto: str):
+            await interaction.response.send_message(embed=embeds.error(texto), ephemeral=True)
 
-        if (
-            interaction.user != interaction.guild.owner
-            and cargo >= interaction.user.top_role
-        ):
-            return await interaction.response.send_message(
-                embed=embeds.error(
-                    "Você não pode gerenciar um cargo maior ou igual ao seu."
-                ),
-                ephemeral=True,
-            )
+        perm = {"ban": "ban_members", "kick": "kick_members", "mute": "moderate_members"}.get(tipo, "manage_roles")
+        if not getattr(autor.guild_permissions, perm):
+            return await erro("Você não tem permissão para essa ação.")
+        if not getattr(guild.me.guild_permissions, perm):
+            return await erro("Eu não tenho permissão para essa ação.")
+
+        if tipo in ("ban", "kick", "mute"):
+            tribunal = self.bot.get_cog("TribunalCog")
+            if tribunal and not await tribunal.pode_punir_direto(autor):
+                return await erro("O tribunal está ativo: punições passam por votação. Use **/denunciar**.")
+
+        if tipo == "mute" and not minutos:
+            return await erro("Informe **minutos** para silenciar.")
+        if tipo.startswith("role_"):
+            if cargo is None:
+                return await erro("Escolha o **cargo**.")
+            if cargo >= guild.me.top_role:
+                return await erro("Esse cargo está acima do meu. Mova meu cargo para cima.")
+            if autor != guild.owner and cargo >= autor.top_role:
+                return await erro("Você não pode gerenciar um cargo maior ou igual ao seu.")
 
         ids = _parse_ids(membros)
         if not ids:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum ID válido fornecido."), ephemeral=True,
-            )
+            return await erro("Nenhum ID válido informado.")
 
-        targets = []
-        ignored = []
-        for uid in ids:
-            member = interaction.guild.get_member(uid)
-            if member is None or member.id == interaction.guild.me.id:
-                ignored.append(uid)
-                continue
-            targets.append(member)
-
+        if tipo.startswith("role_"):
+            targets, ignored = [], []
+            for uid in ids:
+                m = guild.get_member(uid)
+                if m is None or m.id == guild.me.id:
+                    ignored.append(uid)
+                else:
+                    targets.append(m)
+        else:
+            targets, ignored = _filter_targets(guild, ids, autor, guild.me)
         if not targets:
-            return await interaction.response.send_message(
-                embed=embeds.error("Nenhum membro válido."), ephemeral=True,
-            )
+            return await erro("Nenhum membro válido (fora do servidor, você mesmo, o bot ou cargo maior/igual ao seu).")
 
-        is_add = acao.value == "add"
-        action_str = "role_add" if is_add else "role_remove"
-        acao_txt = "adicionar" if is_add else "remover"
-
-        aviso = ""
+        verbo = {
+            "ban": "banir", "kick": "expulsar", "mute": f"silenciar por {minutos} min",
+            "role_add": f"dar o cargo {cargo.mention if cargo else ''} a",
+            "role_remove": f"tirar o cargo {cargo.mention if cargo else ''} de",
+        }[tipo]
+        texto = f"Você vai **{verbo}** **{len(targets)}** membro(s)."
+        if not tipo.startswith("role_"):
+            texto += f"\n**Motivo:** {motivo}"
         if ignored:
-            aviso = f"\n\n*⚠️ {len(ignored)} ID(s) ignorado(s).*"
+            texto += f"\n-# {len(ignored)} ID(s) ignorado(s)."
 
-        emb = embeds.base(
-            "⚠️ Confirmação de Cargo em Massa",
-            f"Você está prestes a **{acao_txt}** o cargo {cargo.mention} "
-            f"de **{len(targets)}** membros.{aviso}",
-            color=embeds.PRIMARY,
-        )
         await interaction.response.send_message(
-            embed=emb,
+            embed=embeds.warn(texto, title="Confirmar ação em massa"),
             view=ConfirmMassActionView(
-                action_str, targets, "Mass Role", role=cargo,
-                author_id=interaction.user.id,
+                tipo, targets, motivo if not tipo.startswith("role_") else "Cargo em massa",
+                duration=minutos, role=cargo, author_id=autor.id,
             ),
             ephemeral=True,
         )

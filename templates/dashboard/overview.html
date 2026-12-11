@@ -2,6 +2,36 @@
 
 {% block dash_content %}
 {% set _base = '/dashboard/' ~ guild.id %}
+{% set _am = settings.get('automod_config') or {} %}
+{% set _tr = settings.get('tribunal_config') or {} %}
+{% set _passos = [
+  ('levels', 'Cargo de entrada', 'Cargo entregue a quem entra no servidor', settings.get('join_role_id') not in (None, '', 'Nenhum'), False),
+  ('levels', 'Cargos por nível', 'Recompensas entregues ao subir de nível', rewards_db|length > 0, False),
+  ('settings', 'Canais de logs', 'Registro de mensagens, membros e canais', log_channels|length > 0, False),
+  ('automod', 'AutoMod ligado', 'Filtros contra spam, links e palavras', _am.get('enabled'), False),
+  ('moderation', 'Cargo de staff', 'Quem pode usar os comandos de moderação', settings.get('poinmod_role_id'), False),
+  ('tribunal', 'Tribunal', 'Punições decididas no voto da staff', _tr.get('enabled') and _tr.get('forum_channel_id'), True),
+] %}
+{% set _obrig = _passos | rejectattr(4) | list %}
+{% set _feitos = _obrig | selectattr(3) | list | length %}
+{% if _feitos < _obrig|length %}
+<section class="card dx-check" aria-label="Primeiros passos">
+  <div class="dx-check-topo">
+    <h2>Primeiros passos</h2>
+    <small>{{ _feitos }} de {{ _obrig|length }} concluídos</small>
+  </div>
+  <div class="dx-check-barra"><span style="--p: {{ (100 * _feitos / _obrig|length)|round|int }}%"></span></div>
+  <div class="dx-check-lista">
+    {% for slug, nome, desc, ok, opcional in _passos %}
+      <a class="dx-check-item{% if ok %} ok{% endif %}" href="{{ _base }}/{{ slug }}">
+        <i data-lucide="{{ 'check-circle-2' if ok else 'circle' }}"></i>
+        <span>{{ nome }}<small>{{ desc }}</small></span>
+        {% if opcional %}<em>opcional</em>{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 <div id="loading" class="dx-loading">
   <i data-lucide="loader" style="animation: spin 1s linear infinite;"></i>
   <p>Carregando estatísticas...</p>
@@ -31,6 +61,7 @@
     ('economy', 'coins', 'mel', 'Economia & Loja', 'Valores das moedas e os itens que seus membros podem comprar.'),
     ('moderation', 'gavel', 'rosa', 'Moderação', 'Cargo PoinMod e histórico das últimas punições.'),
     ('automod', 'shield-check', 'verde', 'AutoMod', 'Filtros contra spam, links e palavras proibidas.'),
+    ('tribunal', 'scale', 'rosa', 'Tribunal', 'Denúncias com votação da staff antes da punição.'),
     ('settings', 'settings-2', '', 'Logs & Lista negra', 'Canais de registro e quem não ganha XP.'),
     ('premium', 'gem', 'mel', 'Premium', 'Multiplicadores, boosters e XP por voz.'),
   ] %}

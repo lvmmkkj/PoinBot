@@ -93,71 +93,49 @@ class JoinRoleCog(commands.Cog):
                 gid, role.id, e,
             )
 
-    group = app_commands.Group(
-        name="autorole",
-        description="[Admin] Cargos automáticos ao entrar.",
-    )
-
-    @group.command(
-        name="definir",
-        description="[Admin] Define o cargo de autorole.",
-    )
+    @app_commands.command(name="autorole", description="[Admin] Cargo entregue a quem entra no servidor.")
     @app_commands.guild_only()
-    @app_commands.describe(cargo="Cargo")
+    @app_commands.describe(acao="Definir, remover ou ver o cargo", cargo="Cargo (só para definir)")
+    @app_commands.choices(acao=[
+        app_commands.Choice(name="Definir", value="definir"),
+        app_commands.Choice(name="Remover", value="remover"),
+        app_commands.Choice(name="Ver", value="ver"),
+    ])
     @app_commands.check(is_admin_or_poinmod)
-    async def set_role(self, interaction, cargo: discord.Role):
+    async def autorole(
+        self, interaction: discord.Interaction,
+        acao: app_commands.Choice[str], cargo: discord.Role | None = None,
+    ):
         if not interaction.guild:
             return
-        if erro := validar_cargo_automatico(interaction, cargo):
+        gid = str(interaction.guild.id)
+
+        if acao.value == "definir":
+            if cargo is None:
+                return await interaction.response.send_message(
+                    embed=embeds.error("Escolha o **cargo**."), ephemeral=True,
+                )
+            if erro := validar_cargo_automatico(interaction, cargo):
+                return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
+            await self.db.upsert_guild_settings(gid, {"join_role_id": str(cargo.id)})
             return await interaction.response.send_message(
-                embed=embeds.error(erro), ephemeral=True,
+                embed=embeds.success(f"Cargo automático definido para {cargo.mention}."), ephemeral=True,
             )
-        await self.db.upsert_guild_settings(
-            str(interaction.guild.id), {"join_role_id": str(cargo.id)},
-        )
-        await interaction.response.send_message(
-            embed=embeds.success(
-                f"Cargo automático definido para {cargo.mention}."
-            ),
-            ephemeral=True,
-        )
 
-    @group.command(
-        name="remover",
-        description="[Admin] Remove o autorole.",
-    )
-    @app_commands.guild_only()
-    @app_commands.check(is_admin_or_poinmod)
-    async def rm_role(self, interaction):
-        if not interaction.guild:
-            return
-        await self.db.upsert_guild_settings(
-            str(interaction.guild.id), {"join_role_id": "Nenhum"},
-        )
-        await interaction.response.send_message(
-            embed=embeds.success("Cargo automático removido."),
-            ephemeral=True,
-        )
+        if acao.value == "remover":
+            await self.db.upsert_guild_settings(gid, {"join_role_id": "Nenhum"})
+            return await interaction.response.send_message(
+                embed=embeds.success("Cargo automático removido."), ephemeral=True,
+            )
 
-    @group.command(
-        name="ver",
-        description="[Admin] Mostra o autorole atual.",
-    )
-    @app_commands.guild_only()
-    @app_commands.check(is_admin_or_poinmod)
-    async def show(self, interaction):
-        if not interaction.guild:
-            return
-        cfg = await self.db.get_guild_settings(str(interaction.guild.id))
+        cfg = await self.db.get_guild_settings(gid)
         jr = cfg.get("join_role_id")
         if not jr or jr == "Nenhum":
             return await interaction.response.send_message(
-                embed=embeds.info("Nenhum cargo automático configurado."),
-                ephemeral=True,
+                embed=embeds.info("Nenhum cargo automático configurado."), ephemeral=True,
             )
         await interaction.response.send_message(
-            embed=embeds.info(f"O cargo automático atual é <@&{jr}>."),
-            ephemeral=True,
+            embed=embeds.info(f"O cargo automático atual é <@&{jr}>."), ephemeral=True,
         )
 
     async def cog_app_command_error(self, interaction, error):
