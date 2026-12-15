@@ -11,18 +11,41 @@ def _normalize_role_name(name: str) -> str:
     return name.lower().replace(" ", "").replace("_", "").replace("-", "")
 
 
-def _has_admin_or_poinmod(member: discord.Member) -> bool:
+def is_poinmod(member, role_id=None) -> bool:
+    """True se o membro tem o cargo PoinMod.
+
+    Usa o cargo escolhido no painel (`poinmod_role_id`) e, como fallback,
+    qualquer cargo chamado "PoinMod" (Poin-Mod, poin_mod...).
+    """
+    if not isinstance(member, discord.Member):
+        return False
+    rid = str(role_id) if role_id not in (None, "", 0, "0") else None
+    for r in member.roles:
+        if rid and str(r.id) == rid:
+            return True
+        if _normalize_role_name(r.name) == "poinmod":
+            return True
+    return False
+
+
+def _has_admin_or_poinmod(member: discord.Member, role_id=None) -> bool:
     """Retorna True se o membro é admin ou tem o cargo PoinMod."""
     if not isinstance(member, discord.Member):
         return False
-    if member.guild_permissions.administrator:
+    if member.guild_permissions.administrator or member.id == member.guild.owner_id:
         return True
+    return is_poinmod(member, role_id)
 
-    target = "poinmod"
-    return any(
-        _normalize_role_name(r.name) == target
-        for r in member.roles
-    )
+
+async def _poinmod_role_id(bot, guild_id) -> str | None:
+    db = getattr(bot, "db", None)
+    if db is None:
+        return None
+    try:
+        v = (await db.get_guild_settings(str(guild_id))).get("poinmod_role_id")
+        return str(v) if v not in (None, "", 0, "0") else None
+    except Exception:
+        return None
 
 
 def check_admin_or_poinmod():
@@ -30,7 +53,8 @@ def check_admin_or_poinmod():
     async def predicate(ctx: commands.Context):
         if not ctx.guild:
             raise commands.CheckFailure("Este comando só pode ser usado em servidores.")
-        if _has_admin_or_poinmod(ctx.author):
+        rid = await _poinmod_role_id(ctx.bot, ctx.guild.id)
+        if _has_admin_or_poinmod(ctx.author, rid):
             return True
         raise commands.CheckFailure("❌ Você não tem permissão para usar este comando.")
     return commands.check(predicate)
@@ -40,7 +64,8 @@ async def is_admin_or_poinmod(interaction: discord.Interaction) -> bool:
     """Check pra slash commands — usado em @app_commands.check(...)."""
     if not interaction.guild:
         raise app_commands.CheckFailure("Este comando só pode ser usado em servidores.")
-    if _has_admin_or_poinmod(interaction.user):
+    rid = await _poinmod_role_id(interaction.client, interaction.guild.id)
+    if _has_admin_or_poinmod(interaction.user, rid):
         return True
     raise app_commands.CheckFailure(
         "❌ Você não tem permissão para usar este comando. Apenas Administradores ou PoinMods."
@@ -117,6 +142,7 @@ async def require_premium(interaction: discord.Interaction) -> bool:
 
 __all__ = [
     "check_admin_or_poinmod",
+    "is_poinmod",
     "is_admin_or_poinmod",
     "require_premium",
     "validar_cargo_automatico",

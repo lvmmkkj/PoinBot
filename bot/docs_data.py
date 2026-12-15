@@ -200,7 +200,7 @@ No **Dashboard Web**, em Economia & Loja:
 - **Extrato:** gráfico de moedas que entraram e saíram nos últimos 30 dias e todas as transações, com filtro por membro e tipo.
 
 ### Página pública
-O servidor pode publicar a economia em `poinbot.xyz/servidor/<id>/economia`, com o ranking de quem tem mais moedas e os itens da loja. Cada membro escolhe se mostra a própria carteira no perfil público.
+O servidor pode publicar a economia em `poin.yngs.dev/servidor/<id>/economia`, com o ranking de quem tem mais moedas e os itens da loja. Cada membro escolhe se mostra a própria carteira no perfil público.
 """,
     },
     "niveis-xp": {
@@ -233,6 +233,15 @@ Gera o card visual do seu rank em formato de imagem (PNG) altamente personalizá
 
 ---
 
+### /conquistas
+Mostra as conquistas de um membro neste servidor: as desbloqueadas (✅) e o progresso das que faltam. Elas são ganhas automaticamente por nível, mensagens, horas em call, dias de sequência e vitórias em mini-games, e o Poin avisa no chat quando alguém desbloqueia uma. Também aparecem na página pública do perfil.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro` | Usuário | ❌ | De quem ver (padrão: você) |
+
+---
+
 ### /ranking
 Mostra o ranking dos membros mais ativos do servidor (Top 10).
 
@@ -252,7 +261,7 @@ Estes comandos pertencem ao grupo `/xp` e exigem permissão de Admin ou PoinMod.
 ---
 
 ### 🌐 Perfil Público (Bio-link)
-Compartilhe seu perfil com o mundo! Através do **Dashboard Web**, você pode gerar o seu link exclusivo (ex: `www.poinbot.xyz/perfil/seu-nome`) e personalizar sua página pública com suas cores e conquistas. *(Exclusivo para o comprador do Premium no servidor)*.
+Compartilhe seu perfil com o mundo! Através do **Dashboard Web**, você pode gerar o seu link exclusivo (ex: `poin.yngs.dev/perfil/seu-nome`) e personalizar sua página pública com suas cores e conquistas. *(Exclusivo para o comprador do Premium no servidor)*.
         """,
     },
     "configuracoes": {
@@ -302,7 +311,7 @@ Define o cargo automático que todos ganham ao entrar.
 Abre o painel visual para bloquear XP para membros com cargos específicos (ex: @Muted, @Bot) ou em canais específicos.
 
 ### /travas
-Bloqueie comandos em canais específicos. O painel `/travas painel` é a forma mais fácil de gerenciar. Você também pode usar subcomandos como `/travas adicionar` e `/travas listar`.
+Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Gerencie pelo `/travas painel`, pelo site (Painel → Travas) ou por subcomandos como `/travas adicionar` e `/travas cargo adicionar`. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
 
 ### /config ver e /config resetar
 Mostram ou resetam toda a configuração atual do servidor (XP, cooldown, boosters, etc). Ação irreversível.
@@ -361,7 +370,7 @@ Mande uma mensagem no privado do Poin para **enviar uma sugestão**, **reportar 
         "title": "Diversão",
         "icon": "🎉",
         "content": """
-Um extra para animar o chat. Nada aqui mexe em XP ou moedas.
+Um extra para animar o chat. Só os mini-games (`/jogo`) dão XP; o resto não mexe em XP nem moedas.
 
 ### Memes
 - **/aura** `membro:` — A aura do dia, de -1.000 a +10.000.
@@ -376,10 +385,17 @@ Um extra para animar o chat. Nada aqui mexe em XP ou moedas.
 ### Sorteios
 - **/sorte** `jogo:` Bola 8, Dado, Moeda ou Escolher
 
+### Mini-games (dão XP)
+- **/jogo quiz** — Pergunta de conhecimentos gerais com 4 opções. Acertou, ganha XP.
+- **/jogo forca** — Forca no chat: digite letras até descobrir a palavra.
+- **/jogo adivinhar** — Adivinhe o número de 1 a 100 em até 7 tentativas.
+
+Cada vitória conta para as conquistas de mini-games (veja com `/conquistas`).
+
 ---
 
 ### Controle da moderação
-Para desligar todos os comandos de diversão em um canal, use `/travas adicionar` e informe `diversao` no campo do comando. Para bloquear só um, informe o nome dele (ex: `ship`). Por padrão, administradores e PoinMod ignoram as travas (`/travas ignorar-admins`).
+Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/travas adicionar` e informe `diversao` no campo do comando. Para bloquear só um, informe o nome dele (ex: `ship` ou `jogo forca`). Também dá para travar por cargo com `/travas cargo adicionar` ou pela página **Travas** do painel. Por padrão, administradores e PoinMod ignoram as travas (`/travas ignorar-admins`).
 
 O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
         """,

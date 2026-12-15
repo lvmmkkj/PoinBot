@@ -29,7 +29,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 _FONTS_DIR = _PROJECT_ROOT / "fonts"
 _DECO_DIR = _PROJECT_ROOT / "deco"
 
-_BASE_URL = (os.getenv("BASE_URL") or "https://www.poinbot.xyz").rstrip("/")
+_BASE_URL = (os.getenv("BASE_URL") or "https://poin.yngs.dev").rstrip("/")
 
 # ─── Fallbacks de fonte (sistema + paths comuns) ───
 _FONT_FALLBACKS = [
@@ -949,6 +949,16 @@ class ProfileCog(commands.Cog):
                 f"Defina um plano de fundo incrível usando `/perfil plano-de-fundo`."
             ))
 
+        conq = self.bot.get_cog("Conquistas")
+        if conq is not None:
+            try:
+                from cogs.conquistas import BotaoConquistas
+                feitas, total = await conq.contagem(gid, uid)
+                c.add_item(comp.separator())
+                c.add_item(ui.ActionRow(BotaoConquistas(alvo.id, f"Conquistas ({feitas}/{total})")))
+            except Exception as e:
+                logger.warning("[profile ver] botão conquistas: %s", e)
+
         view = ui.LayoutView(timeout=None)
         view.add_item(c)
         await interaction.followup.send(view=view)
@@ -1261,7 +1271,7 @@ class ProfileCog(commands.Cog):
         await interaction.response.send_message(
             embed=embeds.info(
                 "**Card deste servidor:** o mesmo que os comandos `/perfil` mudam, com prévia ao vivo.\n"
-                "**Perfil global:** só pelo site. É a sua página pública em poinbot.xyz/perfil, "
+                "**Perfil global:** só pelo site. É a sua página pública em poin.yngs.dev/perfil, "
                 "com links das redes, URL personalizada, fonte da página, animação, cursor e contador de visitas.",
                 title="✏️ Editar perfil pelo site",
             ),

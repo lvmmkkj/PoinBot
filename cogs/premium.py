@@ -285,9 +285,9 @@ class PremiumCommands(commands.Cog):
                 "user_id": uid,
             },
             "back_urls": {
-                "success": f"{self.base_url}/premium/sucesso?ref={ext_ref}" if self.base_url else "https://www.poinbot.xyz",
-                "failure": f"{self.base_url}/premium?erro=1" if self.base_url else "https://www.poinbot.xyz",
-                "pending": f"{self.base_url}/premium/sucesso?ref={ext_ref}" if self.base_url else "https://www.poinbot.xyz",
+                "success": f"{self.base_url}/premium/sucesso?ref={ext_ref}" if self.base_url else "https://poin.yngs.dev",
+                "failure": f"{self.base_url}/premium?erro=1" if self.base_url else "https://poin.yngs.dev",
+                "pending": f"{self.base_url}/premium/sucesso?ref={ext_ref}" if self.base_url else "https://poin.yngs.dev",
             },
             "auto_return": "approved",
         }

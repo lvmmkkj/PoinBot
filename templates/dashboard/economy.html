@@ -119,7 +119,7 @@
         <h3><i data-lucide="globe"></i> Página pública</h3>
         <p class="ec-sub">Uma página no site com o ranking de quem tem mais moedas e os itens da loja. Qualquer pessoa com o link pode ver.</p>
         {% set _pub = config.get('economy_public') %}
-        {% set _url = 'https://www.poinbot.xyz/servidor/' ~ guild.id ~ '/economia' %}
+        {% set _url = 'https://poin.yngs.dev/servidor/' ~ guild.id ~ '/economia' %}
         <label class="pb-row">
           <span><strong>Publicar a economia</strong>
             <small id="pb-estado">{{ 'Ligada' if _pub else 'Desligada' }}</small></span>
@@ -130,7 +130,7 @@
         </label>
         {% if _pub %}
         <div class="pb-link" id="pb-link">
-          <a href="{{ _url }}" target="_blank" rel="noopener" title="{{ _url }}"><i data-lucide="link"></i><span>poinbot.xyz/servidor/{{ guild.id }}/economia</span></a>
+          <a href="{{ _url }}" target="_blank" rel="noopener" title="{{ _url }}"><i data-lucide="link"></i><span>poin.yngs.dev/servidor/{{ guild.id }}/economia</span></a>
           <button type="button" class="btn btn-ghost ec-btn-sm" id="pb-copiar"><i data-lucide="copy"></i> <span>Copiar</span></button>
           <a class="btn btn-ghost ec-btn-sm" href="{{ _url }}" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Abrir</a>
         </div>
@@ -183,7 +183,7 @@
   });
   const pbCopiar = document.getElementById('pb-copiar');
   if (pbCopiar) pbCopiar.addEventListener('click', async () => {
-    const url = {{ ('https://www.poinbot.xyz/servidor/' ~ guild.id ~ '/economia') | tojson }};
+    const url = {{ ('https://poin.yngs.dev/servidor/' ~ guild.id ~ '/economia') | tojson }};
     const rotulo = pbCopiar.querySelector('span');
     try { await navigator.clipboard.writeText(url); rotulo.textContent = 'Copiado'; }
     catch (e) { window.prompt('Copie o link:', url); }

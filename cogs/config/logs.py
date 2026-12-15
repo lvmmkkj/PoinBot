@@ -6,13 +6,10 @@ from collections import defaultdict, OrderedDict
 import time
 
 import discord
-from discord import app_commands
 from discord.ext import commands
-
 
 from utils.rate_limiter import rate_limiter
 from utils import embeds
-
 
 # ═════════════════════════════════════════════════════════
 # Constantes
@@ -40,11 +37,7 @@ async def _fetch_executor_safe(
     *,
     cooldown: float = _AUDIT_COOLDOWN_SEC,
 ) -> "discord.AuditLogEntry | None":
-    """Busca audit log com rate limit por (guild, action).
-
-    Discord rate-limita audit_logs a ~1 req/s. Sem cooldown, um /limpar
-    de 100 msgs = 100 requests → bot fica throttled por minutos.
-    """
+    """Busca audit log com rate limit por (guild, action)."""
     if not guild.me or not guild.me.guild_permissions.view_audit_log:
         return None
 
@@ -58,7 +51,6 @@ async def _fetch_executor_safe(
         _audit_last[key] = now
 
     try:
-        # Fallback pra Python < 3.11
         try:
             async with asyncio.timeout(5.0):  # type: ignore[attr-defined]
                 async for entry in guild.audit_logs(limit=5, action=action):
@@ -119,9 +111,17 @@ class LoggingCog(commands.Cog):
         self.db = bot.db
         self.message_cache = BoundedMessageCache(max_per_channel=300)
 
+    def _can_send_to_channel(self, guild: discord.Guild, canal) -> bool:
+        if canal is None or not hasattr(canal, "permissions_for"):
+            return False
+        me = guild.me
+        if me is None:
+            return False
+        perms = canal.permissions_for(me)
+        return bool(perms.view_channel and perms.send_messages)
+
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild):
-        # ─── FIX: env var em vez de hardcoded ───
         log_id_raw = (os.getenv("GLOBAL_LOG_CHANNEL_ID") or "").strip()
         if not log_id_raw:
             return
@@ -177,19 +177,32 @@ class LoggingCog(commands.Cog):
             if not cid:
                 continue
             try:
-                canal = guild.get_channel(int(cid)) or await guild.fetch_channel(int(cid))
-            except (discord.HTTPException, ValueError, TypeError):
+                channel_id = int(cid)
+            except (ValueError, TypeError):
                 continue
 
+            canal = guild.get_channel(channel_id)
             if not canal:
+                try:
+                    canal = await guild.fetch_channel(channel_id)
+                except discord.NotFound:
+                    continue
+                except discord.HTTPException as e:
+                    print(f"[LoggingCog._enviar] fetch_channel HTTPException: {e}")
+                    continue
+
+            if not self._can_send_to_channel(guild, canal):
                 continue
 
             try:
                 await rate_limiter.send(
-                    canal, embed=embed,
+                    canal,
+                    embed=embed,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
                 break
+            except discord.Forbidden:
+                continue
             except discord.HTTPException as e:
                 print(f"[LoggingCog._enviar] HTTPException: {e}")
 
@@ -216,17 +229,17 @@ class LoggingCog(commands.Cog):
         guild = message.guild
         deletado_por = None
 
-        if message.author.id == guild.me.id:
+        if guild.me and message.author.id == guild.me.id:
             deletado_por = "O próprio Bot"
         else:
-            # ─── FIX: só busca audit log pra ghost messages (evita storm) ───
             is_ghost = bool(message.mention_everyone or message.mentions)
             if is_ghost:
                 entry = await _fetch_executor_safe(
                     guild, discord.AuditLogAction.message_delete, message.author.id,
                 )
                 if entry and entry.user:
-                    if entry.user.id in (self.bot.user.id, guild.owner_id):
+                    bot_id = self.bot.user.id if self.bot.user else None
+                    if entry.user.id in (bot_id, guild.owner_id):
                         deletado_por = "🛡️ AutoMod (Filtro Automático)"
                     else:
                         deletado_por = entry.user.mention

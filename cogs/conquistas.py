@@ -12,6 +12,30 @@ from utils import embeds
 logger = logging.getLogger(__name__)
 
 
+class BotaoConquistas(discord.ui.DynamicItem[discord.ui.Button], template=r"conq:(?P<uid>\d+)"):
+    """Botão "Conquistas" do /perfil ver. Continua funcionando depois de reiniciar o bot."""
+
+    def __init__(self, uid: int, label: str = "Conquistas") -> None:
+        super().__init__(discord.ui.Button(
+            label=label, emoji="🏆", style=discord.ButtonStyle.secondary, custom_id=f"conq:{uid}",
+        ))
+        self.uid = uid
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(int(match["uid"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        cog = interaction.client.get_cog("Conquistas")
+        membro = interaction.guild.get_member(self.uid) if interaction.guild else None
+        if cog is None or membro is None:
+            return await interaction.response.send_message(
+                embed=embeds.error("Não consegui abrir as conquistas desse membro."), ephemeral=True,
+            )
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.followup.send(embed=await cog.montar_embed(interaction.guild_id, membro), ephemeral=True)
+
+
 class Conquistas(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -20,8 +44,12 @@ class Conquistas(commands.Cog):
         self._ultimo_scan = datetime.now(timezone.utc) - timedelta(minutes=15)
         self.scan_loop.start()
 
+    async def cog_load(self):
+        self.bot.add_dynamic_items(BotaoConquistas)
+
     def cog_unload(self):
         self.scan_loop.cancel()
+        self.bot.remove_dynamic_items(BotaoConquistas)
 
     # ─── Banco ───
     async def _desbloqueadas(self, gid: str, uid: str) -> set[str]:
@@ -120,10 +148,16 @@ class Conquistas(commands.Cog):
     @app_commands.describe(membro="De quem ver (padrão: você)")
     async def conquistas(self, interaction: discord.Interaction, membro: discord.Member | None = None):
         membro = membro or interaction.user
-        gid, uid = str(interaction.guild_id), str(membro.id)
         await interaction.response.defer()
-        row = await self.db.get_user_level(gid, uid) or {}
-        row = dict(row)
+        await interaction.followup.send(embed=await self.montar_embed(interaction.guild_id, membro))
+
+    async def contagem(self, gid, uid) -> tuple[int, int]:
+        ja = await self._desbloqueadas(str(gid), str(uid))
+        return len(ja), len(CONQUISTAS)
+
+    async def montar_embed(self, gid, membro: discord.Member) -> discord.Embed:
+        gid, uid = str(gid), str(membro.id)
+        row = dict(await self.db.get_user_level(gid, uid) or {})
         row["wins"] = await self._wins(gid, uid)
         await self.verificar(gid, uid, row)
         ja = await self._desbloqueadas(gid, uid)
@@ -138,7 +172,7 @@ class Conquistas(commands.Cog):
 
         e = embeds.info("\n".join(linhas), title=f"🏆 Conquistas de {membro.display_name} — {len(ja)}/{len(CONQUISTAS)}")
         e.set_thumbnail(url=membro.display_avatar.url)
-        await interaction.followup.send(embed=e)
+        return e
 
 
 async def setup(bot):

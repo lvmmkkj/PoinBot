@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.poinbot.xyz">Site</a> ·
+  <a href="https://poin.yngs.dev">Site</a> ·
   <a href="https://discord.gg/gYxQ292WGW">Servidor de suporte</a>
 </p>
 

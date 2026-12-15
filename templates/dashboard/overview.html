@@ -11,6 +11,7 @@
   ('automod', 'AutoMod ligado', 'Filtros contra spam, links e palavras', _am.get('enabled'), False),
   ('moderation', 'Cargo de staff', 'Quem pode usar os comandos de moderação', settings.get('poinmod_role_id'), False),
   ('tribunal', 'Tribunal', 'Punições decididas no voto da staff', _tr.get('enabled') and _tr.get('forum_channel_id'), True),
+  ('travas', 'Travas de comandos', 'Onde e para quem cada comando funciona', settings.get('blocked_commands') or settings.get('whitelisted_channels') or settings.get('role_command_rules'), True),
 ] %}
 {% set _obrig = _passos | rejectattr(4) | list %}
 {% set _feitos = _obrig | selectattr(3) | list | length %}

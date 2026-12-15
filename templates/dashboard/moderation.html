@@ -30,7 +30,7 @@
       <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
         <i data-lucide="shield-check"></i> Cargo PoinMod
       </h3>
-      <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Membros com este cargo têm permissão para usar comandos de moderação e ignorar bloqueios.</p>
+      <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Membros com este cargo usam os comandos de staff do Poin e, se o bypass estiver ligado, ignoram as travas. Cargos chamados "PoinMod" também contam.</p>
       
       <form method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -40,7 +40,7 @@
           <select name="poinmod_role_id" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px;">
             <option value="">Nenhum (Apenas Admins)</option>
             {% for r in roles %}
-              <option value="{{ r.id }}" {% if settings.get('poinmod_role_id') == r.id|string %}selected{% endif %}>@{{ r.name }}</option>
+              <option value="{{ r.id }}" {% if settings.get('poinmod_role_id')|string == r.id|string %}selected{% endif %}>@{{ r.name }}</option>
             {% endfor %}
           </select>
         </label>

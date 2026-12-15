@@ -324,7 +324,7 @@ def static_url(filename):
 
 
 DISCORD_INVITE = "https://discord.gg/gYxQ292WGW"
-GITBOOK_URL = "https://www.poinbot.xyz/docs"
+GITBOOK_URL = "https://poin.yngs.dev/docs"
 BOT_INVITE = (
     "https://discord.com/oauth2/authorize"
     "?client_id=1545972933669818450"
@@ -1693,11 +1693,12 @@ def dashboard_moderation(guild_id: str):
         if not _check_csrf():
             flash("Sessão expirada.", "error")
             return redirect(f"/dashboard/{guild_id}/moderation")
-        poinmod_role_id = request.form.get("poinmod_role_id") or None
+        raw = (request.form.get("poinmod_role_id") or "").strip()
+        poinmod_role_id = int(raw) if raw.isdigit() else None
         bot.supabase.table("guild_settings").upsert({
             "guild_id": guild_id,
             "poinmod_role_id": poinmod_role_id,
-        }).execute()
+        }, on_conflict="guild_id").execute()
         flash("Cargo de PoinMod configurado!", "success")
 
         from shared.cache import guild_cache
@@ -1724,6 +1725,92 @@ def dashboard_moderation(guild_id: str):
     settings = _get_settings_cached(guild_id)
 
     return render_template("dashboard/moderation.html", infractions=infractions, user_cache=user_cache, roles=roles, settings=settings, **ctx)
+
+
+# ============================================================
+# Dashboard — Travas de comandos (canal + cargo)
+# ============================================================
+def _travas_nomes_comandos(bot) -> list[str]:
+    from shared.travas import RESERVED_COMMANDS
+    nomes = {"diversao"}
+    try:
+        for cmd in bot.tree.walk_commands():
+            if cmd.qualified_name.split()[0] not in RESERVED_COMMANDS:
+                nomes.add(cmd.qualified_name)
+    except Exception:
+        pass
+    return sorted(nomes)
+
+
+@web_bp.route("/dashboard/<guild_id>/travas", methods=["GET", "POST"])
+def dashboard_travas(guild_id: str):
+    import json
+    from shared.travas import normalizar_cmds, regras_cargos, MODOS
+    ctx, err = _dashboard_ctx(guild_id, "travas", "Travas", "lock")
+    if err:
+        return err
+    assert ctx is not None
+    bot = _get_bot()
+    guild_obj = bot.get_guild(int(guild_id))
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/travas")
+        try:
+            dados = json.loads(request.form.get("travas_json") or "{}")
+            canais_ok = {str(c.id) for c in guild_obj.channels} if guild_obj else set()
+            cargos_ok = {str(r.id) for r in guild_obj.roles if not r.managed} if guild_obj else set()
+            blocked, wl, regras = {}, {}, {}
+            for item in (dados.get("canais") or [])[:200]:
+                cid, modo = str(item.get("id") or ""), item.get("mode")
+                if cid not in canais_ok or modo not in MODOS:
+                    continue
+                cmds, _ = normalizar_cmds(item.get("commands") or [], permitir_asterisco=modo == "blacklist")
+                if modo == "whitelist":
+                    wl[cid] = cmds
+                elif cmds:
+                    blocked[cid] = cmds
+            for item in (dados.get("cargos") or [])[:200]:
+                rid, modo = str(item.get("id") or ""), item.get("mode")
+                if rid not in cargos_ok or modo not in MODOS:
+                    continue
+                cmds, _ = normalizar_cmds(item.get("commands") or [], permitir_asterisco=modo == "blacklist")
+                if cmds or modo == "whitelist":
+                    regras[rid] = {"mode": modo, "commands": cmds}
+            bot.supabase.table("guild_settings").upsert({
+                "guild_id": guild_id,
+                "blocked_commands": blocked,
+                "whitelisted_channels": wl,
+                "role_command_rules": regras,
+                "cmd_block_ignore_admins": bool(dados.get("ignore_admins", True)),
+            }, on_conflict="guild_id").execute()
+            flash("Travas salvas.", "success")
+        except Exception as e:
+            logger.exception("[Dashboard/travas] guild=%s: %s", guild_id, e)
+            flash("Não foi possível salvar as travas.", "error")
+        guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/travas")
+
+    settings = _get_settings_cached(guild_id)
+    tipos = (discord.TextChannel, discord.VoiceChannel, discord.StageChannel, discord.ForumChannel)
+    canais = [{"id": str(c.id), "name": c.name} for c in guild_obj.channels if isinstance(c, tipos)] if guild_obj else []
+    cargos = []
+    if guild_obj:
+        for r in reversed(guild_obj.roles):
+            if r.managed:
+                continue
+            cargos.append({"id": str(r.id), "name": "@everyone" if r.is_default() else r.name})
+    atual = {
+        "canais": [{"id": k, "mode": "blacklist", "commands": v} for k, v in (settings.get("blocked_commands") or {}).items()]
+                + [{"id": k, "mode": "whitelist", "commands": v} for k, v in (settings.get("whitelisted_channels") or {}).items()],
+        "cargos": [{"id": k, **v} for k, v in regras_cargos(settings).items()],
+        "ignore_admins": settings.get("cmd_block_ignore_admins", True) is not False,
+    }
+    return render_template(
+        "dashboard/travas.html", atual=atual, canais=canais, cargos=cargos,
+        comandos=_travas_nomes_comandos(bot), settings=settings, **ctx,
+    )
 
 
 # ============================================================

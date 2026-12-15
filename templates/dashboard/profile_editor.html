@@ -316,12 +316,12 @@
               <label for="input-slug" style="font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 8px; display: block;">URL Personalizada</label>
               
               <div class="slug-container{% if erros.get('custom_slug') %} is-invalid{% endif %}" onclick="document.getElementById('input-slug').focus()">
-                <span class="slug-prefix">www.poinbot.xyz/perfil/</span>
+                <span class="slug-prefix">poin.yngs.dev/perfil/</span>
                 <input type="text" id="input-slug" name="custom_slug" maxlength="30" value="{{ perfil.get('custom_slug') or '' }}" placeholder="seu-nome" class="slug-input" data-validate="slug" {{ pc.aria('custom_slug') }}>
               </div>
               {{ pc.erro('custom_slug') }}
               <div style="margin-top: 8px; font-size: 0.75rem; color: var(--text-muted, #666); line-height: 1.4;">
-                {% set link_publico = 'https://www.poinbot.xyz/perfil/' ~ (perfil.get('custom_slug') or user.id) %}
+                {% set link_publico = 'https://poin.yngs.dev/perfil/' ~ (perfil.get('custom_slug') or user.id) %}
                 Seu link público atual: <a href="{{ link_publico }}" target="_blank" rel="noopener" style="color: var(--primary, #007bff); text-decoration: underline;">{{ link_publico }}</a>
                 <br><span>Sem URL personalizada, o link usa o seu ID do Discord.</span>
               </div>

@@ -10,5 +10,4 @@ waitress>=3.0
 markdown>=3.5
 bleach[css]>=6.0
 MarkupSafe>=2.1
-# audioop foi removido do Python 3.13; o pacote só existe (e só é necessário) a partir dele
-audioop-lts; python_version >= "3.13"
+audioop-lts

@@ -1,0 +1,42 @@
+TÍTULO: 🏆 Mini-games, Conquistas e Travas por Cargo chegaram na Toca! 🦦🎮
+
+Olá a todos!
+
+A atualização de hoje é sobre **diversão que vale XP, conquistas para colecionar e um controle muito mais fino dos comandos**. Bora ver tudo!
+
+### 🎮 Mini-games que dão XP
+Agora dá para ganhar XP jogando :positive:! Três jogos rápidos para animar o chat:
+- **/jogo quiz** — uma pergunta de conhecimentos gerais com quatro opções.
+- **/jogo forca** — a clássica forca, jogada direto no chat.
+- **/jogo adivinhar** — descubra o número de 1 a 100 em até 7 tentativas.
+- Cada vitória rende XP e conta para as conquistas de jogador.
+
+### 🏆 Conquistas
+Chegou um sistema de **conquistas automáticas** :positive:, desbloqueadas sozinhas enquanto você participa do servidor:
+- Por **nível**, **mensagens enviadas**, **horas em call**, **dias de sequência** e **vitórias nos mini-games**.
+- O Poin avisa no chat sempre que alguém desbloqueia uma nova.
+- Veja as suas (ou de um amigo) com **/conquistas**, com o progresso de cada uma.
+- O **/perfil ver** ganhou um botão de **Conquistas** com a sua contagem.
+- Quem tem perfil público :premium: exibe as conquistas na própria página.
+
+### 🔒 Travas de comandos por cargo
+As travas ficaram bem mais poderosas :positive:! Antes elas funcionavam só por canal, agora também funcionam **por cargo**:
+- Cada canal e cada cargo pode ficar em **blacklist** (bloqueia os comandos escolhidos) ou **whitelist** (libera só os escolhidos).
+- Um cargo em whitelist libera os comandos dele **até em canais travados**, perfeito para cargos VIP ou de eventos.
+- Threads agora seguem as travas do canal onde estão.
+- Travar um grupo inteiro de comandos ou toda a diversão (incluindo os mini-games) ficou ainda mais simples.
+- O painel no Discord agora mostra **todos** os canais e cargos do servidor.
+
+### 🌐 Painel web
+- Nova página **Travas** no painel, para gerenciar canais e cargos de um jeito visual.
+- O **cargo de staff (PoinMod)** escolhido no painel agora vale em todos os comandos do bot :positive:.
+- Segurança reforçada :staff:: membros da staff só configuram travas para cargos abaixo do deles, e só administradores decidem se a staff ignora as travas.
+
+### 🚀 Como experimentar
+Use **/jogo**, **/conquistas** e **/travas painel** no seu servidor, ou abra a página **Travas** no painel do site.
+
+- **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
+- **Adicionar o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
+- **Toca do Poin (suporte):** [discord.gg/gYxQ292WGW](https://discord.gg/gYxQ292WGW)
+
+Até a próxima atualização! 🦦🤎

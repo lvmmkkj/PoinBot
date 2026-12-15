@@ -224,7 +224,7 @@ class TribunalCog(commands.Cog):
         forum = interaction.guild.get_channel(int(cfg["forum_channel_id"] or 0))
         if not isinstance(forum, discord.ForumChannel):
             return await interaction.response.send_message(
-                embed=embeds.error("Canal de fórum do tribunal não configurado. Defina no painel."), ephemeral=True)
+                embed=embeds.error("Canal de fórum do tribunal não configurado. Defina no [painel](https://poin.yngs.dev/meus-servidores) ou utilizando `/tribunal`."), ephemeral=True)
 
         regra = next((r for r in cfg["reasons"] if r["id"] == motivo), None)
         if not regra:

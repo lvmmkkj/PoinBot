@@ -1,0 +1,179 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .tv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 1000px) { .tv-grid { grid-template-columns: 1fr; } }
+  .tv-card { background: var(--bg-1); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 24px; }
+  .tv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: var(--bg-2); border-bottom: 1px solid var(--border); }
+  .tv-head h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+  .tv-head h3 i { color: var(--primary); width: 18px; height: 18px; }
+  .tv-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .tv-input { background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 9px 11px; border-radius: 8px; font: inherit; width: 100%; box-sizing: border-box; outline: none; }
+  .tv-input:focus { border-color: var(--primary); }
+  .tv-item { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .tv-linha { display: grid; grid-template-columns: 1fr 150px 36px; gap: 8px; align-items: center; }
+  @media (max-width: 640px) { .tv-linha { grid-template-columns: 1fr 36px; } .tv-linha .tv-modo { grid-column: 1; } }
+  .tv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tv-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; padding: 4px 8px; border-radius: 6px; background: var(--bg-1); border: 1px solid var(--border); }
+  .tv-chip button { background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: .9rem; }
+  .tv-chip button:hover { color: #f87171; }
+  .tv-chip.blk { border-color: rgba(237,66,69,.4); }
+  .tv-chip.wht { border-color: rgba(87,242,135,.4); }
+  .tv-add-cmd { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .tv-btn { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .tv-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .tv-rm { background: transparent; border: none; color: #f87171; cursor: pointer; border-radius: 6px; padding: 6px; display: flex; justify-content: center; }
+  .tv-rm:hover { background: rgba(248,113,113,.12); }
+  .tv-novo { background: transparent; border: 1px dashed var(--primary); color: var(--primary); padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 700; display: flex; justify-content: center; align-items: center; gap: 6px; }
+  .tv-novo:hover { background: var(--primary-soft); }
+  .tv-dica { font-size: .78rem; color: var(--muted); margin: 0; }
+  .tv-vazio { text-align: center; color: var(--muted); padding: 14px; font-size: .9rem; }
+  .tv-info { display: flex; gap: 10px; background: var(--primary-soft, rgba(240,135,66,.1)); border: 1px solid var(--primary-border, rgba(240,135,66,.25)); border-radius: 10px; padding: 12px 14px; font-size: .85rem; color: var(--muted); line-height: 1.5; }
+  .tv-info i { color: var(--primary); flex-shrink: 0; width: 18px; height: 18px; }
+  .tv-info ol { margin: 0; padding-left: 18px; }
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-3, #3d2a1d); border-radius: 24px; transition: .25s; border: 1px solid var(--border); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #a89684; border-radius: 50%; transition: .25s; }
+  .switch input:checked + .slider { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+  .tv-salvar { position: sticky; bottom: 16px; display: flex; justify-content: flex-end; }
+</style>
+
+<form method="POST" id="tv-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="travas_json" id="tv-json">
+
+  <div class="tv-card">
+    <div class="tv-head">
+      <h3><i data-lucide="shield"></i> Admins e PoinMod ignoram as travas</h3>
+      <label class="switch"><input type="checkbox" id="tv-bypass" {% if atual.ignore_admins %}checked{% endif %}><span class="slider"></span></label>
+    </div>
+    <div class="tv-body">
+      <div class="tv-info"><i data-lucide="info"></i>
+        <div>Como o Poin decide:
+          <ol>
+            <li><b>/travas</b> e <b>/ajuda</b> sempre funcionam.</li>
+            <li>Admins e PoinMod passam direto (se a chave acima estiver ligada).</li>
+            <li>Cargo em <b>whitelist</b> libera os comandos listados, <b>até em canais travados</b>, e bloqueia o resto para quem tem o cargo.</li>
+            <li>Cargo em <b>blacklist</b> bloqueia os listados (<code>*</code> = todos).</li>
+            <li>Depois valem as travas do canal (threads seguem o canal pai).</li>
+          </ol>
+          Use <code>diversao</code> para todos os comandos de diversão, ou só o grupo (ex: <code>xp</code>) para todos os subcomandos dele.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tv-grid">
+    <div class="tv-card">
+      <div class="tv-head"><h3><i data-lucide="hash"></i> Por canal</h3></div>
+      <div class="tv-body">
+        <div id="tv-canais"></div>
+        <button type="button" class="tv-novo" data-add="canais"><i data-lucide="plus"></i> Adicionar canal</button>
+      </div>
+    </div>
+    <div class="tv-card">
+      <div class="tv-head"><h3><i data-lucide="users"></i> Por cargo</h3></div>
+      <div class="tv-body">
+        <div id="tv-cargos"></div>
+        <button type="button" class="tv-novo" data-add="cargos"><i data-lucide="plus"></i> Adicionar cargo</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="tv-cmds">{% for c in comandos %}<option value="{{ c }}">{% endfor %}<option value="*"></datalist>
+
+  <div class="tv-salvar">
+    <button type="submit" class="btn btn-primary" style="padding: 12px 24px;"><i data-lucide="save" style="width:16px;height:16px;"></i> Salvar travas</button>
+  </div>
+</form>
+
+<script>
+(() => {
+  const OPCOES = { canais: {{ canais|tojson }}, cargos: {{ cargos|tojson }} };
+  const estado = {{ atual|tojson }};
+  const prefixo = { canais: '#', cargos: '' };
+  const vazio = { canais: 'Nenhum canal com trava.', cargos: 'Nenhum cargo com trava.' };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function limpar(c) { return c.trim().toLowerCase().replace(/^\/+/, '').replace(/\s+/g, ' '); }
+
+  function render(tipo) {
+    const box = document.getElementById('tv-' + tipo);
+    const lista = estado[tipo];
+    if (!lista.length) { box.innerHTML = `<div class="tv-vazio">${vazio[tipo]}</div>`; return; }
+    box.innerHTML = '';
+    lista.forEach((item, i) => {
+      const usados = new Set(lista.filter((_, j) => j !== i).map(x => x.id));
+      const opts = OPCOES[tipo].filter(o => !usados.has(o.id) || o.id === item.id)
+        .map(o => `<option value="${o.id}" ${o.id === item.id ? 'selected' : ''}>${prefixo[tipo]}${esc(o.name)}</option>`).join('');
+      const conhecido = OPCOES[tipo].some(o => o.id === item.id);
+      const chips = item.commands.map((c, k) =>
+        `<span class="tv-chip ${item.mode === 'whitelist' ? 'wht' : 'blk'}">/${esc(c)}<button type="button" data-rm-cmd="${k}" title="Remover">×</button></span>`).join('');
+      const dicaVazia = item.mode === 'whitelist'
+        ? (tipo === 'cargos' ? 'Whitelist vazia: quem tem o cargo não usa nenhum comando.' : 'Whitelist vazia: nenhum comando funciona neste canal.')
+        : 'Sem comandos: a trava será descartada ao salvar.';
+      const el = document.createElement('div');
+      el.className = 'tv-item';
+      el.innerHTML = `
+        <div class="tv-linha">
+          <select class="tv-input" data-f="id">${conhecido ? '' : `<option value="${esc(item.id)}" selected>(removido) ${esc(item.id)}</option>`}${opts}</select>
+          <select class="tv-input tv-modo" data-f="mode">
+            <option value="blacklist" ${item.mode === 'blacklist' ? 'selected' : ''}>🚫 Blacklist</option>
+            <option value="whitelist" ${item.mode === 'whitelist' ? 'selected' : ''}>✅ Whitelist</option>
+          </select>
+          <button type="button" class="tv-rm" data-rm title="Remover"><i data-lucide="trash-2"></i></button>
+        </div>
+        <div class="tv-chips">${chips || `<p class="tv-dica">${dicaVazia}</p>`}</div>
+        <div class="tv-add-cmd">
+          <input class="tv-input" list="tv-cmds" placeholder="${item.mode === 'whitelist' ? 'Comando a permitir' : 'Comando a bloquear'} (Enter)">
+          <button type="button" class="tv-btn" data-add-cmd>Adicionar</button>
+        </div>`;
+      el.querySelector('[data-f="id"]').onchange = e => { item.id = e.target.value; render(tipo); };
+      el.querySelector('[data-f="mode"]').onchange = e => {
+        item.mode = e.target.value;
+        if (item.mode === 'whitelist') item.commands = item.commands.filter(c => c !== '*');
+        render(tipo);
+      };
+      el.querySelector('[data-rm]').onclick = () => { lista.splice(i, 1); render(tipo); };
+      el.querySelectorAll('[data-rm-cmd]').forEach(b => b.onclick = () => { item.commands.splice(+b.dataset.rmCmd, 1); render(tipo); });
+      const inp = el.querySelector('.tv-add-cmd input');
+      const add = () => {
+        inp.value.split(',').map(limpar).filter(Boolean).forEach(c => {
+          if (c === '*' && item.mode === 'whitelist') return;
+          if (['travas', 'ajuda', 'help'].includes(c.split(' ')[0])) return;
+          if (!item.commands.includes(c)) item.commands.push(c);
+        });
+        item.commands.sort();
+        render(tipo);
+        const novo = document.querySelectorAll('#tv-' + tipo + ' .tv-add-cmd input')[i];
+        if (novo) novo.focus();
+      };
+      el.querySelector('[data-add-cmd]').onclick = add;
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+      box.appendChild(el);
+    });
+    if (window.lucide) lucide.createIcons();
+  }
+
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const tipo = b.dataset.add;
+    const usados = new Set(estado[tipo].map(x => x.id));
+    const livre = OPCOES[tipo].find(o => !usados.has(o.id));
+    if (!livre) return;
+    estado[tipo].push({ id: livre.id, mode: 'blacklist', commands: [] });
+    render(tipo);
+  });
+
+  document.getElementById('tv-form').onsubmit = () => {
+    estado.ignore_admins = document.getElementById('tv-bypass').checked;
+    document.getElementById('tv-json').value = JSON.stringify(estado);
+  };
+
+  render('canais');
+  render('cargos');
+})();
+</script>
+{% endblock %}

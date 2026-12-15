@@ -33,24 +33,110 @@ def _cat_labels(lang=None):
     }
 
 
-class LogsConfigSelect(discord.ui.Select):
-    def __init__(self, tipo: str, atual_id: int | None, guild: discord.Guild, lang=None):
+def _get_current_category_channel(logs: dict, tipo: str) -> int | None:
+    for k in _CAT_MAP.get(tipo, [tipo]):
+        cid = logs.get(k)
+        if cid:
+            try:
+                return int(cid)
+            except (ValueError, TypeError):
+                continue
+    return None
+
+
+class LogsChannelSelect(discord.ui.ChannelSelect):
+    def __init__(
+        self,
+        tipo: str,
+        cat_label: str,
+        atual_id: int | None,
+        panel_message: discord.Message | None,
+        lang=None,
+    ):
         self.tipo = tipo
+        self.cat_label = cat_label
+        self.atual_id = atual_id
+        self.panel_message = panel_message
         self.lang = lang
-        opcoes = [discord.SelectOption(label="Desativar", value="0", emoji="❌")]
-        if guild is not None:
-            for chan in guild.text_channels[:24]:
-                opcoes.append(discord.SelectOption(
-                    label=f"#{chan.name}"[:100],
-                    value=str(chan.id),
-                    emoji="📝",
-                    default=(str(chan.id) == str(atual_id)),
-                ))
-        super().__init__(placeholder="Selecione um canal para os logs...", options=opcoes)
+
+        super().__init__(
+            placeholder=f"Digite ou escolha o canal de {cat_label}...",
+            channel_types=[discord.ChannelType.text, discord.ChannelType.news],
+            min_values=1,
+            max_values=1,
+        )
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        cog = interaction.client.get_cog("LogsPanelCog")
+        cog: "LogsPanelCog | None" = interaction.client.get_cog("LogsPanelCog")  # type: ignore[assignment]
+        if not cog or not interaction.guild:
+            return await interaction.followup.send(
+                embed=embeds.error("Erro: contexto inválido."),
+                ephemeral=True,
+            )
+
+        selected_ref = self.values[0]
+        channel = interaction.guild.get_channel(selected_ref.id)
+        if channel is None:
+            try:
+                channel = await interaction.guild.fetch_channel(selected_ref.id)
+            except discord.HTTPException:
+                channel = None
+
+        if channel is None:
+            return await interaction.followup.send(
+                embed=embeds.error("Não foi possível acessar o canal selecionado."),
+                ephemeral=True,
+            )
+
+        me = interaction.guild.me
+        if me is not None and hasattr(channel, "permissions_for"):
+            perms = channel.permissions_for(me)
+            if not perms.view_channel or not perms.send_messages:
+                return await interaction.followup.send(
+                    embed=embeds.warn(
+                        f"O bot precisa das permissões **Ver Canal** e **Enviar Mensagens** em <#{channel.id}>."
+                    ),
+                    ephemeral=True,
+                )
+
+        gid = str(interaction.guild.id)
+        cfg = await cog.db.get_guild_settings(gid)
+        logs = dict(cfg.get("log_channels") or {})
+
+        chaves = _CAT_MAP.get(self.tipo, [self.tipo])
+        for k in chaves:
+            logs[k] = channel.id
+
+        await cog.db.upsert_guild_settings(gid, {"log_channels": logs})
+
+        texto = f"Canal de logs de **{self.cat_label}** configurado para <#{channel.id}>."
+        await interaction.followup.send(embed=embeds.success(texto), ephemeral=True)
+
+        await cog.refresh_panel_message(self.panel_message, interaction.guild, self.lang)
+
+
+class DisableCategoryButton(discord.ui.Button):
+    def __init__(
+        self,
+        tipo: str,
+        cat_label: str,
+        panel_message: discord.Message | None,
+        lang=None,
+    ):
+        super().__init__(
+            label="Desativar categoria",
+            emoji="❌",
+            style=discord.ButtonStyle.danger,
+        )
+        self.tipo = tipo
+        self.cat_label = cat_label
+        self.panel_message = panel_message
+        self.lang = lang
+
+    async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        cog: "LogsPanelCog | None" = interaction.client.get_cog("LogsPanelCog")  # type: ignore[assignment]
         if not cog or not interaction.guild:
             return await interaction.followup.send(
                 embed=embeds.error("Erro: contexto inválido."),
@@ -60,44 +146,65 @@ class LogsConfigSelect(discord.ui.Select):
         gid = str(interaction.guild.id)
         cfg = await cog.db.get_guild_settings(gid)
         logs = dict(cfg.get("log_channels") or {})
-        novo_canal = self.values[0]
-        cat_name = _cat_labels(self.lang).get(self.tipo, self.tipo).split(" ", 1)[-1]
 
         chaves = _CAT_MAP.get(self.tipo, [self.tipo])
-
-        if novo_canal == "0":
-            for k in chaves:
-                logs.pop(k, None)
-            texto = f"Os logs de **{cat_name}** foram desativados."
-        else:
-            cid = int(novo_canal)
-            for k in chaves:
-                logs[k] = cid
-            texto = f"Canal de logs de **{cat_name}** configurado para <#{novo_canal}>."
+        for k in chaves:
+            logs.pop(k, None)
 
         await cog.db.upsert_guild_settings(gid, {"log_channels": logs})
-        await interaction.followup.send(embed=embeds.success(texto), ephemeral=True)
+        await interaction.followup.send(
+            embed=embeds.success(f"Os logs de **{self.cat_label}** foram desativados."),
+            ephemeral=True,
+        )
 
-        try:
-            if interaction.message:
-                emb = await cog.build_embed(interaction.guild, self.lang)
-                view = LogsPanelView(interaction.guild, self.lang)
-                await interaction.message.edit(embed=emb, view=view)
-        except Exception as e:
-            logger.exception(
-                "LogsConfigSelect.callback | edit falhou guild=%s: %s", gid, e,
+        await cog.refresh_panel_message(self.panel_message, interaction.guild, self.lang)
+
+
+class LogsChannelPickerView(discord.ui.View):
+    def __init__(
+        self,
+        tipo: str,
+        cat_label: str,
+        atual_id: int | None,
+        panel_message: discord.Message | None,
+        lang=None,
+    ):
+        super().__init__(timeout=120)
+        self.add_item(
+            LogsChannelSelect(
+                tipo=tipo,
+                cat_label=cat_label,
+                atual_id=atual_id,
+                panel_message=panel_message,
+                lang=lang,
             )
+        )
+        self.add_item(
+            DisableCategoryButton(
+                tipo=tipo,
+                cat_label=cat_label,
+                panel_message=panel_message,
+                lang=lang,
+            )
+        )
 
 
 class LogsConfigButton(discord.ui.Button):
-    def __init__(self, tipo: str, label: str, emoji: str,
-                  atual_id: int | None, lang=None):
+    def __init__(
+        self,
+        tipo: str,
+        label: str,
+        emoji: str,
+        atual_id: int | None,
+        lang=None,
+    ):
         style = (
             discord.ButtonStyle.success if atual_id
             else discord.ButtonStyle.secondary
         )
         super().__init__(label=label, emoji=emoji, style=style)
         self.tipo = tipo
+        self.label_text = label
         self.atual_id = atual_id
         self.lang = lang
 
@@ -107,14 +214,20 @@ class LogsConfigButton(discord.ui.Button):
                 embed=embeds.error("Só em servidores."),
                 ephemeral=True,
             )
-        view_temp = discord.ui.View(timeout=60)
-        view_temp.add_item(LogsConfigSelect(
-            self.tipo, self.atual_id, interaction.guild, self.lang,
-        ))
+
+        atual_info = f"<#{self.atual_id}>" if self.atual_id else "`Desativado`"
+        view_temp = LogsChannelPickerView(
+            tipo=self.tipo,
+            cat_label=self.label_text,
+            atual_id=self.atual_id,
+            panel_message=interaction.message,
+            lang=self.lang,
+        )
         await interaction.response.send_message(
             embed=embeds.info(
-                f"Selecione o canal para **{self.label}**:",
-                title="📋 Configuração",
+                f"Selecione ou digite o nome do canal para **{self.label_text}**.\n"
+                f"Canal atual: {atual_info}",
+                title="📋 Configuração de Canal",
             ),
             view=view_temp,
             ephemeral=True,
@@ -122,10 +235,29 @@ class LogsConfigButton(discord.ui.Button):
 
 
 class LogsPanelView(discord.ui.View):
-    def __init__(self, guild: discord.Guild, lang=None):
+    def __init__(self, guild: discord.Guild, logs: dict, lang=None):
         super().__init__(timeout=180)
-        self.guild = guild
-        self.lang = lang
+        labels = _cat_labels(lang)
+
+        categories = [
+            ("mod", "🛡️"),
+            ("messages", "✏️"),
+            ("members", "👥"),
+            ("server", "⚙️"),
+            ("leveling", "📊"),
+            ("voice", "🔊"),
+        ]
+        for cat_key, emoji in categories:
+            clean_label = labels[cat_key].split(" ", 1)[-1]
+            self.add_item(
+                LogsConfigButton(
+                    tipo=cat_key,
+                    label=clean_label,
+                    emoji=emoji,
+                    atual_id=_get_current_category_channel(logs, cat_key),
+                    lang=lang,
+                )
+            )
 
 
 class LogsPanelCog(commands.Cog):
@@ -133,9 +265,10 @@ class LogsPanelCog(commands.Cog):
         self.bot = bot
         self.db = bot.db
 
-    async def build_embed(self, guild: discord.Guild, lang=None) -> discord.Embed:
-        cfg = await self.db.get_guild_settings(str(guild.id))
-        logs = cfg.get("log_channels") or {}
+    async def build_embed(self, guild: discord.Guild, logs: dict | None = None, lang=None) -> discord.Embed:
+        if logs is None:
+            cfg = await self.db.get_guild_settings(str(guild.id))
+            logs = cfg.get("log_channels") or {}
         labels = _cat_labels(lang)
         disabled = "`Desativado`"
 
@@ -143,7 +276,7 @@ class LogsPanelCog(commands.Cog):
             title="📋 Configuração de Logs",
             description=(
                 "Configure um canal para cada tipo de evento.\n"
-                "Clique nos botões abaixo para alterar."
+                "Clique nos botões abaixo para alterar ou pesquisar um canal."
             ),
             color=embeds.NEUTRAL,
         )
@@ -151,20 +284,34 @@ class LogsPanelCog(commands.Cog):
         def _fmt(cid):
             return disabled if not cid else f"<#{cid}>"
 
-        def _first(cat_key: str):
-            for k in _CAT_MAP.get(cat_key, [cat_key]):
-                cid = logs.get(k)
-                if cid:
-                    return cid
-            return None
-
-        emb.add_field(name=labels["mod"], value=_fmt(_first("mod")), inline=True)
-        emb.add_field(name=labels["messages"], value=_fmt(_first("messages")), inline=True)
-        emb.add_field(name=labels["members"], value=_fmt(_first("members")), inline=True)
-        emb.add_field(name=labels["server"], value=_fmt(_first("server")), inline=True)
-        emb.add_field(name=labels["leveling"], value=_fmt(_first("leveling")), inline=True)
-        emb.add_field(name=labels["voice"], value=_fmt(_first("voice")), inline=True)
+        emb.add_field(name=labels["mod"], value=_fmt(_get_current_category_channel(logs, "mod")), inline=True)
+        emb.add_field(name=labels["messages"], value=_fmt(_get_current_category_channel(logs, "messages")), inline=True)
+        emb.add_field(name=labels["members"], value=_fmt(_get_current_category_channel(logs, "members")), inline=True)
+        emb.add_field(name=labels["server"], value=_fmt(_get_current_category_channel(logs, "server")), inline=True)
+        emb.add_field(name=labels["leveling"], value=_fmt(_get_current_category_channel(logs, "leveling")), inline=True)
+        emb.add_field(name=labels["voice"], value=_fmt(_get_current_category_channel(logs, "voice")), inline=True)
         return emb
+
+    async def refresh_panel_message(
+        self,
+        panel_message: discord.Message | None,
+        guild: discord.Guild,
+        lang=None,
+    ) -> None:
+        if not panel_message:
+            return
+        try:
+            cfg = await self.db.get_guild_settings(str(guild.id))
+            logs = cfg.get("log_channels") or {}
+            emb = await self.build_embed(guild, logs=logs, lang=lang)
+            view = LogsPanelView(guild, logs=logs, lang=lang)
+            await panel_message.edit(embed=emb, view=view)
+        except Exception as e:
+            logger.exception(
+                "LogsPanelCog.refresh_panel_message | edit falhou guild=%s: %s",
+                guild.id,
+                e,
+            )
 
     @app_commands.command(
         name="logs",
@@ -184,24 +331,9 @@ class LogsPanelCog(commands.Cog):
 
         cfg = await self.db.get_guild_settings(str(interaction.guild.id))
         logs = cfg.get("log_channels") or {}
-        labels = _cat_labels(interaction.locale)
 
-        def _first(cat_key: str):
-            for k in _CAT_MAP.get(cat_key, [cat_key]):
-                cid = logs.get(k)
-                if cid:
-                    return cid
-            return None
-
-        view = LogsPanelView(interaction.guild, interaction.locale)
-        view.add_item(LogsConfigButton("mod", labels["mod"].split(" ", 1)[-1], "🛡️", _first("mod"), interaction.locale))
-        view.add_item(LogsConfigButton("messages", labels["messages"].split(" ", 1)[-1], "✏️", _first("messages"), interaction.locale))
-        view.add_item(LogsConfigButton("members", labels["members"].split(" ", 1)[-1], "👥", _first("members"), interaction.locale))
-        view.add_item(LogsConfigButton("server", labels["server"].split(" ", 1)[-1], "⚙️", _first("server"), interaction.locale))
-        view.add_item(LogsConfigButton("leveling", labels["leveling"].split(" ", 1)[-1], "📊", _first("leveling"), interaction.locale))
-        view.add_item(LogsConfigButton("voice", labels["voice"].split(" ", 1)[-1], "🔊", _first("voice"), interaction.locale))
-
-        emb = await self.build_embed(interaction.guild, interaction.locale)
+        view = LogsPanelView(interaction.guild, logs=logs, lang=interaction.locale)
+        emb = await self.build_embed(interaction.guild, logs=logs, lang=interaction.locale)
         await interaction.response.send_message(embed=emb, view=view, ephemeral=True)
 
     async def cog_app_command_error(self, interaction, error):

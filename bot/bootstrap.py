@@ -35,6 +35,7 @@ EXTENSIONS = [
     "cogs.moderation.moderation",
     "cogs.moderation.automod",
     "cogs.moderation.tribunal",
+    "cogs.moderation.tribunal_panel",    
     "cogs.utility.help",
     "cogs.utility.info",
     "cogs.utility.utils",
