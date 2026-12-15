@@ -110,7 +110,7 @@ web_bp = Blueprint(
 # Cursores enviados ficam em data/ (preservado entre deploys), não em static/
 _CURSOR_DIR = BASE_DIR / "data" / "uploads" / "cursors"
 _CURSOR_RE = re.compile(r"^/uploads/cursors/(\d+_cursor_\d+\.png)$")
-_FUNDOS_PADRAO_RE = re.compile(r"^(?:https://www\.poinbot\.xyz)?/static/img/backgrounds/default_[1-5]\.jpg$")
+_FUNDOS_PADRAO_RE = re.compile(r"^(?:https://(?:(?:www\.)?poinbot\.xyz|poin\.yngs\.dev))?/static/img/backgrounds/default_[1-5]\.jpg$")
 _SOCIAL_NOMES = {
     "twitter": "Twitter / X", "github": "GitHub", "youtube": "YouTube", "twitch": "Twitch",
     "tiktok": "TikTok", "instagram": "Instagram", "site": "Website",

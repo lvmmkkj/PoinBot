@@ -41,7 +41,7 @@
   };
   regras['url-img'] = v => {
     v = v.trim();
-    if (!v || /^(https:\/\/www\.poinbot\.xyz)?\/static\/img\/backgrounds\//.test(v)) return '';
+    if (!v || /^(https:\/\/((www\.)?poinbot\.xyz|poin\.yngs\.dev))?\/static\/img\/backgrounds\//.test(v)) return '';
     const base = regras.url(v);
     if (base) return base;
     return '';
