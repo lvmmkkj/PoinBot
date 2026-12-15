@@ -1,4 +1,4 @@
-/* PoinBot — Página de Comandos: busca, filtro e expansão */
+/* Poin — Página de Comandos: busca, filtro e expansão */
 (function () {
   "use strict";
 

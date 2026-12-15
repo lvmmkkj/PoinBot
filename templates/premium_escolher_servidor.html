@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set otter_emoji = "diamond" %}
-{% block title %}Escolher Servidor — PoinBot{% endblock %}
+{% block title %}Escolher Servidor — Poin{% endblock %}
 {% block content %}
 {% from "_ui.html" import page_hero %}
 {{ page_hero('layout-dashboard', 'Painel', 'Meus servidores', 'Olá, ' ~ user.username ~ '! Escolha um servidor para gerenciar ou ativar o Premium.', 'diamond') }}
@@ -11,7 +11,7 @@
       <div class="ui-panel empty">
         <img src="{{ static_url('img/otters/thinking.png') }}" alt="" width="110" height="110">
         <h2>Nenhum servidor encontrado</h2>
-        <p>Você precisa ser Administrador em algum servidor e o PoinBot precisa estar nele para continuar.</p>
+        <p>Você precisa ser Administrador em algum servidor e o Poin precisa estar nele para continuar.</p>
         <div class="lp-cta" style="justify-content:center">
           <a href="{{ bot_invite }}" target="_blank" rel="noopener" class="btn btn-primary"><i data-lucide="plus"></i> Adicionar o bot</a>
           <a href="{{ discord_invite }}" target="_blank" rel="noopener" class="btn btn-ghost"><i data-lucide="life-buoy"></i> Suporte</a>

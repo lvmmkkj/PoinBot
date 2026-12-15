@@ -10,7 +10,7 @@
   // p: pergunta · k: palavras-chave · r: resposta · l: [texto, destino] · pg: páginas em que aparece primeiro
   const FAQ = [
     { p: "Por onde eu começo?", k: ["comec", "inicio", "setup", "primeir", "configurar o bot"], pg: ["overview"],
-      r: "Use <code>/setup</code> no Discord: ele cria cargos, canais de log e o básico. Deixe também o cargo do PoinBot acima dos cargos dos membros." },
+      r: "Use <code>/setup</code> no Discord: ele cria cargos, canais de log e o básico. Deixe também o cargo do Poin acima dos cargos dos membros." },
     { p: "Como mudo o XP por mensagem?", k: ["xp", "mensagem", "cooldown", "recarga", "ganho"], pg: ["levels", "overview"],
       r: "Em <b>XP & Níveis</b>, na parte de ganho de XP. No Discord também dá: <code>/niveis xp</code> e <code>/niveis cooldown</code>.", l: ["Abrir XP & Níveis", "/levels"] },
     { p: "Como dar cargo por nível?", k: ["cargo por nivel", "recompensa", "premio de nivel", "cargo"], pg: ["levels"],

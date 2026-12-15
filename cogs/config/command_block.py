@@ -321,7 +321,7 @@ class PainelPrincipal(_PainelBase):
             extra = " total (`*`)" if "*" in r["commands"] else f" (`{len(r['commands'])}`)"
             linhas.append(f"• {nome} — {r['mode'].title()}{extra}")
         emb.add_field(name="🎭 Cargos", value="\n".join(linhas) or "Nenhum.", inline=False)
-        emb.set_footer(text="PoinBot · Travas", icon_url=self.guild.icon.url if self.guild.icon else None)
+        emb.set_footer(text="Poin · Travas", icon_url=self.guild.icon.url if self.guild.icon else None)
         return emb
 
 

@@ -1,4 +1,4 @@
-"""Utils package — helpers compartilhados do PoinBot."""
+"""Utils package — helpers compartilhados do Poin."""
 
 from shared.cache import guild_cache, afk_cache, xp_cooldowns, emoji_image_cache
 from shared.supabase_client import Database, build_database

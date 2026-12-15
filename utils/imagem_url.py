@@ -65,7 +65,7 @@ def checar_imagem_url(url: str | None) -> str | None:
         if not _host_publico(atual):
             return "Esse endereço não pode ser usado. Use um link público de imagem."
         req = urllib.request.Request(atual, method="GET", headers={
-            "User-Agent": "Mozilla/5.0 (compatible; PoinBot/1.0)",
+            "User-Agent": "Mozilla/5.0 (compatible; Poin/1.0)",
             "Range": "bytes=0-0",
         })
         try:

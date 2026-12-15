@@ -452,7 +452,7 @@ class TribunalPanelCog(commands.Cog):
             value="\n".join(linhas_motivos)[:1024] or "`Nenhum`",
             inline=False,
         )
-        emb.set_footer(text="yngs inc · PoinBot Tribunal")
+        emb.set_footer(text="Poin · Tribunal")
         return emb
 
     async def refresh_panel(self, origem: discord.Interaction | None, guild: discord.Guild) -> None:

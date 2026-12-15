@@ -39,7 +39,7 @@ class UtilitiesCog(commands.Cog):
             "🐛 Novo Bug Reportado",
             f"```\n{descricao[:1500]}\n```",
             color=embeds.ERROR,
-            footer_text="🦦 PoinBot • Bug Report",
+            footer_text="🦦 Poin • Bug Report",
         )
         emb.timestamp = datetime.now(timezone.utc)
         emb.add_field(

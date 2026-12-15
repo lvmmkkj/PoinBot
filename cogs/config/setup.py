@@ -76,7 +76,7 @@ async def _role_or_create(
         "name": name,
         "hoist": hoist,
         "mentionable": mentionable,
-        "reason": "Setup Automático PoinBot",
+        "reason": "Setup Automático Poin",
     }
     if color is not None:
         kwargs["color"] = discord.Color(color)
@@ -103,7 +103,7 @@ async def _channel_or_create(
         new_ch = await guild.create_text_channel(
             name=name, topic=topic,
             overwrites=overwrites or {},
-            reason="Setup Automático PoinBot",
+            reason="Setup Automático Poin",
         )
         return new_ch, True
     except (discord.Forbidden, discord.HTTPException) as e:
@@ -236,7 +236,7 @@ class SetupView(ui.View):
             value=f"Cargo vinculado para permissões de log/canais: {mgmt_str}",
             inline=False,
         )
-        embed.set_footer(text="PoinBot · Sistema de Configuração Automática")
+        embed.set_footer(text="Poin · Sistema de Configuração Automática")
         return embed
 
     async def _on_confirm(self, interaction: discord.Interaction):
@@ -325,7 +325,7 @@ class SetupView(ui.View):
                 inline=False,
             )
 
-        embed.set_footer(text="PoinBot · Tudo pronto!")
+        embed.set_footer(text="Poin · Tudo pronto!")
         return embed
 
 
@@ -451,11 +451,11 @@ class SetupCog(commands.Cog):
                 )
 
             levelup, n1 = await _channel_or_create(
-                guild, "level-up", "Anúncios de level up do PoinBot", levelup_ow,
+                guild, "level-up", "Anúncios de level up do Poin", levelup_ow,
             )
             await asyncio.sleep(0.3)
             logs, n2 = await _channel_or_create(
-                guild, "poin-logs", "Logs de auditoria do PoinBot", logs_ow,
+                guild, "poin-logs", "Logs de auditoria do Poin", logs_ow,
             )
 
             if levelup:

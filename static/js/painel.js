@@ -1,4 +1,4 @@
-/* PoinBot — melhorias de uso do painel
+/* Poin — melhorias de uso do painel
    1) select[multiple] vira etiquetas clicáveis com busca
    2) barra fixa "alterações não salvas" */
 (function () {

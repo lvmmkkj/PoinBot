@@ -167,7 +167,7 @@ class TribunalCog(commands.Cog):
         e.add_field(name="Situação", value=TXT_STATUS.get(status, status), inline=True)
         if caso.get("result_note"):
             e.add_field(name="Observação", value=caso["result_note"][:500], inline=False)
-        e.set_footer(text="PoinBot · Tribunal")
+        e.set_footer(text="Poin · Tribunal")
         return e
 
     @staticmethod

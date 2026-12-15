@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Editor de Perfil Global — PoinBot{% endblock %}
+{% block title %}Editor de Perfil Global — Poin{% endblock %}
 
 {% block content %}
 {% import "dashboard/_perfil_comum.html" as pc with context %}
@@ -96,7 +96,7 @@
     <div class="paywall-box">
       <div class="paywall-icon"><i data-lucide="gem"></i></div>
       <h2>Acesso Restrito</h2>
-      <p>Este recurso é exclusivo para quem comprou o <strong>PoinBot Premium</strong> para o servidor.</p>
+      <p>Este recurso é exclusivo para quem comprou o <strong>Poin Premium</strong> para o servidor.</p>
       <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
     </div>
   {% else %}
@@ -130,7 +130,7 @@
               <p style="color: var(--muted); font-size: 0.85rem; text-align: center;">Você ainda não possui nenhuma badge.</p>
             {% else %}
               {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
-              {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do PoinBot.', 'Dev': 'Desenvolvedor do PoinBot.', 'Apoiador': 'Vota no bot diariamente.'} %}
+              {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do Poin.', 'Dev': 'Desenvolvedor do Poin.', 'Apoiador': 'Vota no bot diariamente.'} %}
               {% for badge in available_badges %}
                 <label class="badge-row">
                   <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" aria-describedby="err-badges" {% if badge in selected_badges %}checked{% endif %}>

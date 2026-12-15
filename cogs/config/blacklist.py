@@ -271,7 +271,7 @@ class BlacklistCog(commands.Cog):
             emb.add_field(name="📝 Canais Bloqueados", value="`Nenhum canal bloqueado`", inline=False)
 
         emb.set_footer(
-            text="PoinBot · Gerenciamento de XP",
+            text="Poin · Gerenciamento de XP",
             icon_url=guild.icon.url if guild.icon else None,
         )
         return emb

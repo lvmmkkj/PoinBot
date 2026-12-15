@@ -377,7 +377,7 @@ def create_flask_app(bot) -> Flask:
                     c = comp.container(accent=embeds.SUCCESS)
                     c.add_item(comp.text(
                         f"## ⭐ Obrigado por votar!\n"
-                        f"Você votou no PoinBot no **{site}**.\n\n"
+                        f"Você votou no Poin no **{site}**.\n\n"
                         f"🎁 **Recompensas:**\n"
                         f"• 🏅 Badge **Apoiador**\n"
                         f"• ⚡ **1.5x XP Global** por 12 horas"
@@ -635,7 +635,7 @@ def create_flask_app(bot) -> Flask:
                             title="🎉 Premium Ativado!",
                             description=(
                                 f"**Servidor:** {guild.name if guild else guild_id}\n\n"
-                                f"O PoinBot Premium foi ativado com sucesso e é **vitalício**!\n"
+                                f"O Poin Premium foi ativado com sucesso e é **vitalício**!\n"
                                 f"💎 Você recebeu a badge **Premium** no seu perfil.\n"
                                 f"💡 Aproveite todos os recursos exclusivos."
                             ),

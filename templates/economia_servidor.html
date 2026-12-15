@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set otter_emoji = "star" %}
 {% set sym = config.get('currency_symbol') or '🪙' %}
-{% block title %}Economia de {{ servidor.name }} — PoinBot{% endblock %}
+{% block title %}Economia de {{ servidor.name }} — Poin{% endblock %}
 {% block content %}
 {% macro n(v) %}{{ "{:,}".format(v or 0).replace(",", ".") }}{% endmacro %}
 <style>

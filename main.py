@@ -95,13 +95,13 @@ def main() -> None:
     bot_thread.start()
     logger.info("🤖 Bot do Discord iniciado em thread separada")
 
-    logger.info("🌐 PoinBot web rodando (Waitress) na porta %s", port)
+    logger.info("🌐 Poin web rodando (Waitress) na porta %s", port)
     serve(
         flask_app,
         host="0.0.0.0",
         port=port,
         threads=16,
-        ident="PoinBot",
+        ident="Poin",
         clear_untrusted_proxy_headers=True,
     )
 

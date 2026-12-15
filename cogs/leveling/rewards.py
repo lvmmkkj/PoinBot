@@ -17,7 +17,7 @@ DEFAULT_COLOR = 0xF08742
 DEFAULT_THUMB = "https://cdn.discordapp.com/emojis/1548061433521119343.png"
 DEFAULT_TITLE = "🎉 Level Up!"
 DEFAULT_MSG = "Parabéns {mention}, você chegou ao nível {level}!"
-DEFAULT_FOOTER = "PoinBot • Sistema de Níveis"
+DEFAULT_FOOTER = "Poin • Sistema de Níveis"
 
 _VALID_MODES = {"atual", "canal", "dm", "off", "desativado"}
 _VALID_TYPES = {"modern", "embed", "text"}

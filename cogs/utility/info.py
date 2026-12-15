@@ -80,7 +80,7 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="bot",
-        description="Apresenta as informações técnicas e estatísticas globais do PoinBot.",
+        description="Apresenta as informações técnicas e estatísticas globais do Poin.",
     )
     async def bot_info(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -345,7 +345,7 @@ class InfoCog(commands.Cog):
             "Votar nos ajuda a crescer e a ficar mais visível!\n\n"
             "**🎁 Recompensa:** Badge **Apoiador** + **1.5x XP** por 12h.\n\n"
             f"**Top.gg (Poin):** [Clique aqui](https://top.gg/bot/{BOT_ID}/vote)\n"
-            "**Top.gg (Toca do Poin 🦦)**: "
+            "**Top.gg (</> Comunidade yngs.dev)**: "
             "[Clique aqui](https://top.gg/discord/servers/897153813169197056/vote)\n"
             "**DiscordBotList:** "
             "[Clique aqui](https://discordbotlist.com/bots/poin/upvote)",

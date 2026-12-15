@@ -1,5 +1,5 @@
 # bot/web.py
-"""Landing page + loja premium + dashboard do PoinBot."""
+"""Landing page + loja premium + dashboard do Poin."""
 from __future__ import annotations
 
 import asyncio
@@ -232,7 +232,7 @@ def _validar_form_perfil(form, guild_id: str, perfil_salvo: dict) -> tuple[dict,
     v["_exibir"] = exibir
     return erros, v
 
-# Dicionário com os emojis customizados do PoinBot
+# Dicionário com os emojis customizados do Poin
 POIN_EMOJIS = {
     "positive": "1566274397466009691",
     "negative": "1566274395603738634",
@@ -520,7 +520,7 @@ def _inject_globals():
         "gitbook_url": GITBOOK_URL,
         "premium_price": PREMIUM_PRICE,
         "current_year": datetime.now(timezone.utc).year,
-        "site_name": "PoinBot",
+        "site_name": "Poin",
         "csrf_token": session.get("csrf_token", ""),
         "bot_avatar_url": bot_avatar,
         "is_site_owner": _is_owner(),
@@ -942,7 +942,7 @@ def _discloud_apps() -> list[dict]:
     import urllib.request
 
     def _get(url):
-        req = urllib.request.Request(url, headers={"api-token": token, "User-Agent": "PoinBot"})
+        req = urllib.request.Request(url, headers={"api-token": token, "User-Agent": "Poin"})
         with urllib.request.urlopen(req, timeout=8) as r:
             data = json.loads(r.read().decode())
         apps = data.get("apps") or []
@@ -1145,7 +1145,7 @@ def premium_checkout():
 
     g = bot.get_guild(int(guild_id))
     if not g:
-        return render_template("premium.html", erro="O PoinBot não está nesse servidor.", erro_invite=True), 400
+        return render_template("premium.html", erro="O Poin não está nesse servidor.", erro_invite=True), 400
 
     mp_token = os.getenv("MP_ACCESS_TOKEN")
     if not mp_token:
@@ -1156,7 +1156,7 @@ def premium_checkout():
     ext_ref = f"poin_web_{guild_id}_{uuid.uuid4().hex[:10]}"
 
     payload = {
-        "items": [{"title": f"PoinBot Premium — {guild_name} (Vitalício)", "quantity": 1, "unit_price": float(PREMIUM_PRICE), "currency_id": "BRL"}],
+        "items": [{"title": f"Poin Premium — {guild_name} (Vitalício)", "quantity": 1, "unit_price": float(PREMIUM_PRICE), "currency_id": "BRL"}],
         "external_reference": ext_ref,
         "metadata": {"guild_id": guild_id, "guild_name": guild_name, "user_id": user_id or None, "origem": "site"},
         "back_urls": {
@@ -1379,7 +1379,7 @@ def dashboard_levels(guild_id: str):
                     "announce_author_icon": request.form.get("announce_author_icon") or None,
                     "announce_thumbnail": request.form.get("announce_thumbnail") or None,
                     "announce_image": request.form.get("announce_image") or None,
-                    "announce_footer_text": request.form.get("announce_footer_text") or "PoinBot • Sistema de Níveis",
+                    "announce_footer_text": request.form.get("announce_footer_text") or "Poin • Sistema de Níveis",
                     "announce_footer_icon": request.form.get("announce_footer_icon") or None,
                     "announce_fields": fields,
                 }
@@ -2432,7 +2432,7 @@ def blog():
         except Exception:
             p["data_fmt"] = "Data Indefinida"
 
-        p["author_name"] = "PoinBot Team"
+        p["author_name"] = "Poin Team"
         if p.get("author_id"):
             try:
                 user = bot.get_user(int(p["author_id"]))
@@ -2501,7 +2501,7 @@ def ver_post(slug):
         post["data_fmt"] = "Data Indefinida"
 
     author_data = {
-        "name": "PoinBot Team",
+        "name": "Poin Team",
         "avatar": "https://cdn.discordapp.com/embed/avatars/0.png",
         "post_count": 0,
         "tag": "Membro",

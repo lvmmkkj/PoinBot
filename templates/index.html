@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set otter_emoji = "wave" %}
-{% block title %}PoinBot — Bot de Níveis, Economia e Moderação para Discord{% endblock %}
+{% block title %}Poin — Bot de Níveis, Economia e Moderação para Discord{% endblock %}
 {% block content %}
 {% set painel_url = '/meus-servidores' if session.get('discord_user') else '/auth/discord' %}
 
@@ -38,7 +38,7 @@
           <div class="dc-msg">
             <img class="dc-avatar" src="{{ static_url('img/otters/wave.png') }}" alt="">
             <div class="dc-content">
-              <div class="dc-meta"><strong class="dc-bot">PoinBot</strong> <span class="dc-tag">APP</span> <span>hoje às 14:02</span></div>
+              <div class="dc-meta"><strong class="dc-bot">Poin</strong> <span class="dc-tag">APP</span> <span>hoje às 14:02</span></div>
               <div class="dc-card">
                 <div class="dc-card-text">
                   <h3>🎉 Level Up!</h3>
@@ -72,7 +72,7 @@
 </section>
 
 {% if stats.guilds %}
-<section aria-label="Números do PoinBot">
+<section aria-label="Números do Poin">
   <div class="wrap">
     <div class="lp-faixa">
       <div><strong>{{ "{:,}".format(stats.guilds).replace(",", ".") }}</strong><span>servidores</span></div>
@@ -197,7 +197,7 @@
     </div>
     <div class="feat-media" aria-hidden="true">
       <div class="mock">
-        <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span> poinbot · Toca do Poin</div>
+        <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span> poin · &lt;/&gt; Comunidade yngs.dev</div>
         <div class="dash-mock">
           <div class="dash-side">
             <span><i data-lucide="home"></i> Visão geral</span>

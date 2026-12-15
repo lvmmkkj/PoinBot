@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="static/img/otters/wave.png" width="120" alt="PoinBot">
+  <img src="static/img/otters/wave.png" width="120" alt="Poin">
 </p>
 
-<h1 align="center">PoinBot</h1>
+<h1 align="center">Poin</h1>
 
 <p align="center">
   Bot brasileiro para Discord com níveis, economia, moderação e logs, mais um painel web completo.
@@ -17,6 +17,6 @@
 
 ## Aviso
 
-O PoinBot **não é open-source**. Todos os direitos reservados: não é permitido copiar, modificar, redistribuir nem hospedar este código, no todo ou em parte, sem autorização por escrito.
+O Poin **não é open-source**. Todos os direitos reservados: não é permitido copiar, modificar, redistribuir nem hospedar este código, no todo ou em parte, sem autorização por escrito.
 
 Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte](https://discord.gg/gYxQ292WGW).

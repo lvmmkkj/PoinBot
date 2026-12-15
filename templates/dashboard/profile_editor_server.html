@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Perfil do Servidor — PoinBot{% endblock %}
+{% block title %}Perfil do Servidor — Poin{% endblock %}
 
 {% block content %}
 {% import "dashboard/_perfil_comum.html" as pc with context %}
@@ -110,7 +110,7 @@
     <div style="background: radial-gradient(circle at center, rgba(240, 135, 66, 0.15) 0%, var(--card) 70%); border: 1px solid var(--primary-border); border-radius: 16px; padding: 60px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 40px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">
       <div style="width: 80px; height: 80px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; border: 1px solid var(--primary-border); box-shadow: 0 0 20px var(--primary-glow); margin-bottom: 20px;"><i data-lucide="gem"></i></div>
       <h2 style="color: var(--text); margin: 0 0 10px 0; font-size: 1.8rem;">Acesso Restrito</h2>
-      <p style="color: var(--muted); margin: 0 0 25px 0; font-size: 1rem; max-width: 400px; line-height: 1.5;">Este recurso de personalização de perfil é exclusivo para quem comprou o <strong>PoinBot Premium</strong> para este servidor.</p>
+      <p style="color: var(--muted); margin: 0 0 25px 0; font-size: 1rem; max-width: 400px; line-height: 1.5;">Este recurso de personalização de perfil é exclusivo para quem comprou o <strong>Poin Premium</strong> para este servidor.</p>
       <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
     </div>
   {% else %}
@@ -190,7 +190,7 @@
                 <p style="color: var(--muted); font-size: 0.85rem; text-align: center;">Você ainda não possui nenhuma badge.</p>
               {% else %}
                 {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
-                {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do PoinBot.', 'Dev': 'Desenvolvedor do PoinBot.', 'Apoiador': 'Vota no bot diariamente.'} %}
+                {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do Poin.', 'Dev': 'Desenvolvedor do Poin.', 'Apoiador': 'Vota no bot diariamente.'} %}
                 {% for badge in available_badges %}
                   <label class="badge-row">
                     <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" aria-describedby="err-badges" {% if badge in selected_badges %}checked{% endif %}>

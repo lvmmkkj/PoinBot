@@ -130,7 +130,7 @@ class EnvioModal(ui.Modal):
         emoji, nome, _, cor = _TIPOS[self.tipo]
         emb = embeds.base(
             f"{emoji} {nome} pela DM", self.texto.value[:1500], color=cor,
-            footer_text="🦦 PoinBot • Assistente na DM",
+            footer_text="🦦 Poin • Assistente na DM",
         )
         emb.add_field(name="Autor", value=f"{interaction.user.mention}\n`{interaction.user.id}`")
         emb.set_thumbnail(url=interaction.user.display_avatar.url)

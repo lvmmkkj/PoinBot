@@ -46,7 +46,7 @@ async def _ensure_guild(interaction: discord.Interaction) -> bool:
 
 
 async def _avisar_premium(interaction: discord.Interaction) -> None:
-    texto = "💎 Este recurso requer um servidor **PoinBot Premium** ativo."
+    texto = "💎 Este recurso requer um servidor **Poin Premium** ativo."
     if interaction.response.is_done():
         await interaction.followup.send(embed=embeds.error(texto), ephemeral=True)
     else:
@@ -1546,7 +1546,7 @@ class SettingsSlash(commands.Cog):
         emb.add_field(name="🎙️ Sistema de Voz", value=active if cfg.get("voice_enabled") else inactive, inline=True)
         emb.add_field(name="🛡️ Boosters de Cargo", value=self._fmt_boosters(cfg.get("role_boosters"), "role_id"), inline=False)
         emb.add_field(name="📝 Boosters de Canal", value=self._fmt_boosters(cfg.get("channel_boosters"), "channel_id"), inline=False)
-        emb.set_footer(text=f"PoinBot · Servidor: {guild.name}")
+        emb.set_footer(text=f"Poin · Servidor: {guild.name}")
         return emb
 
     async def create_levels_embed(self, guild: discord.Guild) -> discord.Embed:

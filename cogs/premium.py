@@ -274,7 +274,7 @@ class PremiumCommands(commands.Cog):
 
         payload = {
             "items": [{
-                "title": f"PoinBot Premium — {gname} (Vitalício)",
+                "title": f"Poin Premium — {gname} (Vitalício)",
                 "quantity": 1,
                 "unit_price": float(PREMIUM_PRICE),
                 "currency_id": "BRL",
@@ -353,7 +353,7 @@ class PremiumCommands(commands.Cog):
         qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=250x250&data={encoded}"
 
         emb = discord.Embed(
-            title="✨ PoinBot Premium",
+            title="✨ Poin Premium",
             description=(
                 f"**Servidor:** {gname}\n"
                 f"**Duração:** Vitalício\n"

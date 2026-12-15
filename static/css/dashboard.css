@@ -1,4 +1,4 @@
-/* Painel do PoinBot — layout com barra lateral + lontrinha ajudante */
+/* Painel do Poin — layout com barra lateral + lontrinha ajudante */
 .footer, .otter-deco { display: none !important; }
 #conteudo { display: flex; flex-direction: column; }
 

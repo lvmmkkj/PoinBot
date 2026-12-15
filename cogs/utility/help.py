@@ -198,7 +198,7 @@ DETALHES: dict[str, dict] = {
     },
     "denunciar": {
         "resumo": "Abre um caso no tribunal para a staff votar.",
-        "explicacao": "O caso vira um tópico no fórum configurado. Ao atingir os votos do motivo, o PoinBot aplica a punição.",
+        "explicacao": "O caso vira um tópico no fórum configurado. Ao atingir os votos do motivo, o Poin aplica a punição.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": True, "desc": "Quem está sendo denunciado."},
             {"nome": "motivo", "tipo": "Escolha", "obrigatorio": True, "desc": "Motivos definidos no painel."},

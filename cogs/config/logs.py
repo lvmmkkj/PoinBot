@@ -149,7 +149,7 @@ class LoggingCog(commands.Cog):
         emb.add_field(name="👑 Dono", value=owner_str, inline=True)
         emb.add_field(name="👥 Membros", value=f"`{guild.member_count}`", inline=True)
         emb.add_field(name="🆔 ID do Servidor", value=f"`{guild.id}`", inline=True)
-        emb.set_footer(text="PoinBot · Global Logger")
+        emb.set_footer(text="Poin · Global Logger")
         await rate_limiter.send(channel, embed=emb)
 
     @commands.Cog.listener()
@@ -208,7 +208,7 @@ class LoggingCog(commands.Cog):
 
     def _set_footer_author(
         self, embed: discord.Embed, executor,
-        fallback_text: str = "PoinBot · Logs de Auditoria",
+        fallback_text: str = "Poin · Logs de Auditoria",
     ):
         embed.timestamp = datetime.now(timezone.utc)
         if executor and getattr(executor, "user", None):
@@ -344,7 +344,7 @@ class LoggingCog(commands.Cog):
                 inline=False,
             )
 
-        self._set_footer_author(emb, entry, "PoinBot Bulk Logger")
+        self._set_footer_author(emb, entry, "Poin Bulk Logger")
         await self._enviar(guild, ["msg_bulk", "messages"], emb)
 
     @commands.Cog.listener()
@@ -375,7 +375,7 @@ class LoggingCog(commands.Cog):
         emb.add_field(name="📥 Depois", value=f"```\n{depois or '*Vazio*'}\n```", inline=False)
 
         emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Autor: {before.author.id} · PoinBot Message Logger")
+        emb.set_footer(text=f"ID do Autor: {before.author.id} · Poin Message Logger")
         await self._enviar(guild, ["msg_edit", "messages"], emb)
 
     # ═══════════════════════════════════════════════════════
@@ -393,7 +393,7 @@ class LoggingCog(commands.Cog):
             emb.add_field(
                 name="🤖 Bot", value=f"{member.mention}\n`{member.id}`", inline=True,
             )
-            self._set_footer_author(emb, entry, "PoinBot Security Logger")
+            self._set_footer_author(emb, entry, "Poin Security Logger")
             return await self._enviar(guild, ["mem_join", "members"], emb)
 
         emb = discord.Embed(title="📥 Novo Membro Entrou", color=COR_CREATE)
@@ -410,7 +410,7 @@ class LoggingCog(commands.Cog):
             name="👥 Total de Membros", value=f"`{guild.member_count}`", inline=True,
         )
         emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Membro: {member.id} · PoinBot Member Logger")
+        emb.set_footer(text=f"ID do Membro: {member.id} · Poin Member Logger")
         await self._enviar(guild, ["mem_join", "members"], emb)
 
     @commands.Cog.listener()
@@ -426,7 +426,7 @@ class LoggingCog(commands.Cog):
             )
             if entry and entry.reason:
                 emb.add_field(name="📄 Motivo", value=f"`{entry.reason}`", inline=False)
-            self._set_footer_author(emb, entry, "PoinBot Security Logger")
+            self._set_footer_author(emb, entry, "Poin Security Logger")
             return await self._enviar(guild, ["mem_leave", "members"], emb)
 
         entry = await _fetch_executor_safe(
@@ -457,7 +457,7 @@ class LoggingCog(commands.Cog):
                 inline=False,
             )
 
-        self._set_footer_author(emb, entry, "PoinBot Member Logger")
+        self._set_footer_author(emb, entry, "Poin Member Logger")
         tipos = ["mod", "mem_leave", "members"] if is_kick else ["mem_leave", "members"]
         await self._enviar(guild, tipos, emb)
 
@@ -477,7 +477,7 @@ class LoggingCog(commands.Cog):
                 value=f"`{entry.reason or 'Não especificado'}`",
                 inline=True,
             )
-        self._set_footer_author(emb, entry, "PoinBot Moderation Logger")
+        self._set_footer_author(emb, entry, "Poin Moderation Logger")
         await self._enviar(guild, ["mem_ban", "mod"], emb)
 
     @commands.Cog.listener()
@@ -496,7 +496,7 @@ class LoggingCog(commands.Cog):
                 value=f"`{entry.reason or 'Não especificado'}`",
                 inline=True,
             )
-        self._set_footer_author(emb, entry, "PoinBot Moderation Logger")
+        self._set_footer_author(emb, entry, "Poin Moderation Logger")
         await self._enviar(guild, ["mem_ban", "mod"], emb)
 
     @commands.Cog.listener()
@@ -524,7 +524,7 @@ class LoggingCog(commands.Cog):
                         value=f"`{entry.reason or 'Não especificado'}`",
                         inline=False,
                     )
-                self._set_footer_author(emb, entry, "PoinBot Moderation Logger")
+                self._set_footer_author(emb, entry, "Poin Moderation Logger")
                 await self._enviar(guild, ["timeout", "mod"], emb)
             return
 
@@ -536,7 +536,7 @@ class LoggingCog(commands.Cog):
                 value=f"{after.mention}\n`{after.id}`", inline=False,
             )
             emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {after.id} · PoinBot Boost Logger")
+            emb.set_footer(text=f"ID: {after.id} · Poin Boost Logger")
             await self._enviar(guild, ["mem_update", "members"], emb)
             return
 
@@ -548,7 +548,7 @@ class LoggingCog(commands.Cog):
                 value=f"{after.mention}\n`{after.id}`", inline=False,
             )
             emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {after.id} · PoinBot Boost Logger")
+            emb.set_footer(text=f"ID: {after.id} · Poin Boost Logger")
             await self._enviar(guild, ["mem_update", "members"], emb)
             return
 
@@ -579,7 +579,7 @@ class LoggingCog(commands.Cog):
                     value=" ".join(r.mention for r in rem),
                     inline=True,
                 )
-            self._set_footer_author(emb, entry, "PoinBot Roles Logger")
+            self._set_footer_author(emb, entry, "Poin Roles Logger")
             await self._enviar(guild, ["mem_update", "members"], emb)
             return
 
@@ -600,7 +600,7 @@ class LoggingCog(commands.Cog):
                 name="📥 Depois",
                 value=f"`{after.nick or after.name}`", inline=True,
             )
-            self._set_footer_author(emb, entry, "PoinBot Profile Logger")
+            self._set_footer_author(emb, entry, "Poin Profile Logger")
             await self._enviar(guild, ["mem_update", "members"], emb)
 
     # ═══════════════════════════════════════════════════════
@@ -615,7 +615,7 @@ class LoggingCog(commands.Cog):
         emb = discord.Embed(title="📁 Canal Criado", color=COR_CREATE)
         emb.add_field(name="📢 Canal", value=channel.mention, inline=True)
         emb.add_field(name="⚙️ Tipo", value=str(channel.type).title(), inline=True)
-        self._set_footer_author(emb, entry, "PoinBot Server Logger")
+        self._set_footer_author(emb, entry, "Poin Server Logger")
         await self._enviar(guild, ["srv_channel", "server"], emb)
 
     @commands.Cog.listener()
@@ -627,7 +627,7 @@ class LoggingCog(commands.Cog):
         emb = discord.Embed(title="🗑️ Canal Deletado", color=COR_DELETE)
         emb.add_field(name="📌 Nome", value=f"`#{channel.name}`", inline=True)
         emb.add_field(name="⚙️ Tipo", value=str(channel.type).title(), inline=True)
-        self._set_footer_author(emb, entry, "PoinBot Server Logger")
+        self._set_footer_author(emb, entry, "Poin Server Logger")
         await self._enviar(guild, ["srv_channel", "server"], emb)
 
     @commands.Cog.listener()
@@ -640,7 +640,7 @@ class LoggingCog(commands.Cog):
         emb.add_field(name="🏷️ Cargo", value=role.mention, inline=True)
         emb.add_field(name="🎨 Cor", value=str(role.color), inline=True)
         emb.add_field(name="🆔 ID", value=f"`{role.id}`", inline=True)
-        self._set_footer_author(emb, entry, "PoinBot Role Logger")
+        self._set_footer_author(emb, entry, "Poin Role Logger")
         await self._enviar(guild, ["srv_role", "server"], emb)
 
     @commands.Cog.listener()
@@ -653,7 +653,7 @@ class LoggingCog(commands.Cog):
         emb.add_field(name="📌 Nome", value=f"`{role.name}`", inline=True)
         emb.add_field(name="🎨 Cor", value=str(role.color), inline=True)
         emb.add_field(name="🆔 ID", value=f"`{role.id}`", inline=True)
-        self._set_footer_author(emb, entry, "PoinBot Role Logger")
+        self._set_footer_author(emb, entry, "Poin Role Logger")
         await self._enviar(guild, ["srv_role", "server"], emb)
 
     @commands.Cog.listener()
@@ -670,7 +670,7 @@ class LoggingCog(commands.Cog):
             )
             emb.add_field(name="📢 Canal", value=after.channel.mention, inline=True)
             emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {member.id} · PoinBot Voice Logger")
+            emb.set_footer(text=f"ID: {member.id} · Poin Voice Logger")
             await self._enviar(guild, "voice", emb)
         elif before.channel is not None and after.channel is None:
             emb = discord.Embed(title="🔇 Saiu do Canal de Voz", color=COR_DELETE)
@@ -680,7 +680,7 @@ class LoggingCog(commands.Cog):
             )
             emb.add_field(name="📢 Canal", value=before.channel.mention, inline=True)
             emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {member.id} · PoinBot Voice Logger")
+            emb.set_footer(text=f"ID: {member.id} · Poin Voice Logger")
             await self._enviar(guild, "voice", emb)
 
     @commands.Cog.listener()
@@ -696,7 +696,7 @@ class LoggingCog(commands.Cog):
         )
         emb.add_field(name="📊 Novo Nível", value=f"`{novo_nivel}`", inline=True)
         emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID: {member.id} · PoinBot Level Logger")
+        emb.set_footer(text=f"ID: {member.id} · Poin Level Logger")
         await self._enviar(guild, "leveling", emb)
 
     async def log_mod_action(
@@ -736,7 +736,7 @@ class LoggingCog(commands.Cog):
             emb.set_author(name=f"Por: {autor.name}", icon_url=autor.display_avatar.url)
 
         emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Autor: {getattr(autor, 'id', '?')} · PoinBot Mod System")
+        emb.set_footer(text=f"ID do Autor: {getattr(autor, 'id', '?')} · Poin Mod System")
         await self._enviar(guild, "mod", emb)
 
 

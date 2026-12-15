@@ -1,12 +1,12 @@
 # bot/docs_data.py
-"""Documentação oficial do PoinBot — PT-BR."""
+"""Documentação oficial do Poin — PT-BR."""
 
 DOCS_DB = {
     "inicio": {
         "title": "Documentação Oficial",
         "icon": "🦦",
         "content": """
-Bem-vindo à documentação oficial do **PoinBot**, a lontra mais inteligente e fofinha do Discord.
+Bem-vindo à documentação oficial do **Poin**, a lontra mais inteligente e fofinha do Discord.
 
 O Poin foi desenvolvido para transformar a sua comunidade em um ambiente altamente engajado, contando com um sistema robusto de níveis, economia dinâmica, rastreamento de voz, AutoMod inteligente e ferramentas administrativas modernas.
 
@@ -14,7 +14,7 @@ O Poin foi desenvolvido para transformar a sua comunidade em um ambiente altamen
 
 Se você acabou de adicionar o bot, siga estes passos para configurar tudo em menos de 2 minutos:
 
-1. **Adicione o bot:** Certifique-se de que o cargo do **PoinBot** está no topo da hierarquia do seu servidor.
+1. **Adicione o bot:** Certifique-se de que o cargo do **Poin** está no topo da hierarquia do seu servidor.
 2. **Configure os Logs:** Use o comando `/logs` para criar canais de auditoria (moderação, mensagens, membros).
 3. **Painel de Controle:** Use `/painel` no Discord ou acesse o novo **Dashboard Web** no nosso site para ajustar XP, economia, AutoMod e muito mais.
 
@@ -136,7 +136,7 @@ Punições aplicadas a vários usuários de uma só vez (requer IDs separados po
 Denúncias decididas no voto pela staff. Configure em **Painel → Tribunal**.
 
 - **/denunciar** `membro:` `motivo:` `provas:` `detalhes:` — Abre um tópico no fórum para a staff votar em Punir ou Absolver.
-- Ao atingir os votos do motivo, o PoinBot aplica a punição e fecha o tópico. Sem decisão no prazo, o caso expira.
+- Ao atingir os votos do motivo, o Poin aplica a punição e fecha o tópico. Sem decisão no prazo, o caso expira.
 - Com o tribunal ativo, `/banir`, `/expulsar`, `/silenciar`, `/advertir` e `/massa` ficam liberados só para cargos superiores.
 
 ---
@@ -207,7 +207,7 @@ O servidor pode publicar a economia em `poin.yngs.dev/servidor/<id>/economia`, c
         "title": "Níveis, XP & Perfil",
         "icon": "📊",
         "content": """
-O coração do PoinBot. Recompense seus membros por participarem ativamente do servidor.
+O coração do Poin. Recompense seus membros por participarem ativamente do servidor.
 
 ### /perfil ver
 Mostra o perfil completo de um membro em formato de embed (nível, XP, ranking, badges).
@@ -268,7 +268,7 @@ Compartilhe seu perfil com o mundo! Através do **Dashboard Web**, você pode ge
         "title": "Configurações & Web",
         "icon": "⚙️",
         "content": """
-Aqui você encontra como configurar todos os recursos do **PoinBot**.
+Aqui você encontra como configurar todos os recursos do **Poin**.
 
 ### 🎛️ Dashboard Web
 A forma mais moderna e visual de configurar o bot! Acesse o site para gerenciar seus servidores. Pelo Dashboard, você pode:
@@ -341,7 +341,7 @@ Mostra o avatar de um usuário em alta resolução (1024x1024) com link de downl
 Mostra detalhes e link de download de um emoji customizado.
 
 ### /info suporte e /info convite
-Receba o link do servidor oficial de suporte ou o link para adicionar o PoinBot em outros servidores.
+Receba o link do servidor oficial de suporte ou o link para adicionar o Poin em outros servidores.
 
 ### /info votar
 Recebe o link para votar no bot no top.gg e ganhar recompensas.

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% set otter_emoji = "sleep" %}
-{% block title %}FAQ — PoinBot{% endblock %}
+{% block title %}FAQ — Poin{% endblock %}
 {% block content %}
 {% from "_ui.html" import page_hero %}
-{% call page_hero('circle-help', 'Ajuda', 'Perguntas frequentes', 'Respostas rápidas sobre como o PoinBot funciona. Não achou o que procurava? Chame a gente no suporte.', 'sleep') %}
+{% call page_hero('circle-help', 'Ajuda', 'Perguntas frequentes', 'Respostas rápidas sobre como o Poin funciona. Não achou o que procurava? Chame a gente no suporte.', 'sleep') %}
   <a href="{{ discord_invite }}" target="_blank" rel="noopener" class="btn btn-primary"><i data-lucide="life-buoy"></i> Servidor de suporte</a>
   <a href="/docs" class="btn btn-ghost"><i data-lucide="book-open"></i> Documentação</a>
 {% endcall %}
@@ -11,7 +11,7 @@
 <section class="page-body">
   <div class="wrap wrap--sm">
     {% set faqs = [
-      ('Como adiciono o bot?', 'Clique em **Adicionar ao Discord** na página inicial, mantenha as permissões pedidas e deixe o cargo do PoinBot acima dos cargos que ele vai gerenciar.'),
+      ('Como adiciono o bot?', 'Clique em **Adicionar ao Discord** na página inicial, mantenha as permissões pedidas e deixe o cargo do Poin acima dos cargos que ele vai gerenciar.'),
       ('Como configuro o bot?', 'Use `/setup` para a configuração básica guiada ou `/painel` no Discord. Pelo site, o **Painel** permite ajustar XP, logs, AutoMod, economia e mais.'),
       ('O bot não está dando XP', 'Veja se o canal ou o cargo do membro não está na lista negra (`/listanegra`) e se o cooldown do servidor não está alto demais.'),
       ('Como vejo minhas conquistas?', 'Use `/conquistas` (ou o botão **Conquistas** no `/perfil ver`). Elas são ganhas sozinhas por nível, mensagens, horas em call, sequência de dias e vitórias nos mini-games `/jogo`.'),

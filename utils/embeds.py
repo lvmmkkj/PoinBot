@@ -1,4 +1,4 @@
-"""Builders de embed — visual limpo e fofo do PoinBot."""
+"""Builders de embed — visual limpo e fofo do Poin."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -16,7 +16,7 @@ PREMIUM = 0xEB459E    # Rosa
 HONEY = 0xFEE75C      # Dourado
 PRIMARY = 0xF08742    # Laranja Poin (Cor da marca)
 
-DEFAULT_FOOTER = "🦦 PoinBot • A lontra mais fofa do Discord"
+DEFAULT_FOOTER = "🦦 Poin • A lontra mais fofa do Discord"
 
 
 def _safe_color(color: int | None) -> int:
@@ -34,7 +34,7 @@ def base(
     color: int = PRIMARY,
     footer_text: str | None = None,
 ) -> discord.Embed:
-    """Embed padrão do PoinBot (com footer fofo)."""
+    """Embed padrão do Poin (com footer fofo)."""
     emb = discord.Embed(
         title=title or None,
         description=description or None,
