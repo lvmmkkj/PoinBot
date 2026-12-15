@@ -177,15 +177,19 @@
                 <span class="form-label">Modelo</span>
                 <select name="announce_type" id="preview-style-input" onchange="updatePreview()" class="input-dark">
                   <option value="embed" {% if settings.get('announce_type') == 'embed' %}selected{% endif %}>Embed Normal</option>
+                  <option value="modern" {% if settings.get('announce_type') == 'modern' %}selected{% endif %}>Moderno (V2)</option>
                   <option value="text" {% if settings.get('announce_type') == 'text' %}selected{% endif %}>Texto Puro</option>
                 </select>
               </div>
               <div>
                 <span class="form-label">Canal de Envio</span>
                 <select name="announce_channel" class="input-dark">
-                  <option value="">Canal Atual</option>
+                  {% set _modo = settings.get('announce_mode') or 'atual' %}
+                  <option value="" {% if _modo == 'atual' %}selected{% endif %}>Canal Atual</option>
+                  <option value="__dm__" {% if _modo == 'dm' %}selected{% endif %}>Mensagem Direta (DM)</option>
+                  <option value="__off__" {% if _modo in ('off', 'desativado') %}selected{% endif %}>Desativado</option>
                   {% for c in text_channels %}
-                    <option value="{{ c.id }}" {% if settings.get('announce_channel') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
+                    <option value="{{ c.id }}" {% if _modo == 'canal' and settings.get('announce_channel') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -225,6 +229,7 @@
                   <i data-lucide="chevron-down" style="width: 16px; color: var(--primary);"></i>
                 </div>
 
+                <div id="modern-adv-note" style="display: none; font-size: 0.75rem; color: var(--muted); margin-bottom: 10px;">No estilo Moderno (V2) só são usados título, descrição, cor e imagem grande.</div>
                 <div id="advanced-body" style="display: none;">
                   <div class="form-grid-2" style="margin-bottom: 15px;">
                     <div>
@@ -268,7 +273,8 @@
                         <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" value="{{ field.name or '' }}" onkeyup="updatePreview()">
                         <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" value="{{ field.value or '' }}" onkeyup="updatePreview()">
                         <div style="display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted); cursor: pointer; padding-top: 8px;">
-                          <input type="checkbox" name="field_inline[]" value="true" {% if field.inline %}checked{% endif %} onchange="updatePreview()"> Inline
+                          <input type="hidden" name="field_inline[]" value="{{ 'true' if field.inline else 'false' }}">
+                          <input type="checkbox" {% if field.inline %}checked{% endif %} onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; updatePreview()"> Inline
                         </div>
                         <button type="button" class="btn-remove" onclick="this.parentElement.remove(); updatePreview();"><i data-lucide="trash-2" style="width: 16px;"></i></button>
                       </div>
@@ -282,7 +288,7 @@
             <!-- CAMPO DE TEXTO PURO -->
             <div id="text-form-container" style="display: none;">
               <span class="form-label">Mensagem de Texto</span>
-              <textarea id="preview-text-input" rows="3" class="input-dark" style="resize: vertical; line-height: 1.5;" onkeyup="updatePreview()">{{ settings.get('announce_message') or 'Parabéns {mention}, você chegou ao nível {level}!' }}</textarea>
+              <textarea name="announce_message_text" id="preview-text-input" rows="3" class="input-dark" style="resize: vertical; line-height: 1.5;" onkeyup="updatePreview()">{{ settings.get('announce_message') or 'Parabéns {mention}, você chegou ao nível {level}!' }}</textarea>
             </div>
 
             <!-- VARIÁVEIS (Ficam fora de tudo, sempre visíveis) -->
@@ -396,7 +402,7 @@
 
   function insertVar(varName) {
     const style = document.getElementById('preview-style-input').value;
-    const activeInput = style === 'embed'
+    const activeInput = style !== 'text'
       ? document.getElementById('preview-msg-input')
       : document.getElementById('preview-text-input');
 
@@ -422,7 +428,8 @@
       <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" onkeyup="updatePreview()">
       <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" onkeyup="updatePreview()">
       <div style="display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted); cursor: pointer; padding-top: 8px;">
-        <input type="checkbox" name="field_inline[]" value="true" onchange="updatePreview()"> Inline
+        <input type="hidden" name="field_inline[]" value="false">
+        <input type="checkbox" onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; updatePreview()"> Inline
       </div>
       <button type="button" class="btn-remove" onclick="this.parentElement.remove(); updatePreview();"><i data-lucide="trash-2" style="width: 16px;"></i></button>
     `;
@@ -459,7 +466,9 @@
 
     syncMessages();
 
-    embedForm.style.display = style === 'embed' ? 'block' : 'none';
+    embedForm.style.display = style !== 'text' ? 'block' : 'none';
+    const advNote = document.getElementById('modern-adv-note');
+    if (advNote) advNote.style.display = style === 'modern' ? 'block' : 'none';
     textForm.style.display = style === 'text' ? 'block' : 'none';
 
     if (style === 'text') {

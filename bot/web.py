@@ -1343,7 +1343,17 @@ def dashboard_levels(guild_id: str):
         try:
             if form_type == "general":
                 announce_type = (request.form.get("announce_type") or "embed").lower()
+                if announce_type not in ("embed", "modern", "text"):
+                    announce_type = "embed"
                 announce_channel = (request.form.get("announce_channel") or "").strip() or None
+                if announce_channel == "__dm__":
+                    announce_mode, announce_channel = "dm", None
+                elif announce_channel == "__off__":
+                    announce_mode, announce_channel = "off", None
+                elif announce_channel and announce_channel.isdigit():
+                    announce_mode = "canal"
+                else:
+                    announce_mode, announce_channel = "atual", None
 
                 if announce_type == "text":
                     announce_message = (request.form.get("announce_message_text") or "").strip() or None
@@ -1360,7 +1370,7 @@ def dashboard_levels(guild_id: str):
                         fields.append({
                             "name": field_names[i].strip(),
                             "value": field_values[i].strip() if i < len(field_values) else "",
-                            "inline": True if i < len(field_inlines) and field_inlines[i] == "true" else False
+                            "inline": i < len(field_inlines) and field_inlines[i] == "true",
                         })
 
                 payload = {
@@ -1371,7 +1381,7 @@ def dashboard_levels(guild_id: str):
                     "join_role_id": request.form.get("join_role_id") or None,
                     "announce_type": announce_type,
                     "announce_channel": announce_channel,
-                    "announce_mode": "canal" if announce_channel else "atual",
+                    "announce_mode": announce_mode,
                     "announce_message": announce_message,
                     "announce_title": (request.form.get("announce_title") or "🎉 Level Up!"),
                     "announce_color": _safe_hex_color(request.form.get("announce_color"), "#F08742"),
