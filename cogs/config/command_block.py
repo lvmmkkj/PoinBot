@@ -165,14 +165,10 @@ class AddComandoModal(ui.Modal):
         res = f"✅ **{len(adicionados)}** comando(s) {verbo} para {self.alvo.mention}."
         if invalidos:
             res += f"\n❌ Ignorados: {', '.join(f'`{c}`' for c in invalidos)}"
-        await interaction.response.send_message(embed=embeds.success(res), ephemeral=True)
-
+        # O painel é efêmero: só dá para atualizá-lo respondendo à própria interação.
         view = PainelAlvo(self.cog, interaction.user.id, self.alvo)
-        try:
-            if interaction.message:
-                await interaction.message.edit(embed=await view.preparar(), view=view)
-        except discord.HTTPException:
-            pass
+        await interaction.response.edit_message(embed=await view.preparar(), view=view)
+        await interaction.followup.send(embed=embeds.success(res), ephemeral=True)
 
 
 # ═══════════════════════════════════════════════════════════

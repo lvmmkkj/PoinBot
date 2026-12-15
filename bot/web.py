@@ -1762,6 +1762,23 @@ def dashboard_travas(guild_id: str):
             canais_ok = {str(c.id) for c in guild_obj.channels} if guild_obj else set()
             cargos_ok = {str(r.id) for r in guild_obj.roles if not r.managed} if guild_obj else set()
             blocked, wl, regras = {}, {}, {}
+
+            # Mesmas regras do /travas: quem não é admin só mexe em cargos abaixo
+            # do seu (e sem Administrador) e não muda o bypass dos admins.
+            uid = int((session.get("discord_user") or {}).get("id") or 0)
+            membro = guild_obj.get_member(uid) if guild_obj else None
+            eh_admin = bool(membro and (membro.guild_permissions.administrator or membro.id == guild_obj.owner_id))
+            antes = _get_settings_cached(guild_id)
+            regras_antes = regras_cargos(antes)
+
+            def _protegido(rid: str) -> bool:
+                if eh_admin:
+                    return False
+                role = guild_obj.get_role(int(rid)) if guild_obj and rid.isdigit() else None
+                if role is None or role.is_default():
+                    return False
+                return membro is None or role.permissions.administrator or role >= membro.top_role
+
             for item in (dados.get("canais") or [])[:200]:
                 cid, modo = str(item.get("id") or ""), item.get("mode")
                 if cid not in canais_ok or modo not in MODOS:
@@ -1773,19 +1790,35 @@ def dashboard_travas(guild_id: str):
                     blocked[cid] = cmds
             for item in (dados.get("cargos") or [])[:200]:
                 rid, modo = str(item.get("id") or ""), item.get("mode")
-                if rid not in cargos_ok or modo not in MODOS:
+                if rid not in cargos_ok or modo not in MODOS or _protegido(rid):
                     continue
                 cmds, _ = normalizar_cmds(item.get("commands") or [], permitir_asterisco=modo == "blacklist")
                 if cmds or modo == "whitelist":
                     regras[rid] = {"mode": modo, "commands": cmds}
+            for rid, regra in regras_antes.items():
+                if _protegido(rid):
+                    regras[rid] = regra
+            ignore_admins = bool(dados.get("ignore_admins", True)) if eh_admin \
+                else antes.get("cmd_block_ignore_admins", True) is not False
             bot.supabase.table("guild_settings").upsert({
                 "guild_id": guild_id,
                 "blocked_commands": blocked,
                 "whitelisted_channels": wl,
                 "role_command_rules": regras,
-                "cmd_block_ignore_admins": bool(dados.get("ignore_admins", True)),
+                "cmd_block_ignore_admins": ignore_admins,
             }, on_conflict="guild_id").execute()
             flash("Travas salvas.", "success")
+            enviados = {str(i.get("id") or ""): {"mode": i.get("mode"), "commands": sorted(i.get("commands") or [])}
+                         for i in (dados.get("cargos") or [])}
+            mexeu = any(
+                _protegido(rid) and enviados.get(rid) != (
+                    {"mode": regras_antes[rid]["mode"], "commands": sorted(regras_antes[rid]["commands"])}
+                    if rid in regras_antes else None)
+                for rid in set(enviados) | set(regras_antes)
+            ) or (not eh_admin and bool(dados.get("ignore_admins", True)) != ignore_admins)
+            if mexeu:
+                flash("Cargos iguais ou acima do seu (ou com Administrador) e o bypass dos admins "
+                      "só podem ser alterados por administradores.", "error")
         except Exception as e:
             logger.exception("[Dashboard/travas] guild=%s: %s", guild_id, e)
             flash("Não foi possível salvar as travas.", "error")

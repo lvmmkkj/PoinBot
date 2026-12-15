@@ -42,6 +42,9 @@ class Conquistas(commands.Cog):
         self.db = bot.db
         self._cache: dict[tuple[str, str], set[str]] = {}
         self._ultimo_scan = datetime.now(timezone.utc) - timedelta(minutes=15)
+        # Quem ficou em call desde o último scan. O tempo de call não mexe no
+        # updated_at de user_levels, então o scan por data não pegava esse pessoal.
+        self._em_call: dict[str, set[str]] = {}
         self.scan_loop.start()
 
     async def cog_load(self):
@@ -118,21 +121,39 @@ class Conquistas(commands.Cog):
         except Exception as e:
             logger.warning("[conquistas] minigame user=%s: %s", membro.id, e)
 
+    @commands.Cog.listener()
+    async def on_poin_voice_tick(self, rows: list[dict], members_map: dict):
+        for row in rows:
+            self._em_call.setdefault(str(row["guild_id"]), set()).add(str(row["user_id"]))
+
     @tasks.loop(minutes=10)
     async def scan_loop(self):
-        """Pega quem ganhou XP de call (ou qualquer XP) desde o último scan."""
+        """Confere conquistas de quem teve XP (por data) ou ficou em call desde o último scan."""
         desde = self._ultimo_scan.isoformat()
         self._ultimo_scan = datetime.now(timezone.utc)
+        em_call, self._em_call = self._em_call, {}
+        campos = "guild_id,user_id,level,message_count,voice_seconds,streak"
+        linhas: dict[tuple[str, str], dict] = {}
         try:
             res = await self.db._run(
-                lambda: self.bot.supabase.table("user_levels")
-                .select("guild_id,user_id,level,message_count,voice_seconds,streak")
-                .gt("updated_at", desde).limit(2000).execute()
+                lambda: self.bot.supabase.table("user_levels").select(campos)
+                .gt("updated_at", desde).order("updated_at").limit(2000).execute()
             )
+            for row in res.data or []:
+                linhas[(str(row["guild_id"]), str(row["user_id"]))] = row
+            for gid, uids in em_call.items():
+                lista = sorted(uids)
+                for i in range(0, len(lista), 200):
+                    parte = lista[i:i + 200]
+                    res = await self.db._run(
+                        lambda g=gid, u=parte: self.bot.supabase.table("user_levels").select(campos)
+                        .eq("guild_id", g).in_("user_id", u).execute()
+                    )
+                    for row in res.data or []:
+                        linhas[(str(row["guild_id"]), str(row["user_id"]))] = row
         except Exception as e:
             logger.warning("[conquistas] scan: %s", e)
-            return
-        for row in res.data or []:
+        for row in linhas.values():
             try:
                 await self.verificar(row["guild_id"], row["user_id"], row)
             except Exception as e:

@@ -67,10 +67,9 @@ class LogsChannelSelect(discord.ui.ChannelSelect):
         )
 
     async def callback(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
         cog: "LogsPanelCog | None" = interaction.client.get_cog("LogsPanelCog")  # type: ignore[assignment]
         if not cog or not interaction.guild:
-            return await interaction.followup.send(
+            return await interaction.response.send_message(
                 embed=embeds.error("Erro: contexto inválido."),
                 ephemeral=True,
             )
@@ -84,7 +83,7 @@ class LogsChannelSelect(discord.ui.ChannelSelect):
                 channel = None
 
         if channel is None:
-            return await interaction.followup.send(
+            return await interaction.response.send_message(
                 embed=embeds.error("Não foi possível acessar o canal selecionado."),
                 ephemeral=True,
             )
@@ -93,7 +92,7 @@ class LogsChannelSelect(discord.ui.ChannelSelect):
         if me is not None and hasattr(channel, "permissions_for"):
             perms = channel.permissions_for(me)
             if not perms.view_channel or not perms.send_messages:
-                return await interaction.followup.send(
+                return await interaction.response.send_message(
                     embed=embeds.warn(
                         f"O bot precisa das permissões **Ver Canal** e **Enviar Mensagens** em <#{channel.id}>."
                     ),
@@ -111,9 +110,7 @@ class LogsChannelSelect(discord.ui.ChannelSelect):
         await cog.db.upsert_guild_settings(gid, {"log_channels": logs})
 
         texto = f"Canal de logs de **{self.cat_label}** configurado para <#{channel.id}>."
-        await interaction.followup.send(embed=embeds.success(texto), ephemeral=True)
-
-        await cog.refresh_panel_message(self.panel_message, interaction.guild, self.lang)
+        await cog.voltar_ao_painel(interaction, self.lang, aviso=texto)
 
 
 class DisableCategoryButton(discord.ui.Button):
@@ -135,10 +132,9 @@ class DisableCategoryButton(discord.ui.Button):
         self.lang = lang
 
     async def callback(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
         cog: "LogsPanelCog | None" = interaction.client.get_cog("LogsPanelCog")  # type: ignore[assignment]
         if not cog or not interaction.guild:
-            return await interaction.followup.send(
+            return await interaction.response.send_message(
                 embed=embeds.error("Erro: contexto inválido."),
                 ephemeral=True,
             )
@@ -152,12 +148,18 @@ class DisableCategoryButton(discord.ui.Button):
             logs.pop(k, None)
 
         await cog.db.upsert_guild_settings(gid, {"log_channels": logs})
-        await interaction.followup.send(
-            embed=embeds.success(f"Os logs de **{self.cat_label}** foram desativados."),
-            ephemeral=True,
-        )
+        await cog.voltar_ao_painel(interaction, self.lang, aviso=f"Os logs de **{self.cat_label}** foram desativados.")
 
-        await cog.refresh_panel_message(self.panel_message, interaction.guild, self.lang)
+
+class VoltarPainelButton(discord.ui.Button):
+    def __init__(self, lang=None):
+        super().__init__(label="Voltar", emoji="◀️", style=discord.ButtonStyle.secondary)
+        self.lang = lang
+
+    async def callback(self, interaction: discord.Interaction):
+        cog: "LogsPanelCog | None" = interaction.client.get_cog("LogsPanelCog")  # type: ignore[assignment]
+        if cog and interaction.guild:
+            await cog.voltar_ao_painel(interaction, self.lang)
 
 
 class LogsChannelPickerView(discord.ui.View):
@@ -187,6 +189,7 @@ class LogsChannelPickerView(discord.ui.View):
                 lang=lang,
             )
         )
+        self.add_item(VoltarPainelButton(lang))
 
 
 class LogsConfigButton(discord.ui.Button):
@@ -223,14 +226,15 @@ class LogsConfigButton(discord.ui.Button):
             panel_message=interaction.message,
             lang=self.lang,
         )
-        await interaction.response.send_message(
+        # Abre o seletor na própria mensagem do painel (ela é efêmera e só
+        # pode ser editada respondendo à interação).
+        await interaction.response.edit_message(
             embed=embeds.info(
                 f"Selecione ou digite o nome do canal para **{self.label_text}**.\n"
                 f"Canal atual: {atual_info}",
                 title="📋 Configuração de Canal",
             ),
             view=view_temp,
-            ephemeral=True,
         )
 
 
@@ -291,6 +295,15 @@ class LogsPanelCog(commands.Cog):
         emb.add_field(name=labels["leveling"], value=_fmt(_get_current_category_channel(logs, "leveling")), inline=True)
         emb.add_field(name=labels["voice"], value=_fmt(_get_current_category_channel(logs, "voice")), inline=True)
         return emb
+
+    async def voltar_ao_painel(self, interaction: discord.Interaction, lang=None, aviso: str | None = None) -> None:
+        """Mostra o painel atualizado na mesma mensagem (e o aviso, se houver)."""
+        cfg = await self.db.get_guild_settings(str(interaction.guild.id))
+        logs = cfg.get("log_channels") or {}
+        emb = await self.build_embed(interaction.guild, logs=logs, lang=lang)
+        if aviso:
+            emb.description = f"✅ {aviso}\n\n{emb.description}"
+        await interaction.response.edit_message(embed=emb, view=LogsPanelView(interaction.guild, logs=logs, lang=lang))
 
     async def refresh_panel_message(
         self,

@@ -1,5 +1,6 @@
 """Mini-games que dão XP: quiz, forca e adivinhação."""
 import asyncio
+import time
 import logging
 import random
 import unicodedata
@@ -13,6 +14,8 @@ from utils import embeds
 logger = logging.getLogger(__name__)
 
 XP_QUIZ, XP_FORCA, XP_ADIVINHA = 25, 40, 30
+# O token da interação vale 15 min; o jogo acaba antes disso.
+DURACAO_MAX = 14 * 60
 
 PERGUNTAS = [
     ("Qual é o maior planeta do Sistema Solar?", "Júpiter", ["Saturno", "Netuno", "Terra"]),
@@ -42,7 +45,7 @@ PERGUNTAS = [
     ("Qual é o rio mais extenso do Brasil?", "Amazonas", ["São Francisco", "Paraná", "Tocantins"]),
     ("Quem escreveu 'Dom Casmurro'?", "Machado de Assis", ["José de Alencar", "Clarice Lispector", "Jorge Amado"]),
     ("Qual é a raiz quadrada de 144?", "12", ["14", "11", "16"]),
-    ("Que empresa criou o Discord?", "Discord Inc.", ["Microsoft", "Meta", "Valve"]),
+    ("Em que ano o Discord foi lançado?", "2015", ["2012", "2017", "2010"]),
     ("Qual é o elemento mais abundante no universo?", "Hidrogênio", ["Oxigênio", "Hélio", "Carbono"]),
     ("Quantos continentes existem (modelo mais usado no Brasil)?", "6", ["5", "7", "4"]),
 ]
@@ -103,9 +106,26 @@ class MiniGames(commands.Cog):
         self.db = bot.db
         self._jogando: set[tuple[int, int]] = set()  # (canal, user)
 
+    async def _sem_xp(self, interaction: discord.Interaction) -> bool:
+        """Respeita a lista negra de XP (canais e cargos sem XP)."""
+        try:
+            config = await self.db.get_guild_settings(str(interaction.guild_id))
+        except Exception:
+            return False
+        canais = {str(interaction.channel_id)}
+        parent_id = getattr(interaction.channel, "parent_id", None)
+        if parent_id:
+            canais.add(str(parent_id))
+        if canais & {str(c) for c in (config.get("blacklisted_text_channels") or [])}:
+            return True
+        cargos = {str(r.id) for r in getattr(interaction.user, "roles", [])}
+        return bool(cargos & {str(r) for r in (config.get("blacklisted_roles") or [])})
+
     async def _premiar(self, interaction: discord.Interaction, xp: int) -> str:
         """Dá XP, registra vitória e dispara level up / conquistas."""
         gid, uid = str(interaction.guild_id), str(interaction.user.id)
+        if await self._sem_xp(interaction):
+            return "\n-# Sem XP: este canal ou seu cargo não ganha XP neste servidor."
         try:
             result = await self.db.increment_xp(gid, uid, exp=xp, weekly_exp=xp)
         except Exception as e:
@@ -198,8 +218,9 @@ class MiniGames(commands.Cog):
                 )
 
             await interaction.response.send_message(embed=embeds.info(tela(), title="🪢 Forca"))
+            fim_em = time.monotonic() + DURACAO_MAX
             while len(erradas) < 6:
-                m = await self._esperar_msg(interaction, 90)
+                m = await self._esperar_msg(interaction, min(90, max(1, fim_em - time.monotonic())))
                 if m is None or m.content.strip().lower() == "sair":
                     fim = "⏰ Tempo esgotado!" if m is None else "🏳️ Você desistiu."
                     return await interaction.followup.send(embed=embeds.error(f"{fim} A palavra era **{palavra.upper()}**.", title="🪢 Forca"))
@@ -240,12 +261,13 @@ class MiniGames(commands.Cog):
                 "Pensei em um número de **1 a 100**. Você tem **7 tentativas**.\nDigite no chat!",
                 title="🔢 Adivinhação",
             ))
+            fim_em = time.monotonic() + DURACAO_MAX
             for restante in range(7, 0, -1):
                 while True:
-                    m = await self._esperar_msg(interaction, 60)
+                    m = await self._esperar_msg(interaction, min(60, max(1, fim_em - time.monotonic())))
                     if m is None:
                         return await interaction.followup.send(embed=embeds.error(f"⏰ Tempo esgotado! Era **{alvo}**.", title="🔢 Adivinhação"))
-                    if m.content.strip().isdigit():
+                    if m.content.strip().isdecimal() and len(m.content.strip()) <= 3:
                         palpite = int(m.content.strip())
                         break
                 if palpite == alvo:

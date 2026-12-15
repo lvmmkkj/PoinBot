@@ -23,7 +23,7 @@ def _slug_id(texto: str) -> str:
 
 
 class ForumSelectView(ui.View):
-    def __init__(self, cog: "TribunalPanelCog", panel_message: discord.Message | None):
+    def __init__(self, cog: "TribunalPanelCog", panel_message: "discord.Interaction | None"):
         super().__init__(timeout=120)
         self.cog = cog
         self.panel_message = panel_message
@@ -60,7 +60,7 @@ class RolesSelectView(ui.View):
         cog: "TribunalPanelCog",
         campo: str,
         placeholder: str,
-        panel_message: discord.Message | None,
+        panel_message: "discord.Interaction | None",
     ):
         super().__init__(timeout=120)
         self.cog = cog
@@ -107,7 +107,7 @@ class VoteHoursModal(ui.Modal, title="Prazo de Votação do Tribunal"):
         self,
         cog: "TribunalPanelCog",
         atual: int,
-        panel_message: discord.Message | None,
+        panel_message: "discord.Interaction | None",
     ):
         super().__init__()
         self.cog = cog
@@ -169,7 +169,7 @@ class AddReasonModal(ui.Modal, title="Adicionar Motivo de Denúncia"):
         required=True,
     )
 
-    def __init__(self, cog: "TribunalPanelCog", panel_message: discord.Message | None):
+    def __init__(self, cog: "TribunalPanelCog", panel_message: "discord.Interaction | None"):
         super().__init__()
         self.cog = cog
         self.panel_message = panel_message
@@ -238,7 +238,7 @@ class RemoveReasonView(ui.View):
         self,
         cog: "TribunalPanelCog",
         reasons: list[dict],
-        panel_message: discord.Message | None,
+        panel_message: "discord.Interaction | None",
     ):
         super().__init__(timeout=120)
         self.cog = cog
@@ -280,11 +280,23 @@ class RemoveReasonView(ui.View):
         await self.cog.refresh_panel(self.panel_message, interaction.guild)
 
 
+def _pode_configurar(member) -> bool:
+    """O tribunal fiscaliza a staff: só quem gerencia o servidor configura."""
+    return isinstance(member, discord.Member) and (
+        member.id == member.guild.owner_id
+        or member.guild_permissions.administrator
+        or member.guild_permissions.manage_guild
+    )
+
+
 class TribunalPanelView(ui.View):
-    def __init__(self, cog: "TribunalPanelCog", cfg: dict):
-        super().__init__(timeout=180)
+    def __init__(self, cog: "TribunalPanelCog", cfg: dict, origem: discord.Interaction):
+        super().__init__(timeout=600)
         self.cog = cog
         self.cfg = cfg
+        # Interação do /tribunal: o painel é efêmero e só pode ser editado
+        # pelo token dela (vale 15 min).
+        self.origem = origem
 
         toggle_btn = ui.Button(
             label="Desativar Tribunal" if cfg["enabled"] else "Ativar Tribunal",
@@ -340,24 +352,24 @@ class TribunalPanelView(ui.View):
             embed=embeds.success(f"Tribunal **{estado}** com sucesso."),
             ephemeral=True,
         )
-        await self.cog.refresh_panel(interaction.message, interaction.guild)
+        await self.cog.refresh_panel(self.origem, interaction.guild)
 
     async def _set_forum(self, interaction: discord.Interaction):
         await interaction.response.send_message(
             embed=embeds.info("Escolha o canal de fórum onde os casos serão abertos:", title="📌 Fórum do Tribunal"),
-            view=ForumSelectView(self.cog, interaction.message),
+            view=ForumSelectView(self.cog, self.origem),
             ephemeral=True,
         )
 
     async def _set_prazo(self, interaction: discord.Interaction):
         await interaction.response.send_modal(
-            VoteHoursModal(self.cog, int(self.cfg.get("vote_hours") or 24), interaction.message)
+            VoteHoursModal(self.cog, int(self.cfg.get("vote_hours") or 24), self.origem)
         )
 
     async def _set_staff(self, interaction: discord.Interaction):
         await interaction.response.send_message(
             embed=embeds.info("Selecione os cargos que podem abrir denúncias e votar:", title="🛡️ Cargos da Staff"),
-            view=RolesSelectView(self.cog, "staff_role_ids", "Selecione cargos da staff...", interaction.message),
+            view=RolesSelectView(self.cog, "staff_role_ids", "Selecione cargos da staff...", self.origem),
             ephemeral=True,
         )
 
@@ -368,13 +380,13 @@ class TribunalPanelView(ui.View):
                 title="👑 Cargos Superiores",
             ),
             view=RolesSelectView(
-                self.cog, "superior_role_ids", "Selecione cargos superiores...", interaction.message
+                self.cog, "superior_role_ids", "Selecione cargos superiores...", self.origem
             ),
             ephemeral=True,
         )
 
     async def _add_reason(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(AddReasonModal(self.cog, interaction.message))
+        await interaction.response.send_modal(AddReasonModal(self.cog, self.origem))
 
     async def _rem_reason(self, interaction: discord.Interaction):
         if not interaction.guild:
@@ -383,7 +395,7 @@ class TribunalPanelView(ui.View):
         cfg = config_tribunal(settings)
         await interaction.response.send_message(
             embed=embeds.info("Selecione o motivo que deseja remover:", title="➖ Remover Motivo"),
-            view=RemoveReasonView(self.cog, cfg["reasons"], interaction.message),
+            view=RemoveReasonView(self.cog, cfg["reasons"], self.origem),
             ephemeral=True,
         )
 
@@ -401,7 +413,7 @@ class TribunalPanelView(ui.View):
             embed=embeds.success("Motivos restaurados para o padrão."),
             ephemeral=True,
         )
-        await self.cog.refresh_panel(interaction.message, interaction.guild)
+        await self.cog.refresh_panel(self.origem, interaction.guild)
 
 
 class TribunalPanelCog(commands.Cog):
@@ -443,13 +455,14 @@ class TribunalPanelCog(commands.Cog):
         emb.set_footer(text="yngs inc · PoinBot Tribunal")
         return emb
 
-    async def refresh_panel(self, message: discord.Message | None, guild: discord.Guild) -> None:
-        if not message:
+    async def refresh_panel(self, origem: discord.Interaction | None, guild: discord.Guild) -> None:
+        if not origem:
             return
         try:
             settings = await self.db.get_guild_settings(str(guild.id))
             cfg = config_tribunal(settings)
-            await message.edit(embed=await self.build_embed(guild, cfg), view=TribunalPanelView(self, cfg))
+            await origem.edit_original_response(
+                embed=await self.build_embed(guild, cfg), view=TribunalPanelView(self, cfg, origem))
         except Exception as e:
             logger.exception("[tribunal_panel] falha ao atualizar painel guild=%s: %s", guild.id, e)
 
@@ -469,10 +482,17 @@ class TribunalPanelCog(commands.Cog):
                 ephemeral=True,
             )
 
+        if not _pode_configurar(interaction.user):
+            return await interaction.response.send_message(
+                embed=embeds.error(
+                    "O tribunal fiscaliza a própria staff, então só quem tem **Administrador** "
+                    "ou **Gerenciar Servidor** pode configurá-lo."),
+                ephemeral=True,
+            )
         settings = await self.db.get_guild_settings(str(interaction.guild.id))
         cfg = config_tribunal(settings)
         emb = await self.build_embed(interaction.guild, cfg)
-        view = TribunalPanelView(self, cfg)
+        view = TribunalPanelView(self, cfg, interaction)
         await interaction.response.send_message(embed=emb, view=view, ephemeral=True)
 
     async def cog_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
