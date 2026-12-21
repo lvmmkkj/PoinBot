@@ -165,6 +165,9 @@ Resgata a recompensa diária. Quem resgata vários dias seguidos ganha um bônus
 ### /trabalhar
 Trabalha e ganha um valor sorteado entre o mínimo e o máximo que o servidor definiu. As frases do trabalho também podem ser personalizadas.
 
+### /missoes
+Mostra as suas 3 missões do dia e o progresso. Elas contam sozinhas (mensagens que valem XP, respostas, mini-games, trabalho e tempo em call) e pagam moedas e 50 XP na hora. Trocam à meia-noite, no horário de Brasília. O servidor define as moedas por missão em Economia, no painel do site (padrão 50; 0 desliga).
+
 ### /pagar
 Transfere moedas para outro membro. O servidor define a taxa (padrão 5%; pode ser 0).
 

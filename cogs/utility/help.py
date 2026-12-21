@@ -108,6 +108,7 @@ COMANDOS = {
         ("saldo", "Verifica seu saldo atual", "💳"),
         ("daily", "Resgata sua recompensa diária", "📅"),
         ("trabalhar", "Trabalhe para ganhar moedas", "💼"),
+        ("missoes", "Suas 3 missões do dia, que valem moedas e XP", "🎯"),
         ("pagar", "Transfira moedas para outro membro", "💸"),
         ("loja", "Abre a loja de itens do servidor", "🛒"),
         ("inventario", "Veja os itens que você comprou", "🎒"),
@@ -240,6 +241,12 @@ DETALHES: dict[str, dict] = {
         "explicacao": "Abre o editor do card deste servidor (com prévia ao vivo) e o editor do perfil global, a sua página pública com links, URL personalizada e efeitos.",
         "args": [],
         "exemplos": [{"cmd": "/perfil site", "desc": "Recebe os links dos editores."}],
+    },
+    "missoes": {
+        "resumo": "Mostra as suas 3 missões de hoje.",
+        "explicacao": "Todo dia você recebe 3 missões, como enviar mensagens, vencer mini-games ou ficar em call. O progresso conta sozinho e a recompensa (moedas e XP) cai na hora. Mensagens só contam quando valem XP, então mandar muitas seguidas não adianta. As missões trocam à meia-noite, no horário de Brasília.",
+        "args": [],
+        "exemplos": [{"cmd": "/missoes", "desc": "Vê as missões e o progresso."}],
     },
     "conquistas": {
         "resumo": "Mostra as conquistas de um membro neste servidor.",

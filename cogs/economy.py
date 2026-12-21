@@ -194,6 +194,7 @@ class EconomyCog(commands.Cog):
                     ephemeral=True
                 )
 
+            self.bot.dispatch("poin_work", interaction.user, interaction.channel)
             valor = int(res.get("amount", 0))
             mult = float(res.get("mult") or 1)
             frase = frase_trabalho(cfg, f"**{valor:,}** {sym}")

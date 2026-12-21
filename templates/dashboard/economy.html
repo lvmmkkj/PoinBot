@@ -83,12 +83,15 @@
           <label class="ec-field"><span>Moedas por minuto em call</span>
             <input class="ec-in" type="number" name="voice_coins_per_minute" min="0" max="1000" value="{{ config.get('voice_coins_per_minute', 0) }}">
             <small>Segue as regras do XP por voz (precisa estar ligado em XP &amp; Níveis). 0 desliga.</small></label>
+          <label class="ec-field"><span>Moedas por missão diária</span>
+            <input class="ec-in" type="number" name="mission_coins" min="0" max="100000" value="{{ config.get('mission_coins', 50) }}">
+            <small>Cada membro recebe 3 missões por dia (<code>/missoes</code>). 0 desliga as missões.</small></label>
         </div>
       </section>
 
       <section class="ec-box">
         <h3><i data-lucide="zap"></i> Multiplicador por cargo</h3>
-        <p class="ec-sub">Vale para daily, trabalho, moedas por nível e por call. Se a pessoa tiver mais de um desses cargos, conta o maior (não soma).</p>
+        <p class="ec-sub">Vale para daily, trabalho, missões, moedas por nível e por call. Se a pessoa tiver mais de um desses cargos, conta o maior (não soma).</p>
         <div id="mult-lista" class="ec-stack" style="gap:8px">
           {% for m in mults %}
           <div class="ec-inline mult-row">
