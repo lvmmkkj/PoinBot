@@ -7,6 +7,7 @@ from discord import app_commands
 from discord.app_commands import locale_str
 from discord.ext import commands
 
+from cogs.leveling.rewards import testar_anuncio
 from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
 from utils import embeds
 
@@ -1031,6 +1032,10 @@ class MessagesConfigView(discord.ui.View):
         btn_channel.callback = self._on_channel
         self.add_item(btn_channel)
 
+        btn_testar = discord.ui.Button(label="Testar Anúncio", emoji="🧪", style=discord.ButtonStyle.secondary, row=1)
+        btn_testar.callback = self._on_testar
+        self.add_item(btn_testar)
+
         btn_current = discord.ui.Button(label="Canal Atual", emoji="💬", style=discord.ButtonStyle.success, row=2)
         btn_current.callback = self._on_set_current
         self.add_item(btn_current)
@@ -1086,6 +1091,28 @@ class MessagesConfigView(discord.ui.View):
         await interaction.response.send_modal(
             LevelUpTextModal(cog, gid, cfg.get("announce_title"), cfg.get("announce_message")),
         )
+
+    async def _on_testar(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not cog:
+            logger.error("MessagesConfigView._on_testar | SettingsSlash não carregado")
+            return
+        gid = str(interaction.guild.id)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+        async def enviar(**kwargs):
+            await interaction.followup.send(ephemeral=True, **kwargs)
+
+        try:
+            cfg = await cog.db.get_guild_settings(gid)
+            erro = await testar_anuncio(enviar, interaction.user, cfg)
+        except Exception as e:
+            logger.exception("MessagesConfigView._on_testar falhou guild=%s: %s", gid, e)
+            erro = "Não foi possível concluir agora. Tente novamente em instantes."
+        if erro:
+            await interaction.followup.send(embed=embeds.error(erro), ephemeral=True)
 
     async def _on_visual(self, interaction: discord.Interaction):
         if not interaction.guild:

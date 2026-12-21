@@ -77,7 +77,7 @@
 
 <div class="profile-wrapper">
 
-  <form method="POST" onsubmit="return validateForm();">
+  <form id="levels-form" method="POST" onsubmit="return validateForm();">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="form_type" value="general">
 
@@ -126,6 +126,11 @@
             <div class="text-message" id="preview-text-msg" style="color: #dbdee1; font-size: 0.95rem; line-height: 1.375; white-space: pre-wrap; margin-top: 8px;"></div>
           </div>
         </div>
+
+        <button type="button" class="btn btn-ghost" id="btn-testar" onclick="testarAnuncio()" style="width: 100%; margin-top: 10px;">
+          <i data-lucide="send" style="width: 16px;"></i> Testar anúncio na minha DM
+        </button>
+        <div id="testar-status" role="status" style="font-size: 0.8rem; color: var(--muted); margin-top: 6px;">Envia o que está no formulário, sem salvar.</div>
       </div>
 
       <!-- COLUNA 2: CONFIGURAÇÕES -->
@@ -447,6 +452,25 @@
     }
     syncMessages();
     return true;
+  }
+
+  async function testarAnuncio() {
+    if (!validateForm()) return;
+    const btn = document.getElementById('btn-testar');
+    const status = document.getElementById('testar-status');
+    const dados = new FormData(document.getElementById('levels-form'));
+    dados.append('acao', 'testar');
+    btn.disabled = true;
+    status.innerText = 'Enviando...';
+    try {
+      const res = await fetch(window.location.pathname, { method: 'POST', body: dados });
+      const { erro } = await res.json();
+      status.innerText = erro ? '❌ ' + erro : '✅ Enviado! Confira sua DM no Discord.';
+    } catch (e) {
+      status.innerText = '❌ Não foi possível enviar o teste. Recarregue a página e tente de novo.';
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function updatePreview() {

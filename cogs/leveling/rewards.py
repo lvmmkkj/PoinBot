@@ -156,6 +156,37 @@ def _build_announcement(
     return {"content": f"**{title_formatted}**\n{formatted}"}
 
 
+def montar_anuncio(
+    member: discord.Member, guild: discord.Guild, novo_nivel: int, settings: dict,
+) -> dict:
+    """Kwargs de envio do anúncio, a partir das configs do servidor."""
+    announce_type = str(settings.get("announce_type") or "embed").strip().lower()
+    if announce_type not in _VALID_TYPES:
+        announce_type = "embed"
+
+    return _build_announcement(
+        announce_type,
+        _format_template(settings.get("announce_title") or DEFAULT_TITLE, member, guild, novo_nivel),
+        _format_template(settings.get("announce_message") or DEFAULT_MSG, member, guild, novo_nivel),
+        _parse_color(settings.get("announce_color")),
+        member, settings,
+        settings.get("announce_image") or None,
+        bool(settings.get("announce_show_avatar", True)),
+        guild, novo_nivel,
+    )
+
+
+async def testar_anuncio(enviar, member: discord.Member, settings: dict) -> str | None:
+    """Envia o anúncio de exemplo (nível 10) por `enviar`. Retorna o erro legível, ou None se deu certo."""
+    try:
+        await enviar(**montar_anuncio(member, member.guild, 10, settings))
+    except discord.Forbidden:
+        return "Não consegui te enviar a mensagem. Libere as DMs deste servidor e tente de novo."
+    except discord.HTTPException as e:
+        return f"O Discord recusou este anúncio (URL inválida ou texto longo demais?): {e.text or e}"[:1000]
+    return None
+
+
 # ═══════════════════════════════════════════════════════
 # Processamento principal
 # ═══════════════════════════════════════════════════════
@@ -170,27 +201,9 @@ async def processar_level_up(
     if announce_mode not in _VALID_MODES:
         announce_mode = "atual"
 
-    announce_type = str(settings.get("announce_type") or "embed").strip().lower()
-    if announce_type not in _VALID_TYPES:
-        announce_type = "embed"
-
-    cor_hex = settings.get("announce_color") or "#F08742"
-    banner_url = settings.get("announce_image") or None
-    show_avatar = bool(settings.get("announce_show_avatar", True))
-
     # ─── Envio do anúncio ───
     if announce_mode not in ("off", "desativado"):
-        title_template = settings.get("announce_title") or DEFAULT_TITLE
-        template = settings.get("announce_message") or DEFAULT_MSG
-
-        title_formatted = _format_template(title_template, member, guild, novo_nivel)
-        formatted = _format_template(template, member, guild, novo_nivel)
-        color_int = _parse_color(cor_hex)
-
-        kwargs = _build_announcement(
-            announce_type, title_formatted, formatted, color_int,
-            member, settings, banner_url, show_avatar, guild, novo_nivel,
-        )
+        kwargs = montar_anuncio(member, guild, novo_nivel, settings)
 
         if announce_mode == "dm":
             try:

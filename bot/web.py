@@ -31,6 +31,7 @@ from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from bot.docs_data import DOCS_DB
 from bot.rate_limit import _rate_limit
 from bot.rbac import require_guild_access
+from cogs.leveling.rewards import testar_anuncio
 
 logger = logging.getLogger(__name__)
 
@@ -1321,6 +1322,22 @@ def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, 
     return ctx, None
 
 
+async def _testar_anuncio_dm(bot, guild_id: str, user_id: str, settings: dict) -> str:
+    """Manda o anúncio de exemplo na DM de quem clicou. Retorna o erro, ou "" se deu certo."""
+    guild = bot.get_guild(int(guild_id))
+    if guild is None:
+        return "O bot não está neste servidor."
+    try:
+        member = guild.get_member(int(user_id)) or await guild.fetch_member(int(user_id))
+    except discord.HTTPException:
+        return "Não encontrei você neste servidor."
+    try:
+        return await testar_anuncio(member.send, member, settings) or ""
+    except Exception as e:
+        logger.exception("[Dashboard/levels] teste de anúncio falhou guild=%s: %s", guild_id, e)
+        return "Não foi possível enviar o teste agora. Tente novamente em instantes."
+
+
 # ============================================================
 # Dashboard — XP & Níveis
 # ============================================================
@@ -1334,7 +1351,10 @@ def dashboard_levels(guild_id: str):
     bot = _get_bot()
 
     if request.method == "POST":
+        testar = request.form.get("acao") == "testar"
         if not _check_csrf():
+            if testar:
+                return jsonify(erro="Sessão expirada. Recarregue a página."), 403
             flash("Sessão expirada.", "error")
             return redirect(f"/dashboard/{guild_id}/levels")
 
@@ -1393,6 +1413,15 @@ def dashboard_levels(guild_id: str):
                     "announce_footer_icon": request.form.get("announce_footer_icon") or None,
                     "announce_fields": fields,
                 }
+                if testar:
+                    # Usa o que está no formulário, sem salvar.
+                    erro = _run_async(_testar_anuncio_dm(
+                        bot, guild_id, session["discord_user"]["id"],
+                        {**_get_settings_cached(guild_id), **payload},
+                    ))
+                    if erro is None:  # _run_async devolve None em timeout ou bot offline
+                        erro = "Não foi possível confirmar o envio. Tente novamente em instantes."
+                    return jsonify(erro=erro)
                 bot.supabase.table("guild_settings").upsert(payload, on_conflict="guild_id").execute()
                 flash("Configurações salvas!", "success")
 
@@ -1412,6 +1441,9 @@ def dashboard_levels(guild_id: str):
                 flash("Recompensa removida.", "success")
 
         except Exception as e:
+            if testar:
+                logger.exception("[Dashboard/levels] erro no teste guild=%s: %s", guild_id, e)
+                return jsonify(erro="Confira os valores do formulário e tente de novo."), 400
             logger.exception(
                 "[Dashboard/levels] erro ao salvar guild=%s form=%s: %s",
                 guild_id, form_type, e,
