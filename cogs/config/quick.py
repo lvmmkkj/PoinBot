@@ -10,7 +10,8 @@ from discord.ext import commands
 
 from utils import embeds
 from utils.checks import is_admin_or_poinmod
-from cogs.config.settings import LevelUpTextModal
+from cogs.config.settings import LevelUpTextModal, _truncate
+from cogs.leveling.rewards import DEFAULT_MSG, DEFAULT_TITLE, validar_anuncio
 
 logger = logging.getLogger(__name__)
 
@@ -28,15 +29,6 @@ def _normalize_stack(raw) -> str:
 def _escape_codeblock(text: str) -> str:
     """Evita que backticks quebrem o bloco ``` ``` do embed."""
     return str(text or "").replace("```", "'''")
-
-
-def _valid_url(url: str | None) -> bool:
-    if not url:
-        return True
-    url = url.strip()
-    if not url:
-        return True
-    return url.startswith(("http://", "https://"))
 
 
 def _embed_config(guild: discord.Guild, cfg: dict, is_premium: bool, lang=None) -> discord.Embed:
@@ -67,8 +59,8 @@ def _embed_config(guild: discord.Guild, cfg: dict, is_premium: bool, lang=None) 
     emb.add_field(name="🎨 Estilo", value=f"`{estilo}`", inline=True)
     emb.add_field(name="🌈 Cor", value=f"`{cfg.get('announce_color', '#F08742')}`", inline=True)
 
-    titulo = _escape_codeblock(cfg.get("announce_title", "🎉 Level Up!"))
-    msg_txt = _escape_codeblock(cfg.get("announce_message", "Parabéns {mention}, nível {level}!"))
+    titulo = _escape_codeblock(cfg.get("announce_title") or DEFAULT_TITLE)
+    msg_txt = _truncate(_escape_codeblock(cfg.get("announce_message") or DEFAULT_MSG), 900)
     emb.add_field(name="📝 Título", value=f"```{titulo}```", inline=False)
     emb.add_field(name="💬 Mensagem", value=f"```{msg_txt}```", inline=False)
 
@@ -222,9 +214,9 @@ class QuickConfig(commands.Cog):
             )
         gid = str(interaction.guild.id)
         cfg = await self.db.get_guild_settings(gid)
-        titulo = cfg.get("announce_title", "🎉 Level Up!")
-        msg = cfg.get("announce_message", "Parabéns {mention}, você avançou para o nível {level}!")
-        await interaction.response.send_modal(LevelUpTextModal(self, gid, titulo, msg))
+        await interaction.response.send_modal(
+            LevelUpTextModal(self, gid, cfg.get("announce_title"), cfg.get("announce_message")),
+        )
 
     @niveis_group.command(name="visual", description=locale_str("[Admin] Configura o visual do Level Up.", en="[Admin] Configures the Level Up visual."))
     @app_commands.describe(
@@ -269,15 +261,12 @@ class QuickConfig(commands.Cog):
             payload["announce_color"] = cor.upper()
 
         if imagem is not None:
-            imagem = (imagem or "").strip()
-            if imagem and not _valid_url(imagem):
+            payload["announce_image"] = imagem.strip() or None
+            erro = validar_anuncio(payload)
+            if erro:
                 return await interaction.response.send_message(
-                    embed=embeds.error(
-                        "A URL da imagem deve começar com `http://` ou `https://`."
-                    ),
-                    ephemeral=True,
+                    embed=embeds.error(erro), ephemeral=True,
                 )
-            payload["announce_image"] = imagem or None
 
         if mostrar_avatar is not None:
             payload["announce_show_avatar"] = mostrar_avatar

@@ -2,15 +2,15 @@
 import logging
 from datetime import datetime, timezone, timedelta
 
-import discord
 from discord.ext import commands, tasks
+
+from shared.supabase_client import buscar_tudo
 
 logger = logging.getLogger(__name__)
 
 
 class AnalyticsCog(commands.Cog):
     RECONCILE_DAYS = 7
-    MAX_ROWS = 10_000
 
     def __init__(self, bot):
         self.bot = bot
@@ -32,11 +32,9 @@ class AnalyticsCog(commands.Cog):
                     .select("guild_id, amount, created_at") \
                     .gte("created_at", desde.isoformat()) \
                     .gt("amount", 0) \
-                    .limit(self.MAX_ROWS) \
-                    .execute()
+                    .order("id")
 
-            res = await self.db._run(_q)
-            rows = res.data or []
+            rows = await self.db._run(lambda: buscar_tudo(_q), timeout=300)
 
             if not rows:
                 return

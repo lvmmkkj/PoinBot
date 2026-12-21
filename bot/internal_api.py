@@ -19,6 +19,8 @@ from flask import Flask, jsonify, request, session
 
 from bot.web import web_bp
 from bot.auth import auth_bp
+from cogs.leveling.core import vote_boost_cache
+from shared.supabase_client import _invalidate_guild
 from shared.webhook import enviar_webhook
 from utils import components as comp, embeds
 
@@ -87,7 +89,8 @@ def _require_key(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
         expected = os.getenv("BOT_API_KEY", "")
-        if not expected or request.headers.get("X-API-Key") != expected:
+        recebida = request.headers.get("X-API-Key") or ""
+        if not expected or not hmac.compare_digest(recebida.encode(), expected.encode()):
             return jsonify({"error": "unauthorized"}), 401
         return f(*args, **kwargs)
     return wrapper
@@ -338,6 +341,7 @@ def create_flask_app(bot) -> Flask:
                 )
             except Exception as e:
                 logger.exception("[VOTE BOOST] Erro ao salvar boost: %s", e)
+            vote_boost_cache.invalidate(str(user_id))
 
             logger.info("[VOTE] Recompensa de %s entregue para o usuário %s", site, user_id)
 
@@ -426,7 +430,7 @@ def create_flask_app(bot) -> Flask:
             webhook_secret.encode(), message.encode(), hashlib.sha256
         ).hexdigest()
 
-        if not hmac.compare_digest(expected_sig, received_sig):
+        if not hmac.compare_digest(expected_sig.encode(), received_sig.encode()):
             logger.warning("[TOPGG] Assinatura inválida — rejeitado.")
             return jsonify({"error": "Invalid signature"}), 401
 
@@ -463,7 +467,7 @@ def create_flask_app(bot) -> Flask:
             return jsonify({"error": "Server configuration error"}), 500
 
         auth_header = request.headers.get("Authorization")
-        if not auth_header or not hmac.compare_digest(auth_header, webhook_secret):
+        if not auth_header or not hmac.compare_digest(auth_header.encode(), webhook_secret.encode()):
             logger.warning("[DBL] Assinatura inválida — rejeitado.")
             return jsonify({"error": "Unauthorized"}), 401
 
@@ -530,6 +534,9 @@ def create_flask_app(bot) -> Flask:
                     ) as resp:
                         if resp.status == 200:
                             return await resp.json()
+                        if resp.status == 404:  # aviso de teste ou pagamento de outra conta
+                            return {}
+                        logger.warning("[MP WEBHOOK] consulta do pagamento %s: HTTP %s", payment_id, resp.status)
             except Exception as e:
                 logger.exception("[MP WEBHOOK] fetch erro: %s", e)
             return None
@@ -541,7 +548,9 @@ def create_flask_app(bot) -> Flask:
             logger.exception("[MP WEBHOOK] thread erro: %s", e)
             payment = None
 
-        if not payment or payment.get("status") != "approved":
+        if payment is None:  # falha nossa: 5xx faz o Mercado Pago avisar de novo
+            return jsonify({"status": "fetch_failed"}), 502
+        if payment.get("status") != "approved":
             return jsonify({"status": "not_approved"}), 200
 
         # Defesa extra: só ativa se o valor pago e a moeda conferem com o preço
@@ -565,7 +574,8 @@ def create_flask_app(bot) -> Flask:
             logger.warning("[MP WEBHOOK] metadata incompleta: %s", meta)
             return jsonify({"status": "missing_metadata"}), 200
 
-        async def _verificar_e_ativar():
+        async def _verificar_e_ativar() -> bool:
+            """True se o premium está ativo; False pede novo aviso ao Mercado Pago."""
             try:
                 payment_str = str(payment_id)
 
@@ -584,17 +594,12 @@ def create_flask_app(bot) -> Flask:
                     )
                 except Exception as e:
                     logger.exception("[MP WEBHOOK] Erro ao registrar pagamento %s: %s", payment_str, e)
-                    return
+                    return False
 
-                try:
-                    info = await bot.db.get_premium_info(guild_id)
-                except Exception as e:
-                    logger.exception("[MP WEBHOOK] Erro ao checar premium: %s", e)
-                    info = None
-
-                if info and info.get("status"):
+                # get_premium_status: premium vencido não conta como ativo
+                if (await bot.db.get_premium_status(guild_id))["status"]:
                     logger.info("[MP WEBHOOK] Servidor %s já era premium. Ignorando ativação dupla.", guild_id)
-                    return
+                    return True
 
                 await bot.db._run(
                     lambda: bot.supabase.table("bot_premium")
@@ -606,8 +611,14 @@ def create_flask_app(bot) -> Flask:
                         "expires_at": None,
                     }, on_conflict="guild_id").execute()
                 )
+                _invalidate_guild(guild_id)
                 logger.info("[MP WEBHOOK] Premium Vitalício Ativado: %s (user %s)", guild_id, user_id)
+            except Exception as e:
+                logger.exception("[MP WEBHOOK DB] erro: %s", e)
+                return False
 
+            # Extras: falhar aqui não desfaz a ativação
+            try:
                 if user_id:
                     try:
                         await bot.db._run(
@@ -619,12 +630,6 @@ def create_flask_app(bot) -> Flask:
                         logger.info("[MP WEBHOOK] Badge Premium concedida ao usuário %s", user_id)
                     except Exception as e:
                         logger.exception("[MP WEBHOOK] Erro ao conceder badge: %s", e)
-
-                try:
-                    from shared.supabase_client import _invalidate_guild
-                    _invalidate_guild(guild_id)
-                except Exception:
-                    pass
 
                 if user_id:
                     try:
@@ -646,13 +651,17 @@ def create_flask_app(bot) -> Flask:
                         logger.exception("[MP DM] falhou: %s", e)
 
             except Exception as e:
-                logger.exception("[MP WEBHOOK DB] erro: %s", e)
+                logger.exception("[MP WEBHOOK] extras: %s", e)
+            return True
 
         try:
             fut = asyncio.run_coroutine_threadsafe(_verificar_e_ativar(), loop)
-            fut.result(timeout=15)
+            ativado = fut.result(timeout=15)
         except Exception as e:
             logger.exception("[MP WEBHOOK DB] thread erro: %s", e)
+            ativado = False
+        if not ativado:
+            return jsonify({"status": "activation_failed"}), 500
 
         return jsonify({"status": "success"}), 200
 

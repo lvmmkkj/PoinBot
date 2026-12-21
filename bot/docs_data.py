@@ -301,7 +301,7 @@ Configura o visual do anúncio de level up.
 - `mostrar_avatar:` Se deve mostrar o avatar do usuário no anúncio.
 
 ### /niveis mensagem
-Abre um Modal para você digitar o **Título** e a **Mensagem** customizada do level up (usando variáveis como `{mention}`, `{level}`, `{username}`).
+Abre um Modal para você digitar o **Título** e a **Mensagem** customizada do level up (variáveis: `{mention}`, `{username}`, `{display_name}`, `{level}`, `{xp}`, `{server}`, `{membros}`, `{avatar}`). Autor, thumbnail, rodapé e campos ficam em `/painel` → Mensagens.
 
 ### /autorole
 Define o cargo automático que todos ganham ao entrar.

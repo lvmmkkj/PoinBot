@@ -1,5 +1,6 @@
 # cogs/leveling/voice.py
 import logging
+import random
 import time
 
 import discord
@@ -19,14 +20,16 @@ def _parse_min_users(raw) -> int:
 
 
 def _parse_cooldown(raw, default: int = 60) -> int:
-    """Parseia cooldown. Retorna default se inválido. Mínimo 30s (anti-flood)."""
+    """Parseia cooldown em segundos (o painel aceita de 10 a 3600)."""
     try:
-        v = int(raw)
-        if v < 30:
-            return default
-        return v
+        return max(10, int(raw))
     except (TypeError, ValueError):
         return default
+
+
+def _xp_inteiro(valor: float) -> int:
+    """O banco só aceita XP inteiro: 1.5 vira 1 ou 2 por sorteio (1.5 na média)."""
+    return int(valor) + (random.random() < valor % 1)
 
 
 def _parse_bool(raw, default: bool = True) -> bool:
@@ -72,7 +75,8 @@ class VoiceXP(commands.Cog):
             return
 
         # 2. Coleta XP por guild
-        rows: list[dict] = []
+        rows: list[dict] = []      # quem ganha XP agora
+        presentes: list[dict] = []  # todos os que contam tempo e moedas neste minuto
         members_map: dict[tuple[str, str], discord.Member] = {}
         channels_map: dict[tuple[str, str], discord.abc.GuildChannel] = {}
 
@@ -82,7 +86,7 @@ class VoiceXP(commands.Cog):
             try:
                 self._collect_guild_rows(
                     guild, guilds_ativas, agora,
-                    rows, members_map, channels_map,
+                    rows, presentes, members_map, channels_map,
                 )
             except Exception as e:
                 logger.exception(
@@ -90,23 +94,23 @@ class VoiceXP(commands.Cog):
                 )
                 continue
 
-        if not rows:
+        if not presentes:
             return
 
         # 3. Bulk increment
+        level_ups = []
         try:
             level_ups = await self.db.bulk_increment_voice(rows)
         except Exception as e:
             logger.exception("[VOICE LOOP] erro bulk increment: %s", e)
-            return
 
         # Economia: moedas por minuto em call (EconomyCog acumula e paga)
-        self.bot.dispatch("poin_voice_tick", rows, members_map)
+        self.bot.dispatch("poin_voice_tick", presentes, members_map)
 
         # 4. Track voice seconds
         try:
             gids: dict[str, list[str]] = {}
-            for row in rows:
+            for row in presentes:
                 gids.setdefault(row["guild_id"], []).append(row["user_id"])
 
             for gid, uids in gids.items():
@@ -122,14 +126,14 @@ class VoiceXP(commands.Cog):
         # 5. Analytics
         try:
             gid_counter: dict[str, int] = {}
-            for row in rows:
+            for row in presentes:
                 gid_counter[row["guild_id"]] = gid_counter.get(row["guild_id"], 0) + 1
 
             for gid, count in gid_counter.items():
                 await self.db._run(
                     lambda g=gid, c=count: self.bot.supabase.rpc(
                         "track_guild_activity",
-                        {"p_guild_id": g, "p_field": "messages", "p_amount": c},
+                        {"p_guild_id": g, "p_field": "voice_minutes", "p_amount": c},
                     ).execute()
                 )
         except Exception as e:
@@ -191,6 +195,7 @@ class VoiceXP(commands.Cog):
         guilds_ativas: dict,
         agora: float,
         rows: list[dict],
+        presentes_rows: list[dict],
         members_map: dict,
         channels_map: dict,
     ):
@@ -203,8 +208,6 @@ class VoiceXP(commands.Cog):
             xp_por_min = float(settings.get("voice_multiplier") or 1.0)
         except (ValueError, TypeError):
             xp_por_min = 1.0
-        if xp_por_min <= 0:
-            return
 
         min_users = _parse_min_users(settings.get("voice_min_users"))
         cooldown = _parse_cooldown(settings.get("voice_cooldown"), 60)
@@ -250,22 +253,21 @@ class VoiceXP(commands.Cog):
                     continue
 
                 uid = str(member.id)
-
-                if cooldown > 0:
-                    chave = f"vxc:{guild_id}:{uid}"
-                    ultimo = xp_cooldowns.get(chave, 0)
-                    if agora - ultimo < cooldown:
-                        continue
-                    xp_cooldowns.set(chave, agora)
-
-                rows.append({
-                    "guild_id": guild_id,
-                    "user_id": uid,
-                    "exp": xp_por_min,
-                    "voice_exp": xp_por_min,
-                })
+                presentes_rows.append({"guild_id": guild_id, "user_id": uid})
                 members_map[(guild_id, uid)] = member
                 channels_map[(guild_id, uid)] = channel
+
+                # 5s de folga: o loop de 60s oscila um pouco e perderia minutos inteiros
+                chave = f"vxc:{guild_id}:{uid}"
+                if agora - xp_cooldowns.get(chave, 0) < cooldown - 5:
+                    continue
+                xp_cooldowns.set(chave, agora)
+
+                xp = _xp_inteiro(xp_por_min)
+                if xp > 0:
+                    rows.append({
+                        "guild_id": guild_id, "user_id": uid, "exp": xp, "voice_exp": xp,
+                    })
 
     @voice_loop.before_loop
     async def before_voice(self):

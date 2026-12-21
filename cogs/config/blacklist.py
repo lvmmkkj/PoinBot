@@ -5,7 +5,7 @@ from discord import app_commands, ui
 from discord.ext import commands
 import logging
 
-from utils import embeds, components as comp
+from utils import embeds
 from utils.checks import is_admin_or_poinmod
 
 logger = logging.getLogger(__name__)
@@ -192,7 +192,7 @@ class BlacklistCog(commands.Cog):
                 atual.discard(str(role.id))
                 await self.db.upsert_guild_settings(gid, {"blacklisted_roles": list(atual)})
         except Exception as e:
-            logger.error(f"BlacklistCog.on_guild_role_delete (Guild: {gid}, Role: {role.id}, exc_info=e)",
+            logger.error(f"BlacklistCog.on_guild_role_delete (Guild: {gid}, Role: {role.id})", exc_info=e,
             )
 
     @commands.Cog.listener()
@@ -207,7 +207,7 @@ class BlacklistCog(commands.Cog):
                 atual.discard(str(channel.id))
                 await self.db.upsert_guild_settings(gid, {"blacklisted_text_channels": list(atual)})
         except Exception as e:
-            logger.error(f"BlacklistCog.on_guild_channel_delete (Guild: {gid}, Channel: {channel.id}, exc_info=e)",
+            logger.error(f"BlacklistCog.on_guild_channel_delete (Guild: {gid}, Channel: {channel.id})", exc_info=e,
             )
 
     # ═══════════════════════════════════════════════════════

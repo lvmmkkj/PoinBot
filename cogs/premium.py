@@ -113,8 +113,7 @@ class PremiumView(discord.ui.View):
             )
 
         try:
-            info_atual = await self.bot.db.get_premium_info(self.guild_id)
-            if info_atual and info_atual.get("status"):
+            if (await self.bot.db.get_premium_status(self.guild_id))["status"]:
                 return await interaction.followup.send(
                     "⚠️ Este servidor já possui Premium Vitalício ativo!",
                     ephemeral=True,
@@ -130,9 +129,18 @@ class PremiumView(discord.ui.View):
                 "[PREMIUM] set_premium falhou guild=%s payment=%s: %s",
                 self.guild_id, payment_id, e,
             )
+            # Libera o registro para o botão poder tentar de novo com o mesmo pagamento
+            try:
+                await self.bot.db._run(
+                    lambda: self.bot.supabase.table("premium_payments")
+                    .delete().eq("payment_id", payment_id).execute()
+                )
+            except Exception as e2:
+                logger.exception("[PREMIUM] não liberou o pagamento %s: %s", payment_id, e2)
             return await interaction.followup.send(
                 "❌ Não foi possível ativar o premium agora.\n"
-                f"> O pagamento foi registrado, contate o suporte com o ID `{payment_id}`.",
+                "> Seu pagamento está salvo: clique em **Verificar pagamento** de novo em instantes. "
+                f"Se continuar, contate o suporte com o ID `{payment_id}`.",
                 ephemeral=True,
             )
 
@@ -357,7 +365,7 @@ class PremiumCommands(commands.Cog):
             description=(
                 f"**Servidor:** {gname}\n"
                 f"**Duração:** Vitalício\n"
-                f"💳 **Valor:** R$ 15,00\n\n"
+                f"💳 **Valor:** R$ {f'{PREMIUM_PRICE:.2f}'.replace('.', ',')}\n\n"
                 f"Após pagar, clique em **Verificar pagamento**."
             ),
             color=0x009EE3,

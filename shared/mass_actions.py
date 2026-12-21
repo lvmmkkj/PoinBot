@@ -13,6 +13,7 @@ class MassActionService:
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
+        self._tarefas: set[asyncio.Task] = set()
 
     async def run_job(
         self,
@@ -71,9 +72,12 @@ class MassActionService:
             )
             msg = None
 
-        asyncio.create_task(self._safe_process(
+        # Sem uma referência, o Python pode descartar a tarefa no meio do caminho
+        tarefa = asyncio.create_task(self._safe_process(
             guild_id, job_id, msg, action, targets, reason, duration, role
         ))
+        self._tarefas.add(tarefa)
+        tarefa.add_done_callback(self._tarefas.discard)
 
     async def _safe_process(self, *args, **kwargs):
         """Wrapper que garante que erros em _process não somem silenciosamente."""
@@ -169,7 +173,7 @@ class MassActionService:
             )
             if len(report) > 10:
                 fail_list += f"\n*+ {len(report) - 10} outros...*"
-            emb.add_field(name="Motivos das Falhas", value=fail_list, inline=False)
+            emb.add_field(name="Motivos das Falhas", value=fail_list[:1024], inline=False)
 
         try:
             await msg.edit(embed=emb)

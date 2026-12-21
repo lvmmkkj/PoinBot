@@ -61,7 +61,8 @@ def list_user_guilds(use_cache: bool = True) -> list[dict]:
 
     try:
         result = _get_candidatas(token, bot)
-        _candidatas_cache.set(_cache_key(uid), result)
+        if result:  # vazio também é o que volta quando a API do Discord falha
+            _candidatas_cache.set(_cache_key(uid), result)
         return result
     except Exception as e:
         logger.exception("[rbac] _get_candidatas erro: %s", e)

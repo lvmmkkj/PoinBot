@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
 import discord
@@ -51,7 +52,7 @@ TXT_STATUS = {
 
 def config_tribunal(settings: dict) -> dict:
     """Config do tribunal com valores padrão preenchidos."""
-    cfg = dict(settings.get("tribunal_config") or {})
+    cfg = deepcopy(settings.get("tribunal_config") or {})  # o original fica em cache
     cfg.setdefault("enabled", False)
     cfg.setdefault("forum_channel_id", None)
     cfg.setdefault("staff_role_ids", [])
@@ -308,21 +309,23 @@ class TribunalCog(commands.Cog):
     async def _votar(self, interaction: discord.Interaction, caso_id: int, voto: str) -> None:
         membro = interaction.user
         assert isinstance(membro, discord.Member)
+        # Punir pode levar mais que os 3s que o Discord espera por uma resposta
+        await interaction.response.defer()
         cfg = await self._cfg(membro.guild.id)
 
         if not self._e_staff(membro, cfg):
-            return await interaction.response.send_message(
+            return await interaction.followup.send(
                 embed=embeds.error("Apenas a staff pode votar."), ephemeral=True)
 
         lock = self._locks.setdefault(caso_id, asyncio.Lock())
         async with lock:
             caso = await self._caso(caso_id)
             if not caso or caso["guild_id"] != str(membro.guild.id):
-                return await interaction.response.send_message(embed=embeds.error("Caso não encontrado."), ephemeral=True)
+                return await interaction.followup.send(embed=embeds.error("Caso não encontrado."), ephemeral=True)
             if caso["status"] != "open":
-                return await interaction.response.send_message(embed=embeds.error("Este caso já foi encerrado."), ephemeral=True)
+                return await interaction.followup.send(embed=embeds.error("Este caso já foi encerrado."), ephemeral=True)
             if str(membro.id) in (caso["target_id"], caso["reporter_id"]):
-                return await interaction.response.send_message(
+                return await interaction.followup.send(
                     embed=embeds.error("Quem abriu o caso ou foi denunciado não vota."), ephemeral=True)
 
             await self.db._run(
@@ -351,7 +354,7 @@ class TribunalCog(commands.Cog):
                 })
 
             view = self._botoes(caso_id) if caso["status"] == "open" else None
-            await interaction.response.edit_message(embed=self._embed(caso, votos), view=view)
+            await interaction.edit_original_response(embed=self._embed(caso, votos), view=view)
             await interaction.followup.send(f"Voto registrado: **{voto}**.", ephemeral=True)
 
             if caso["status"] != "open":
@@ -431,19 +434,29 @@ class TribunalCog(commands.Cog):
             logger.warning("[tribunal] expirar: %s", e)
             return
         for caso in res.data or []:
-            caso.update(status="expired", closed_at=agora)
-            await self._atualizar_caso(caso["id"], {"status": "expired", "closed_at": agora})
-            if not caso.get("thread_id"):
-                continue
-            canal = self.bot.get_channel(int(caso["thread_id"]))
-            if not isinstance(canal, discord.Thread):
-                continue
             try:
-                msg = await canal.fetch_message(int(caso["message_id"]))
-                await msg.edit(embed=self._embed(caso, await self._votos(caso["id"])), view=None)
-            except (discord.HTTPException, TypeError, ValueError):
-                pass
-            await self._fechar_topico(canal)
+                await self._expirar(caso, agora)
+            except Exception as e:  # um caso com problema não pode parar o loop
+                logger.warning("[tribunal] expirar caso %s: %s", caso.get("id"), e)
+
+    async def _expirar(self, caso: dict, agora: str) -> None:
+        caso.update(status="expired", closed_at=agora)
+        await self._atualizar_caso(caso["id"], {"status": "expired", "closed_at": agora})
+        if not caso.get("thread_id"):
+            return
+        tid = int(caso["thread_id"])
+        # Tópico arquivado sai do cache do bot
+        canal = self.bot.get_channel(tid) or await self.bot.fetch_channel(tid)
+        if not isinstance(canal, discord.Thread):
+            return
+        if canal.archived:
+            canal = await canal.edit(archived=False)
+        try:
+            msg = await canal.fetch_message(int(caso["message_id"]))
+            await msg.edit(embed=self._embed(caso, await self._votos(caso["id"])), view=None)
+        except (discord.HTTPException, TypeError, ValueError):
+            pass
+        await self._fechar_topico(canal)
 
     @expirar_casos.before_loop
     async def _antes(self):

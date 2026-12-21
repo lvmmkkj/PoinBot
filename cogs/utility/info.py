@@ -5,13 +5,12 @@ import os
 import platform
 import re
 import time
-from datetime import datetime, timezone
 
 import discord
 from discord import app_commands, ui
 from discord.ext import commands
 
-from shared.constants import xp_no_nivel, BOT_ID, BOT_INVITE, WEBSITE_URL
+from shared.constants import xp_no_nivel, BOT_ID, BOT_INVITE
 from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from utils import components as comp, embeds
 

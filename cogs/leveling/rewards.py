@@ -1,12 +1,15 @@
 # cogs/leveling/rewards.py
 """Escuta poin_level_up, envia anúncio customizável e entrega cargo — com rate limiter."""
 import logging
+import re
 
 import discord
 from discord import ui
 from discord.ext import commands
 
-from utils import components as comp, embeds
+from shared.constants import xp_acumulado
+from utils import components as comp
+from utils.imagem_url import formato_valido
 from utils.rate_limiter import rate_limiter
 
 logger = logging.getLogger(__name__)
@@ -21,6 +24,23 @@ DEFAULT_FOOTER = "Poin • Sistema de Níveis"
 
 _VALID_MODES = {"atual", "canal", "dm", "off", "desativado"}
 _VALID_TYPES = {"modern", "embed", "text"}
+_VARIAVEL_RE = re.compile(r"\{(mention|user|name|username|display_name|level|xp|server|membros|avatar)\}")
+
+# Limites do Discord (o texto puro e o Moderno têm folga para o trecho fixo e as variáveis)
+_MAX_TEXTO = 1900
+_MAX_MODERNO = 3700
+_URLS = {
+    "announce_author_icon": "Ícone do autor",
+    "announce_thumbnail": "Thumbnail",
+    "announce_image": "Imagem grande",
+    "announce_footer_icon": "Ícone do rodapé",
+}
+_LIMITES = {
+    "announce_title": ("Título", 256),
+    "announce_message": ("Mensagem", 4000),
+    "announce_author_name": ("Nome do autor", 256),
+    "announce_footer_text": ("Rodapé", 2048),
+}
 
 
 def _format_template(
@@ -32,15 +52,60 @@ def _format_template(
     """Substitui variáveis no template de anúncio."""
     if not template:
         return ""
-    return (
-        str(template)
-        .replace("{mention}", member.mention)
-        .replace("{user}", member.mention)
-        .replace("{name}", member.name)
-        .replace("{username}", member.name)
-        .replace("{level}", str(novo_nivel))
-        .replace("{server}", guild.name)
-    )
+    valores = {
+        "mention": member.mention,
+        "user": member.mention,
+        "name": member.name,
+        "username": member.name,
+        "display_name": member.display_name,
+        "level": str(novo_nivel),
+        "xp": f"{xp_acumulado(novo_nivel):,}".replace(",", "."),
+        "server": guild.name,
+        "membros": str(guild.member_count or 0),
+        "avatar": member.display_avatar.url,
+    }
+    # Uma passada só: um membro chamado "{server}" não vira outra variável.
+    return _VARIAVEL_RE.sub(lambda m: valores[m.group(1)], str(template))
+
+
+def _url_final(raw: str | None, member: discord.Member) -> str | None:
+    """URL pronta para o Discord, ou None se for inválida (uma URL ruim derruba o anúncio inteiro)."""
+    url = str(raw or "").strip().replace("{avatar}", member.display_avatar.url)
+    return url if formato_valido(url) else None
+
+
+def validar_anuncio(dados: dict) -> str | None:
+    """Erro legível se o Discord fosse recusar este anúncio. Só confere as chaves presentes."""
+    for chave, nome in _URLS.items():
+        url = str(dados.get(chave) or "").strip()
+        if url and url != "{avatar}" and not formato_valido(url):
+            return f"{nome}: use um link começando com http:// ou https://, sem espaços, aspas ou parênteses."
+
+    for chave, (nome, limite) in _LIMITES.items():
+        if len(str(dados.get(chave) or "")) > limite:
+            return f"{nome}: máximo de {limite} caracteres."
+
+    titulo, msg = str(dados.get("announce_title") or ""), str(dados.get("announce_message") or "")
+    tipo = dados.get("announce_type")
+    if tipo == "text" and len(titulo) + len(msg) > _MAX_TEXTO:
+        return f"No estilo Texto Puro, título e mensagem somam no máximo {_MAX_TEXTO} caracteres."
+    if tipo == "modern" and len(titulo) + len(msg) > _MAX_MODERNO:
+        return f"No estilo Moderno, título e mensagem somam no máximo {_MAX_MODERNO} caracteres."
+
+    fields = dados.get("announce_fields") or []
+    if len(fields) > 25:
+        return "Use no máximo 25 campos."
+    for i, f in enumerate(fields, 1):
+        if not f.get("name") or not f.get("value"):
+            return f"Campo {i}: preencha o nome e o valor."
+        if len(f["name"]) > 256 or len(f["value"]) > 1024:
+            return f"Campo {i}: o nome vai até 256 caracteres e o valor até 1024."
+
+    total = len(titulo) + len(msg) + sum(len(f["name"]) + len(f["value"]) for f in fields)
+    total += len(str(dados.get("announce_author_name") or "")) + len(str(dados.get("announce_footer_text") or ""))
+    if total > 6000:
+        return f"O anúncio inteiro soma {total} caracteres; o Discord aceita até 6000."
+    return None
 
 
 def _parse_color(raw: str | None) -> int:
@@ -79,7 +144,7 @@ def _build_announcement(
     """
     if announce_type == "modern":
         c = comp.container(accent=color_int)
-        c.add_item(comp.text(f"## {title_formatted}\n{formatted}"))
+        c.add_item(comp.text(f"## {title_formatted}\n{formatted}"[:3800]))
         c.add_item(comp.separator())
 
         thumb_url = (
@@ -107,18 +172,18 @@ def _build_announcement(
     if announce_type == "embed":
         emb = discord.Embed(color=color_int)
         if title_formatted:
-            emb.title = title_formatted
+            emb.title = title_formatted[:256]
         if formatted:
-            emb.description = formatted
+            emb.description = formatted[:4096]
 
         author_name = settings.get("announce_author_name")
         if author_name:
             emb.set_author(
-                name=_format_template(author_name, member, guild, novo_nivel),
-                icon_url=settings.get("announce_author_icon") or None,
+                name=_format_template(author_name, member, guild, novo_nivel)[:256],
+                icon_url=_url_final(settings.get("announce_author_icon"), member),
             )
 
-        thumbnail = settings.get("announce_thumbnail")
+        thumbnail = _url_final(settings.get("announce_thumbnail"), member)
         if thumbnail:
             emb.set_thumbnail(url=thumbnail)
         elif show_avatar and member.display_avatar:
@@ -128,32 +193,31 @@ def _build_announcement(
             emb.set_image(url=banner_url)
 
         footer_text = settings.get("announce_footer_text")
-        footer_icon = settings.get("announce_footer_icon")
-        if footer_text or footer_icon:
+        if footer_text is None:  # nunca configurado; "" = o servidor escondeu o rodapé
+            footer_text = DEFAULT_FOOTER
+        if footer_text:
             emb.set_footer(
-                text=_format_template(footer_text, member, guild, novo_nivel) or "",
-                icon_url=footer_icon or None,
+                text=_format_template(footer_text, member, guild, novo_nivel)[:2048],
+                icon_url=_url_final(settings.get("announce_footer_icon"), member),
             )
-        else:
-            emb.set_footer(text=DEFAULT_FOOTER)
 
         fields = settings.get("announce_fields") or []
         if isinstance(fields, list):
-            for field in fields:
+            for field in fields[:25]:
                 if not isinstance(field, dict):
                     continue
                 f_name = _format_template(field.get("name", ""), member, guild, novo_nivel)
                 f_value = _format_template(field.get("value", ""), member, guild, novo_nivel)
                 if f_name and f_value:
                     emb.add_field(
-                        name=f_name, value=f_value,
+                        name=f_name[:256], value=f_value[:1024],
                         inline=bool(field.get("inline", False)),
                     )
 
         return {"embed": emb}
 
     # text
-    return {"content": f"**{title_formatted}**\n{formatted}"}
+    return {"content": f"**{title_formatted}**\n{formatted}"[:2000]}
 
 
 def montar_anuncio(
@@ -170,7 +234,7 @@ def montar_anuncio(
         _format_template(settings.get("announce_message") or DEFAULT_MSG, member, guild, novo_nivel),
         _parse_color(settings.get("announce_color")),
         member, settings,
-        settings.get("announce_image") or None,
+        _url_final(settings.get("announce_image"), member),
         bool(settings.get("announce_show_avatar", True)),
         guild, novo_nivel,
     )
@@ -185,6 +249,16 @@ async def testar_anuncio(enviar, member: discord.Member, settings: dict) -> str 
     except discord.HTTPException as e:
         return f"O Discord recusou este anúncio (URL inválida ou texto longo demais?): {e.text or e}"[:1000]
     return None
+
+
+async def _enviar_no_canal(canal, member: discord.Member, novo_nivel: int, kwargs: dict):
+    """Se o Discord recusar o visual do servidor, manda o anúncio simples em vez de sumir com ele."""
+    msg = await rate_limiter.send(canal, **kwargs)
+    if msg is None:
+        msg = await rate_limiter.send(
+            canal, _format_template(DEFAULT_MSG, member, member.guild, novo_nivel),
+        )
+    return msg
 
 
 # ═══════════════════════════════════════════════════════
@@ -207,7 +281,13 @@ async def processar_level_up(
 
         if announce_mode == "dm":
             try:
-                await member.send(**kwargs)
+                try:
+                    await member.send(**kwargs)
+                except discord.Forbidden:
+                    raise
+                except discord.HTTPException as e:
+                    logger.warning("[LevelRewards] visual recusado na DM (guild=%s): %s", guild_id, e)
+                    await member.send(_format_template(DEFAULT_MSG, member, guild, novo_nivel))
             except discord.Forbidden:
                 pass
             except Exception as e:
@@ -222,15 +302,15 @@ async def processar_level_up(
             if chan_id and str(chan_id).isdigit():
                 target = guild.get_channel(int(chan_id))
             if target:
-                msg = await rate_limiter.send(target, **kwargs)
+                msg = await _enviar_no_canal(target, member, novo_nivel, kwargs)
                 if msg is None and channel is not None:
-                    await rate_limiter.send(channel, **kwargs)
+                    await _enviar_no_canal(channel, member, novo_nivel, kwargs)
             elif channel is not None:
-                await rate_limiter.send(channel, **kwargs)
+                await _enviar_no_canal(channel, member, novo_nivel, kwargs)
 
         else:  # "atual"
             if channel is not None:
-                await rate_limiter.send(channel, **kwargs)
+                await _enviar_no_canal(channel, member, novo_nivel, kwargs)
 
     # ─── Recompensa de cargo ───
     try:
@@ -242,22 +322,17 @@ async def processar_level_up(
         )
         return
 
-    if not rewards:
+    # Todas as recompensas já alcançadas: quem pula níveis (ganho grande de XP) não perde o cargo.
+    alcancadas: list[discord.Role] = []
+    for r in sorted(rewards or [], key=lambda r: int(r.get("level_required") or 0)):
+        try:
+            if int(r.get("level_required") or 0) <= novo_nivel and (role := guild.get_role(int(r["role_id"]))):
+                alcancadas.append(role)
+        except (ValueError, TypeError, KeyError):
+            continue
+    if not alcancadas:
         return
-
-    current = next(
-        (r for r in rewards if int(r.get("level_required", 0)) == novo_nivel),
-        None,
-    )
-    if not current:
-        return
-
-    try:
-        new_role = guild.get_role(int(current["role_id"]))
-    except (ValueError, TypeError, KeyError):
-        new_role = None
-    if not new_role:
-        return
+    new_role = alcancadas[-1]
 
     raw = settings.get("stack_roles")
     if isinstance(raw, bool):
@@ -268,18 +343,7 @@ async def processar_level_up(
             stack_mode = "substituir"
 
     if stack_mode == "substituir":
-        anteriores: list[discord.Role] = []
-        for r in rewards:
-            try:
-                if int(r.get("level_required", 0)) >= novo_nivel:
-                    continue
-                role = guild.get_role(int(r["role_id"]))
-                if role:
-                    anteriores.append(role)
-            except (ValueError, TypeError, KeyError):
-                continue
-
-        for prev in anteriores:
+        for prev in set(alcancadas) - {new_role}:
             if prev in member.roles:
                 try:
                     await member.remove_roles(
@@ -291,15 +355,17 @@ async def processar_level_up(
                         prev.id, member.id, e,
                     )
 
-    if new_role not in member.roles:
+    for role in (alcancadas if stack_mode == "acumular" else [new_role]):
+        if role in member.roles:
+            continue
         try:
             await member.add_roles(
-                new_role, reason=f"Recompensa nível {novo_nivel}",
+                role, reason=f"Recompensa nível {novo_nivel}",
             )
         except (discord.Forbidden, discord.HTTPException) as e:
             logger.exception(
                 "LevelRewards.add_roles falhou (Role: %s, User: %s): %s",
-                new_role.id, member.id, e,
+                role.id, member.id, e,
             )
 
 

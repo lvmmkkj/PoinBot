@@ -5,7 +5,7 @@ A regra de decisão fica em shared/travas.py (a mesma usada pelo painel web).
 from __future__ import annotations
 
 import logging
-from typing import Dict, List, Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 import discord
 from discord import app_commands, ui

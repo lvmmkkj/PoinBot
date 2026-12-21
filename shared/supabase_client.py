@@ -33,6 +33,19 @@ def _invalidate_guild(gid: str) -> None:
 invalidate_guild = _invalidate_guild
 
 
+def buscar_tudo(consulta: Callable[[], Any], pagina: int = 1000) -> list[dict]:
+    """Todas as linhas de uma consulta (o Supabase corta em 1000 por resposta).
+
+    `consulta` devolve a query montada do zero e com ordem estável, ex.: .order("id").
+    """
+    linhas: list[dict] = []
+    while True:
+        lote = consulta().range(len(linhas), len(linhas) + pagina - 1).execute().data or []
+        linhas += lote
+        if len(lote) < pagina:
+            return linhas
+
+
 class Database:
     def __init__(self, client: Client | None = None):
         self.supabase = client or _build_sync_client()
@@ -194,8 +207,8 @@ class Database:
         try:
             info = await self.get_premium_info(gid)
         except Exception as e:
+            # Não guarda em cache: uma falha do banco não pode desligar o premium por minutos
             print(f"[supabase] is_premium get_premium_info erro: {e}")
-            guild_cache.set(cache_key, False)
             return False
 
         if not info or not info.get("status"):

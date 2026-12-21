@@ -5,7 +5,7 @@ from discord import app_commands
 from discord.ext import commands
 import logging
 
-from shared.constants import level_from_exp
+from shared.constants import level_from_exp, xp_acumulado
 from utils import embeds
 from utils.checks import is_admin_or_poinmod
 
@@ -61,15 +61,8 @@ class AdminXP(commands.Cog):
         await interaction.response.defer(ephemeral=True)
 
         try:
-            dados = await self.db.get_user_level(gid, uid)
-            payload = {"level": nivel}
-
-            # ─── FIX: se não existir, inicializa XP zerado ───
-            if dados is None:
-                payload["exp"] = 0
-                payload["weekly_exp"] = 0
-
-            await self.db.upsert_user_level(gid, uid, payload)
+            # O banco recalcula o nível pelo XP a cada ganho: sem ajustar o XP, o nível voltaria
+            await self.db.upsert_user_level(gid, uid, {"level": nivel, "exp": xp_acumulado(nivel)})
             await interaction.followup.send(
                 embed=embeds.success(
                     f"Nível de {membro.mention} definido para **{nivel}**."

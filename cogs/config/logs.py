@@ -30,6 +30,13 @@ _audit_last: dict[tuple[int, int], float] = {}
 _audit_locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
+def _recente(entry: discord.AuditLogEntry) -> bool:
+    """Descarta registros antigos: sem isso, quem sai hoje aparece como expulso por um kick do mês passado."""
+    # O Discord junta exclusões de mensagem no mesmo registro por até 5 min
+    limite = 300 if entry.action is discord.AuditLogAction.message_delete else 15
+    return (discord.utils.utcnow() - entry.created_at).total_seconds() <= limite
+
+
 async def _fetch_executor_safe(
     guild: discord.Guild,
     action: discord.AuditLogAction,
@@ -54,6 +61,8 @@ async def _fetch_executor_safe(
         try:
             async with asyncio.timeout(5.0):  # type: ignore[attr-defined]
                 async for entry in guild.audit_logs(limit=5, action=action):
+                    if not _recente(entry):
+                        break
                     if target_id is None or (entry.target and entry.target.id == target_id):
                         return entry
                     if entry.target is None and target_id:
@@ -61,6 +70,8 @@ async def _fetch_executor_safe(
         except AttributeError:
             async def _inner():
                 async for entry in guild.audit_logs(limit=5, action=action):
+                    if not _recente(entry):
+                        break
                     if target_id is None or (entry.target and entry.target.id == target_id):
                         return entry
                     if entry.target is None and target_id:
@@ -239,12 +250,12 @@ class LoggingCog(commands.Cog):
                 )
                 if entry and entry.user:
                     bot_id = self.bot.user.id if self.bot.user else None
-                    if entry.user.id in (bot_id, guild.owner_id):
+                    if entry.user.id == bot_id:
                         deletado_por = "🛡️ AutoMod (Filtro Automático)"
                     else:
-                        deletado_por = entry.user.mention
+                        deletado_por = entry.user.name
             if not deletado_por:
-                deletado_por = f"Próprio Autor ({message.author.mention})"
+                deletado_por = "autor ou não identificado"
 
         is_ghost = bool(message.mention_everyone or message.mentions)
 
@@ -266,10 +277,10 @@ class LoggingCog(commands.Cog):
         emb.add_field(name="📢 Canal", value=message.channel.mention, inline=True)
 
         conteudo = (
-            conteudo_original[:1020] + "..."
-            if len(conteudo_original) > 1020
+            conteudo_original[:1000] + "..."
+            if len(conteudo_original) > 1000
             else conteudo_original
-        )
+        ).replace("```", "'''")
         emb.add_field(
             name="💬 Conteúdo",
             value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registado*",
@@ -321,7 +332,7 @@ class LoggingCog(commands.Cog):
             texto_msg = f"• **{autor_nome}**: {conteudo or '*[Sem texto]*'}"
             linhas_recuperadas.append(texto_msg)
 
-        resumo_conteudo = "\n".join(linhas_recuperadas[:8])
+        resumo_conteudo = "\n".join(linhas_recuperadas[:8]).replace("```", "'''")[:950]
         if len(linhas_recuperadas) > 8:
             resumo_conteudo += (
                 f"\n*... e mais {len(linhas_recuperadas) - 8} mensagem(ns).*"
@@ -445,7 +456,7 @@ class LoggingCog(commands.Cog):
         if is_kick:
             emb.add_field(
                 name="📄 Motivo",
-                value=f"`{entry.reason or 'Não especificado'}`",
+                value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                 inline=False,
             )
 
@@ -474,7 +485,7 @@ class LoggingCog(commands.Cog):
         if entry:
             emb.add_field(
                 name="📄 Motivo",
-                value=f"`{entry.reason or 'Não especificado'}`",
+                value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                 inline=True,
             )
         self._set_footer_author(emb, entry, "Poin Moderation Logger")
@@ -493,7 +504,7 @@ class LoggingCog(commands.Cog):
         if entry:
             emb.add_field(
                 name="📄 Motivo",
-                value=f"`{entry.reason or 'Não especificado'}`",
+                value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                 inline=True,
             )
         self._set_footer_author(emb, entry, "Poin Moderation Logger")
@@ -521,7 +532,7 @@ class LoggingCog(commands.Cog):
                 if entry:
                     emb.add_field(
                         name="📄 Motivo",
-                        value=f"`{entry.reason or 'Não especificado'}`",
+                        value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                         inline=False,
                     )
                 self._set_footer_author(emb, entry, "Poin Moderation Logger")
@@ -570,13 +581,13 @@ class LoggingCog(commands.Cog):
             if add:
                 emb.add_field(
                     name="➕ Cargos Adicionados",
-                    value=" ".join(r.mention for r in add),
+                    value=" ".join(r.mention for r in add[:40]),
                     inline=True,
                 )
             if rem:
                 emb.add_field(
                     name="➖ Cargos Removidos",
-                    value=" ".join(r.mention for r in rem),
+                    value=" ".join(r.mention for r in rem[:40]),
                     inline=True,
                 )
             self._set_footer_author(emb, entry, "Poin Roles Logger")

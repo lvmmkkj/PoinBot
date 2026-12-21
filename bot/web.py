@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from flask import flash, url_for, send_from_directory
 from markupsafe import Markup
-from PIL import Image, ImageOps
+from PIL import Image
 import time as _time
 from shared.cache import guild_cache
 
@@ -31,7 +31,9 @@ from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from bot.docs_data import DOCS_DB
 from bot.rate_limit import _rate_limit
 from bot.rbac import require_guild_access
-from cogs.leveling.rewards import testar_anuncio
+from cogs.leveling.rewards import testar_anuncio, validar_anuncio
+from cogs.moderation.automod import _compiled
+from shared.supabase_client import buscar_tudo
 
 logger = logging.getLogger(__name__)
 
@@ -367,6 +369,28 @@ def _check_csrf() -> bool:
     esperado = session.get("csrf_token") or ""
     # compare_digest: comparação em tempo constante
     return bool(esperado) and hmac.compare_digest(str(enviado), str(esperado))
+
+
+class ErroFormulario(ValueError):
+    """Valor inválido no formulário; o texto é mostrado ao usuário."""
+
+
+def _num(raw, padrao, lo, hi, nome: str, tipo=int):
+    """Número do formulário dentro de [lo, hi]. Vazio vira o padrão."""
+    raw = str(raw or "").strip().replace(",", ".")
+    if not raw:
+        return padrao
+    try:
+        valor = tipo(raw)
+    except ValueError:
+        valor = None
+    if valor is None or not lo <= valor <= hi:  # nan também cai aqui
+        raise ErroFormulario(f"{nome}: use um número de {lo} a {hi}.")
+    return valor
+
+
+def _flash_erro(e: Exception) -> None:
+    flash(str(e) if isinstance(e, ErroFormulario) else "Não foi possível salvar. Tente novamente em instantes.", "error")
 
 
 def _get_settings_cached(guild_id: str) -> dict:
@@ -1322,6 +1346,13 @@ def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, 
     return ctx, None
 
 
+def _exigir_cargo_permitido(guild_id: str, role_id: str) -> None:
+    """Impede distribuir, pelo painel, um cargo que o usuário não poderia dar no Discord."""
+    from bot.web_economia import _erro_cargo_loja  # web_economia importa este módulo
+    if erro := _erro_cargo_loja(guild_id, role_id):
+        raise ErroFormulario(erro)
+
+
 async def _testar_anuncio_dm(bot, guild_id: str, user_id: str, settings: dict) -> str:
     """Manda o anúncio de exemplo na DM de quem clicou. Retorna o erro, ou "" se deu certo."""
     guild = bot.get_guild(int(guild_id))
@@ -1386,38 +1417,49 @@ def dashboard_levels(guild_id: str):
 
                 fields = []
                 for i in range(len(field_names)):
-                    if field_names[i].strip():
+                    valor = field_values[i].strip() if i < len(field_values) else ""
+                    if field_names[i].strip() or valor:
                         fields.append({
                             "name": field_names[i].strip(),
-                            "value": field_values[i].strip() if i < len(field_values) else "",
+                            "value": valor,
                             "inline": i < len(field_inlines) and field_inlines[i] == "true",
                         })
 
+                atuais = _get_settings_cached(guild_id)
+                join_role_id = request.form.get("join_role_id") or None
+                # Cargo que já estava salvo não é revalidado (permite editar o resto)
+                if not testar and join_role_id and join_role_id != str(atuais.get("join_role_id") or ""):
+                    _exigir_cargo_permitido(guild_id, join_role_id)
+
                 payload = {
                     "guild_id": guild_id,
-                    "min_xp": int(request.form.get("min_xp", 15)),
-                    "max_xp": int(request.form.get("max_xp", 25)),
-                    "cooldown": int(request.form.get("cooldown", 60)),
-                    "join_role_id": request.form.get("join_role_id") or None,
+                    "min_xp": _num(request.form.get("min_xp"), 15, 1, 200, "XP mínimo"),
+                    "max_xp": _num(request.form.get("max_xp"), 25, 1, 200, "XP máximo"),
+                    "cooldown": _num(request.form.get("cooldown"), 60, 2, 3600, "Cooldown"),
+                    "join_role_id": join_role_id,
                     "announce_type": announce_type,
                     "announce_channel": announce_channel,
                     "announce_mode": announce_mode,
                     "announce_message": announce_message,
                     "announce_title": (request.form.get("announce_title") or "🎉 Level Up!"),
                     "announce_color": _safe_hex_color(request.form.get("announce_color"), "#F08742"),
-                    "announce_author_name": request.form.get("announce_author_name") or None,
-                    "announce_author_icon": request.form.get("announce_author_icon") or None,
-                    "announce_thumbnail": request.form.get("announce_thumbnail") or None,
-                    "announce_image": request.form.get("announce_image") or None,
-                    "announce_footer_text": request.form.get("announce_footer_text") or "Poin • Sistema de Níveis",
-                    "announce_footer_icon": request.form.get("announce_footer_icon") or None,
+                    "announce_author_name": (request.form.get("announce_author_name") or "").strip() or None,
+                    "announce_author_icon": (request.form.get("announce_author_icon") or "").strip() or None,
+                    "announce_thumbnail": (request.form.get("announce_thumbnail") or "").strip() or None,
+                    "announce_image": (request.form.get("announce_image") or "").strip() or None,
+                    "announce_footer_text": (request.form.get("announce_footer_text") or "").strip(),  # vazio = sem rodapé
+                    "announce_footer_icon": (request.form.get("announce_footer_icon") or "").strip() or None,
                     "announce_fields": fields,
                 }
+                if payload["min_xp"] > payload["max_xp"]:
+                    raise ErroFormulario("O XP mínimo não pode ser maior que o máximo.")
+                if erro := validar_anuncio(payload):
+                    raise ErroFormulario(erro)
                 if testar:
                     # Usa o que está no formulário, sem salvar.
                     erro = _run_async(_testar_anuncio_dm(
                         bot, guild_id, session["discord_user"]["id"],
-                        {**_get_settings_cached(guild_id), **payload},
+                        {**atuais, **payload},
                     ))
                     if erro is None:  # _run_async devolve None em timeout ou bot offline
                         erro = "Não foi possível confirmar o envio. Tente novamente em instantes."
@@ -1426,21 +1468,23 @@ def dashboard_levels(guild_id: str):
                 flash("Configurações salvas!", "success")
 
             elif form_type == "reward_create":
-                level = int(request.form.get("level_required", 1))
-                role_id = request.form.get("role_id")
-                if role_id and level >= 1:
-                    bot.supabase.table("level_rewards").upsert({
-                        "guild_id": guild_id, "level_required": level, "role_id": role_id,
-                    }, on_conflict="guild_id,level_required").execute()
-                    flash("Recompensa adicionada!", "success")
+                level = _num(request.form.get("level_required"), 1, 1, 1000, "Nível")
+                role_id = request.form.get("role_id") or ""
+                _exigir_cargo_permitido(guild_id, role_id)
+                bot.supabase.table("level_rewards").upsert({
+                    "guild_id": guild_id, "level_required": level, "role_id": role_id,
+                }, on_conflict="guild_id,level_required").execute()
+                flash("Recompensa adicionada!", "success")
 
             elif form_type == "reward_delete":
-                level = int(request.form.get("level_required", 1))
+                level = int(request.form["level_required"])
                 bot.supabase.table("level_rewards").delete() \
                     .eq("guild_id", guild_id).eq("level_required", level).execute()
                 flash("Recompensa removida.", "success")
 
         except Exception as e:
+            if testar and isinstance(e, ErroFormulario):
+                return jsonify(erro=str(e))
             if testar:
                 logger.exception("[Dashboard/levels] erro no teste guild=%s: %s", guild_id, e)
                 return jsonify(erro="Confira os valores do formulário e tente de novo."), 400
@@ -1448,7 +1492,7 @@ def dashboard_levels(guild_id: str):
                 "[Dashboard/levels] erro ao salvar guild=%s form=%s: %s",
                 guild_id, form_type, e,
             )
-            flash(f"Erro: {e}", "error")
+            _flash_erro(e)
 
         from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
@@ -1512,30 +1556,30 @@ def dashboard_premium(guild_id: str):
         channel_ids = request.form.getlist("channel_booster_id[]")
         channel_mults = request.form.getlist("channel_booster_mult[]")
 
-        role_boosters = []
-        for rid, mult in zip(role_ids, role_mults):
-            if rid and mult:
-                role_boosters.append({"role_id": str(rid), "multiplier": float(mult)})
-
-        channel_boosters = []
-        for cid, mult in zip(channel_ids, channel_mults):
-            if cid and mult:
-                channel_boosters.append({"channel_id": str(cid), "multiplier": float(mult)})
-
-        payload = {
-            "guild_id": guild_id,
-            "xp_multiplier": float(request.form.get("xp_multiplier", 1.0)),
-            "voice_enabled": request.form.get("voice_enabled") == "on",
-            "voice_multiplier": float(request.form.get("voice_multiplier", 1.0)),
-            "voice_min_users": request.form.get("voice_min_users", "2"),
-            "role_boosters": role_boosters,
-            "channel_boosters": channel_boosters,
-        }
-        bot.supabase.table("guild_settings").upsert(payload).execute()
+        try:
+            payload = {
+                "guild_id": guild_id,
+                "xp_multiplier": _num(request.form.get("xp_multiplier"), 1.0, 0.1, 10, "Multiplicador global", float),
+                "voice_enabled": request.form.get("voice_enabled") == "on",
+                "voice_multiplier": _num(request.form.get("voice_multiplier"), 1.0, 0.1, 100, "XP de voz", float),
+                "voice_min_users": str(_num(request.form.get("voice_min_users"), 2, 1, 99, "Mínimo de usuários")),
+                "role_boosters": [
+                    {"role_id": rid, "multiplier": _num(mult, 1.0, 0.1, 10, "Booster de cargo", float)}
+                    for rid, mult in zip(role_ids, role_mults) if rid.isdigit() and mult
+                ],
+                "channel_boosters": [
+                    {"channel_id": cid, "multiplier": _num(mult, 1.0, 0.1, 10, "Booster de canal", float)}
+                    for cid, mult in zip(channel_ids, channel_mults) if cid.isdigit() and mult
+                ],
+            }
+            bot.supabase.table("guild_settings").upsert(payload, on_conflict="guild_id").execute()
+            flash("Configurações Premium salvas!", "success")
+        except Exception as e:
+            logger.exception("[Dashboard/premium] erro guild=%s: %s", guild_id, e)
+            _flash_erro(e)
 
         from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
-        flash("Configurações Premium salvas!", "success")
         return redirect(f"/dashboard/{guild_id}/premium")
 
     settings = _get_settings_cached(guild_id)
@@ -1596,7 +1640,7 @@ def dashboard_settings(guild_id: str):
                 "[Dashboard/settings] erro guild=%s form=%s: %s",
                 guild_id, form_type, e,
             )
-            flash(f"Erro: {e}", "error")
+            _flash_erro(e)
 
         from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
@@ -1645,19 +1689,21 @@ def dashboard_automod(guild_id: str):
                     "actions": get_actions(m),
                     "ignore_roles": request.form.getlist(f"mod_{m}_ignore_roles"),
                     "ignore_channels": request.form.getlist(f"mod_{m}_ignore_channels"),
-                    "timeout_duration": int(request.form.get(f"mod_{m}_timeout_duration", 10) or 10),
+                    "timeout_duration": _num(request.form.get(f"mod_{m}_timeout_duration"), 10, 1, 40320, "Duração do castigo (minutos)"),
                 }
 
                 if m in ["link", "invite"]:
                     mod_data["whitelist"] = request.form.get(f"mod_{m}_whitelist", "")
                 if m in ["caps", "emoji", "newlines", "mentions"]:
-                    mod_data["limit"] = int(request.form.get(f"mod_{m}_limit", 5) or 5)
+                    mod_data["limit"] = _num(request.form.get(f"mod_{m}_limit"), 5, 1, 4000, "Limite do filtro")
                 if m == "spam":
-                    mod_data["threshold"] = int(request.form.get("mod_spam_threshold", 5) or 5)
-                    mod_data["timeframe"] = int(request.form.get("mod_spam_timeframe", 3) or 3)
+                    mod_data["threshold"] = _num(request.form.get("mod_spam_threshold"), 5, 2, 100, "Mensagens para spam")
+                    mod_data["timeframe"] = _num(request.form.get("mod_spam_timeframe"), 3, 1, 60, "Intervalo de spam (segundos)")
                 if m == "words":
                     mod_data["banned"] = [w.strip().lower() for w in request.form.get("mod_words_banned", "").split(",") if w.strip()]
                     mod_data["regex"] = request.form.get("mod_words_regex", "").strip()
+                    if mod_data["regex"] and _compiled(mod_data["regex"]) is None:
+                        raise ErroFormulario("A regex das palavras proibidas é inválida ou longa demais.")
 
                 modules[m] = mod_data
 
@@ -1672,11 +1718,11 @@ def dashboard_automod(guild_id: str):
 
                 for i in range(len(warns_list)):
                     escalation_rules.append({
-                        "warns": int(warns_list[i]),
-                        "time": int(time_list[i]),
+                        "warns": _num(warns_list[i], 3, 1, 100, "Advertências da regra"),
+                        "time": _num(time_list[i], 24, 1, 10000, "Prazo da regra"),
                         "time_unit": time_unit_list[i],
                         "action": action_list[i],
-                        "duration": int(dur_list[i]) if i < len(dur_list) else 10,
+                        "duration": _num(dur_list[i] if i < len(dur_list) else "", 10, 1, 40320, "Duração da regra"),
                         "duration_unit": dur_unit_list[i] if i < len(dur_unit_list) else "minutes",
                     })
 
@@ -1700,7 +1746,7 @@ def dashboard_automod(guild_id: str):
             logger.exception(
                 "[Dashboard/automod] erro guild=%s: %s", guild_id, e,
             )
-            flash(f"Erro: {e}", "error")
+            _flash_erro(e)
 
         from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
@@ -1737,11 +1783,15 @@ def dashboard_moderation(guild_id: str):
             return redirect(f"/dashboard/{guild_id}/moderation")
         raw = (request.form.get("poinmod_role_id") or "").strip()
         poinmod_role_id = int(raw) if raw.isdigit() else None
-        bot.supabase.table("guild_settings").upsert({
-            "guild_id": guild_id,
-            "poinmod_role_id": poinmod_role_id,
-        }, on_conflict="guild_id").execute()
-        flash("Cargo de PoinMod configurado!", "success")
+        try:
+            bot.supabase.table("guild_settings").upsert({
+                "guild_id": guild_id,
+                "poinmod_role_id": poinmod_role_id,
+            }, on_conflict="guild_id").execute()
+            flash("Cargo de PoinMod configurado!", "success")
+        except Exception as e:
+            logger.exception("[Dashboard/moderation] erro guild=%s: %s", guild_id, e)
+            _flash_erro(e)
 
         from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
@@ -1991,8 +2041,9 @@ def api_guild_insights(guild_id: str):
         total_coins = 0
         top_coins = []
         try:
-            res_econ = bot.supabase.table("user_economy").select("balance").eq("guild_id", guild_id).execute()
-            total_coins = sum(int(r.get("balance", 0) or 0) for r in (res_econ.data or []))
+            saldos = buscar_tudo(lambda: bot.supabase.table("user_economy").select("balance")
+                                 .eq("guild_id", guild_id).gt("balance", 0).order("user_id"))
+            total_coins = sum(int(r.get("balance") or 0) for r in saldos)
 
             res_top = bot.supabase.table("user_economy").select("user_id, balance") \
                 .eq("guild_id", guild_id).order("balance", desc=True).limit(5).execute()
@@ -2002,8 +2053,9 @@ def api_guild_insights(guild_id: str):
 
         total_bans = total_kicks = total_warns = 0
         try:
-            res_inf = bot.supabase.table("user_infractions").select("type").eq("guild_id", guild_id).execute()
-            for i in (res_inf.data or []):
+            infracoes = buscar_tudo(lambda: bot.supabase.table("user_infractions").select("type")
+                                    .eq("guild_id", guild_id).order("id"))
+            for i in infracoes:
                 t = i.get("type")
                 if t == "BAN": total_bans += 1
                 elif t == "KICK": total_kicks += 1
@@ -2432,7 +2484,7 @@ def admin_blog_editors_add():
         return redirect("/admin/blog/redatores")
     except Exception as e:
         logger.exception("[admin/blog/editors] erro ao adicionar %s: %s", user_id, e)
-        return f"Erro ao adicionar: {e}", 500
+        return "Não foi possível adicionar o redator. Tente novamente em instantes.", 500
 
 
 @web_bp.route("/admin/blog/redatores/remover/<user_id>", methods=["POST"])

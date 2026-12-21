@@ -9,7 +9,6 @@ import time
 
 import aiohttp
 import discord
-from discord import app_commands
 from discord.ext import commands, tasks
 
 from bot.errors import install as install_error_handler, report_error
@@ -166,7 +165,7 @@ class LevelBot(commands.AutoShardedBot):
                 return
             self._shutdown_started = True
             logger.info("🛑 Encerrando...")
-            asyncio.create_task(self.close())
+            self._task_close = asyncio.create_task(self.close())
 
         for sig in (signal.SIGTERM, signal.SIGINT):
             try:
@@ -194,7 +193,7 @@ class LevelBot(commands.AutoShardedBot):
             logger.exception("❌ Erro ao sincronizar slash: %s", e)
 
         # Posts novos da pasta novidades/ vão para a aba Novidades do site
-        asyncio.create_task(publicar_novidades(self))
+        self._task_novidades = asyncio.create_task(publicar_novidades(self))
 
         if self.extensions_falhas:
             logger.warning(

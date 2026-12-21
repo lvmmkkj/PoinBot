@@ -7,9 +7,12 @@ from discord import app_commands
 from discord.app_commands import locale_str
 from discord.ext import commands
 
-from cogs.leveling.rewards import testar_anuncio
+from cogs.leveling.rewards import (
+    DEFAULT_FOOTER, DEFAULT_MSG, DEFAULT_TITLE, testar_anuncio, validar_anuncio,
+)
 from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
 from utils import embeds
+from utils.imagem_url import formato_valido
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +73,43 @@ async def _tem_premium(interaction: discord.Interaction) -> bool:
 # ═════════════════════════════════════════════════════════
 # Modais
 # ═════════════════════════════════════════════════════════
+async def _salvar_anuncio(interaction: discord.Interaction, cog, gid: str, dados: dict, ok: str) -> None:
+    """Valida e salva um pedaço do anúncio, respondendo ao modal."""
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        cfg = await cog.db.get_guild_settings(gid)
+        erro = validar_anuncio({"announce_type": cfg.get("announce_type"), **dados})
+        if not erro:
+            await cog.db.upsert_guild_settings(gid, dados)
+    except Exception as e:
+        logger.exception("_salvar_anuncio falhou guild=%s: %s", gid, e)
+        erro = "Não foi possível concluir agora. Tente novamente em instantes."
+    await interaction.followup.send(
+        embed=embeds.error(erro) if erro else embeds.success(ok), ephemeral=True,
+    )
+
+
+def _campos_para_texto(fields: list | None) -> str:
+    """Um campo por linha: Nome | Valor (com "| lado" no fim quando fica lado a lado)."""
+    return "\n".join(
+        f"{f.get('name', '')} | {f.get('value', '')}" + (" | lado" if f.get("inline") else "")
+        for f in fields or [] if isinstance(f, dict)
+    )
+
+
+def _texto_para_campos(texto: str) -> list[dict]:
+    fields = []
+    for linha in texto.splitlines():
+        if not linha.strip():
+            continue
+        partes = [p.strip() for p in linha.split("|")]
+        inline = len(partes) > 2 and partes[-1].lower() == "lado"
+        if inline:
+            partes.pop()
+        fields.append({"name": partes[0], "value": " | ".join(partes[1:]), "inline": inline})
+    return fields
+
+
 class LevelUpTextModal(discord.ui.Modal):
     def __init__(self, cog, guild_id: str, current_title: str, current_msg: str):
         super().__init__(title="Editar Textos de Level Up")
@@ -79,39 +119,26 @@ class LevelUpTextModal(discord.ui.Modal):
         self.titulo = discord.ui.TextInput(
             label="Título do Anúncio",
             placeholder="🎉 Level Up!",
-            default=current_title or "🎉 Level Up!",
-            max_length=100,
+            default=(current_title or DEFAULT_TITLE)[:256],
+            max_length=256,
             required=True,
         )
         self.mensagem = discord.ui.TextInput(
             label="Mensagem do Anúncio",
             style=discord.TextStyle.paragraph,
-            placeholder="Parabéns {mention}, nível {level}!",
-            default=current_msg or "Parabéns {mention}, nível {level}!",
-            max_length=500,
+            placeholder="{mention} {username} {display_name} {level} {xp} {server} {membros}",
+            default=(current_msg or DEFAULT_MSG)[:4000],
+            max_length=4000,
             required=True,
         )
         self.add_item(self.titulo)
         self.add_item(self.mensagem)
 
     async def on_submit(self, interaction: discord.Interaction):
-        try:
-            await self.cog.db.upsert_guild_settings(self.guild_id, {
-                "announce_title": self.titulo.value.strip(),
-                "announce_message": self.mensagem.value.strip(),
-            })
-            await interaction.response.send_message(
-                embed=embeds.success("**Textos de anúncio atualizados com sucesso!**"),
-                ephemeral=True,
-            )
-        except Exception as e:
-            logger.exception(
-                "LevelUpTextModal.on_submit falhou guild=%s: %s",
-                self.guild_id, e,
-            )
-            await interaction.response.send_message(
-                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
-            )
+        await _salvar_anuncio(interaction, self.cog, self.guild_id, {
+            "announce_title": self.titulo.value.strip(),
+            "announce_message": self.mensagem.value.strip(),
+        }, "**Textos de anúncio atualizados com sucesso!**")
 
 
 class LevelUpVisualModal(discord.ui.Modal):
@@ -130,7 +157,8 @@ class LevelUpVisualModal(discord.ui.Modal):
         self.imagem = discord.ui.TextInput(
             label="URL da Imagem / Banner (Opcional)",
             placeholder="https://exemplo.com/imagem.png",
-            default=current_image or "",
+            default=(current_image or "")[:500],
+            max_length=500,
             required=False,
         )
         self.add_item(self.cor)
@@ -145,30 +173,63 @@ class LevelUpVisualModal(discord.ui.Modal):
                 ephemeral=True,
             )
 
-        imagem = self.imagem.value.strip() or None
-        if imagem and not (imagem.startswith("http://") or imagem.startswith("https://")):
-            return await interaction.response.send_message(
-                embed=embeds.error("A URL da imagem deve começar com http:// ou https://"),
-                ephemeral=True,
-            )
+        await _salvar_anuncio(interaction, self.cog, self.guild_id, {
+            "announce_color": cor.upper(),
+            "announce_image": self.imagem.value.strip() or None,
+        }, "**Visual de anúncio atualizado com sucesso!**")
 
-        try:
-            await self.cog.db.upsert_guild_settings(self.guild_id, {
-                "announce_color": cor.upper(),
-                "announce_image": imagem,
-            })
-        except Exception as e:
-            logger.exception(
-                "LevelUpVisualModal.on_submit falhou guild=%s: %s",
-                self.guild_id, e,
-            )
-            return await interaction.response.send_message(
-                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
-            )
 
-        await interaction.response.send_message(
-            embed=embeds.success("**Visual de anúncio atualizado com sucesso!**"),
-            ephemeral=True,
+class LevelUpDetalhesModal(discord.ui.Modal, title="Autor, Thumbnail e Rodapé"):
+    def __init__(self, cog, guild_id: str, cfg: dict):
+        super().__init__()
+        self.cog = cog
+        self.guild_id = guild_id
+        rodape = cfg.get("announce_footer_text")
+        self.entradas = {}
+        for chave, rotulo, dica, atual, limite in (
+            ("announce_author_name", "Nome do autor (topo)", "Sistema de Níveis", cfg.get("announce_author_name"), 256),
+            ("announce_author_icon", "Ícone do autor (URL)", "https://... ou {avatar}", cfg.get("announce_author_icon"), 500),
+            ("announce_thumbnail", "Thumbnail (URL)", "https://... ou {avatar}", cfg.get("announce_thumbnail"), 500),
+            ("announce_footer_text", "Rodapé (vazio = sem rodapé)", DEFAULT_FOOTER,
+             DEFAULT_FOOTER if rodape is None else rodape, 2048),
+            ("announce_footer_icon", "Ícone do rodapé (URL)", "https://... ou {avatar}", cfg.get("announce_footer_icon"), 500),
+        ):
+            entrada = discord.ui.TextInput(
+                label=rotulo, placeholder=dica, default=(atual or "")[:limite],
+                max_length=limite, required=False,
+            )
+            self.entradas[chave] = entrada
+            self.add_item(entrada)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        dados = {k: e.value.strip() or None for k, e in self.entradas.items()}
+        dados["announce_footer_text"] = dados["announce_footer_text"] or ""  # "" = escondido
+        await _salvar_anuncio(
+            interaction, self.cog, self.guild_id, dados,
+            "**Detalhes do anúncio atualizados!** Eles aparecem no estilo Embed Clássico.",
+        )
+
+
+class LevelUpCamposModal(discord.ui.Modal, title="Campos do Embed"):
+    def __init__(self, cog, guild_id: str, texto: str):
+        super().__init__()
+        self.cog = cog
+        self.guild_id = guild_id
+        self.campos = discord.ui.TextInput(
+            label="Um por linha: Nome | Valor",
+            style=discord.TextStyle.paragraph,
+            placeholder="⭐ Nível | {level} | lado\n✨ XP total | {xp} | lado",
+            default=texto,
+            max_length=4000,
+            required=False,
+        )
+        self.add_item(self.campos)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await _salvar_anuncio(
+            interaction, self.cog, self.guild_id,
+            {"announce_fields": _texto_para_campos(self.campos.value)},
+            "**Campos do anúncio atualizados!** Eles aparecem no estilo Embed Clássico.",
         )
 
 
@@ -1044,10 +1105,49 @@ class MessagesConfigView(discord.ui.View):
         btn_disable.callback = self._on_disable
         self.add_item(btn_disable)
 
+        btn_detalhes = discord.ui.Button(label="Autor e Rodapé", emoji="🪪", style=discord.ButtonStyle.secondary, row=2)
+        btn_detalhes.callback = self._on_detalhes
+        self.add_item(btn_detalhes)
+
+        btn_campos = discord.ui.Button(label="Campos", emoji="📋", style=discord.ButtonStyle.secondary, row=2)
+        btn_campos.callback = self._on_campos
+        self.add_item(btn_campos)
+
         self.add_item(BackButton())
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.author_id
+
+    async def _cfg_para_modal(self, interaction: discord.Interaction):
+        """(cog, guild_id, configs) para abrir um modal, ou None se já respondeu com erro."""
+        cog = interaction.client.get_cog("SettingsSlash")
+        if not interaction.guild or not cog:
+            return None
+        gid = str(interaction.guild.id)
+        try:
+            return cog, gid, await cog.db.get_guild_settings(gid)
+        except Exception as e:
+            logger.exception("MessagesConfigView | get_settings falhou guild=%s: %s", gid, e)
+            await interaction.response.send_message(
+                embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
+            )
+            return None
+
+    async def _on_detalhes(self, interaction: discord.Interaction):
+        if dados := await self._cfg_para_modal(interaction):
+            await interaction.response.send_modal(LevelUpDetalhesModal(*dados))
+
+    async def _on_campos(self, interaction: discord.Interaction):
+        if not (dados := await self._cfg_para_modal(interaction)):
+            return
+        cog, gid, cfg = dados
+        texto = _campos_para_texto(cfg.get("announce_fields"))
+        if len(texto) > 4000:
+            return await interaction.response.send_message(
+                embed=embeds.error("Seus campos são longos demais para editar por aqui. Use o painel do site."),
+                ephemeral=True,
+            )
+        await interaction.response.send_modal(LevelUpCamposModal(cog, gid, texto))
 
     async def _on_style(self, interaction: discord.Interaction):
         if not interaction.guild:
@@ -1637,9 +1737,9 @@ class SettingsSlash(commands.Cog):
         else:
             estilo = "🖼️ Embed Clássico"
 
-        cor = cfg.get("announce_color", "#F08742")
-        titulo = cfg.get("announce_title", "🎉 Level Up!")
-        msg = cfg.get("announce_message", "Parabéns {mention}, nível {level}!")
+        cor = cfg.get("announce_color") or "#F08742"
+        titulo = (cfg.get("announce_title") or DEFAULT_TITLE).replace("```", "'''")
+        msg = (cfg.get("announce_message") or DEFAULT_MSG).replace("```", "'''")
 
         emb.add_field(name="Estilo Visual", value=f"`{estilo}`", inline=True)
         emb.add_field(name="Cor do Embed", value=f"`{cor}`", inline=True)
@@ -1649,11 +1749,13 @@ class SettingsSlash(commands.Cog):
         emb.add_field(name="📌 Título", value=f"```{_truncate(titulo, 200)}```", inline=False)
         emb.add_field(name="📄 Mensagem", value=f"```{_truncate(msg, 200)}```", inline=False)
 
-        if cfg.get("announce_image"):
-            try:
-                emb.set_thumbnail(url=cfg["announce_image"])
-            except Exception:
-                pass
+        campos = len(cfg.get("announce_fields") or [])
+        rodape = "Escondido" if cfg.get("announce_footer_text") == "" else "Visível"
+        emb.add_field(name="📋 Campos", value=f"`{campos}`", inline=True)
+        emb.add_field(name="🪪 Rodapé", value=f"`{rodape}`", inline=True)
+
+        if formato_valido(cfg.get("announce_image")):
+            emb.set_thumbnail(url=cfg["announce_image"])
 
         return emb
 

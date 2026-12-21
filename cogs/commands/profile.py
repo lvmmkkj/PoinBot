@@ -425,19 +425,17 @@ class ProfileCog(commands.Cog):
             return False
         return str(info.get("user_id")) == str(user_id)
 
-    async def _posicoes(self, gid: str, uid: str) -> tuple[int, int]:
-        """Posição do membro no ranking geral e semanal do servidor."""
+    async def _posicoes(self, gid: str, exp: int, weekly: int) -> tuple[int, int]:
+        """Posição no ranking geral e semanal: 1 + quantos têm mais XP."""
         posicoes = []
-        for coluna in ("exp", "weekly_exp"):
+        for coluna, valor in (("exp", exp), ("weekly_exp", weekly)):
             try:
                 res = await self.db._run(
-                    lambda c=coluna: self.bot.supabase.table("user_levels")
-                    .select("user_id").eq("guild_id", gid)
-                    .order(c, desc=True).execute()
+                    lambda c=coluna, v=valor: self.bot.supabase.table("user_levels")
+                    .select("user_id", count="exact").eq("guild_id", gid)
+                    .gt(c, v).limit(1).execute()
                 )
-                posicoes.append(next(
-                    (i for i, r in enumerate(res.data or [], start=1) if r["user_id"] == uid), 1,
-                ))
+                posicoes.append((res.count or 0) + 1)
             except Exception:
                 posicoes.append(1)
         return posicoes[0], posicoes[1]
@@ -453,7 +451,9 @@ class ProfileCog(commands.Cog):
             [b.strip() for b in perfil["selected_badges"].split(",") if b.strip()]
             if perfil.get("selected_badges") else []
         )
-        server_rank, weekly_rank = await self._posicoes(gid, uid)
+        server_rank, weekly_rank = await self._posicoes(
+            gid, int(dados.get("exp") or 0), int(dados.get("weekly_exp") or 0),
+        )
         return await self._gerar_card(
             member, int(dados.get("exp") or 0), int(dados.get("level") or 0),
             int(dados.get("weekly_exp") or 0), server_rank, weekly_rank,
@@ -845,16 +845,10 @@ class ProfileCog(commands.Cog):
         # ─── Rank do servidor ───
         server_rank = 0
         try:
-            rank_res = await self.db._run(
-                lambda: self.bot.supabase.table("user_levels")
-                .select("user_id").eq("guild_id", gid)
-                .order("exp", desc=True).execute()
-            )
-            server_rank = next(
-                (i for i, r in enumerate(rank_res.data or [], start=1)
-                 if r["user_id"] == uid),
-                0,
-            )
+            meus = await self.db.get_user_level(gid, uid)
+            if meus:
+                exp, weekly = int(meus.get("exp") or 0), int(meus.get("weekly_exp") or 0)
+                server_rank = (await self._posicoes(gid, exp, weekly))[0]
         except Exception as e:
             logger.error(f"Cog: Profile | /perfil ver | {uid}", exc_info=e)
 
@@ -1008,7 +1002,7 @@ class ProfileCog(commands.Cog):
                 view=BadgeInfoView(interaction.locale),
             )
 
-        server_rank, weekly_rank = await self._posicoes(gid, uid)
+        server_rank, weekly_rank = await self._posicoes(gid, exp, weekly)
 
         buf = await self._gerar_card(
             alvo, exp, nivel, weekly,

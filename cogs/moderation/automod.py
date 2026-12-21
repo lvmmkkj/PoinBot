@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 
 import discord
+import regex
 from discord.ext import commands
 
 from shared.cache import TTLCache
@@ -52,7 +53,7 @@ def _host_permitido(host: str, whitelist: list[str]) -> bool:
     return False
 
 
-def _compiled(pattern: str) -> re.Pattern | None:
+def _compiled(pattern: str) -> regex.Pattern | None:
     """Compila e cacheia regex. Retorna None se inválida."""
     if not pattern or len(pattern) > _MAX_REGEX_LEN:
         return None
@@ -60,8 +61,8 @@ def _compiled(pattern: str) -> re.Pattern | None:
     if cached is not _MISSING:
         return cached
     try:
-        compiled = re.compile(pattern, re.IGNORECASE)
-    except re.error as e:
+        compiled = regex.compile(pattern, regex.IGNORECASE)
+    except regex.error as e:
         logger.warning("[AutoMod] Regex inválida (%r): %s", pattern, e)
         compiled = None
     _REGEX_CACHE.set(pattern, compiled)
@@ -287,7 +288,8 @@ class AutoMod(commands.Cog):
         if target_channel:
             try:
                 msg = await target_channel.send(
-                    f"⚠️ {member.mention}, sua mensagem foi removida. "
+                    f"⚠️ {member.mention}, sua mensagem "
+                    f"{'foi removida' if 'delete' in actions else 'quebrou uma regra do servidor'}. "
                     f"Motivo: *{reason}*"
                 )
                 await msg.delete(delay=6)
@@ -440,8 +442,12 @@ class AutoMod(commands.Cog):
 
                 if not reason and mod_config.get("regex"):
                     pattern = _compiled(mod_config["regex"])
-                    if pattern and pattern.search(content):
-                        reason = "Padrão Regex suspeito"
+                    try:
+                        # O limite de tempo impede que a regex de um servidor trave o bot em todos
+                        if pattern and pattern.search(content, timeout=0.1):
+                            reason = "Padrão Regex suspeito"
+                    except TimeoutError:
+                        logger.warning("[AutoMod] Regex lenta demais, ignorada (guild=%s)", message.guild.id)
 
             if reason:
                 if mod_id == "spam":

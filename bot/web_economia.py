@@ -17,6 +17,7 @@ from bot.web import (
 )
 from shared.economy_service import EconomyService, FRASES_TRABALHO, MULT_MAX
 from shared.emoji import emoji_valido
+from shared.supabase_client import buscar_tudo
 from shared.shop_service import fmt_duracao, ler_data, preco_atual, promocao_ativa
 from utils.checks import validar_cargo_automatico
 
@@ -476,9 +477,8 @@ def dashboard_economy_loja(guild_id: str):
     vendas: dict[int, int] = {}
     try:
         desde = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        res = bot.supabase.table("user_inventory").select("item_id") \
-            .eq("guild_id", guild_id).gte("bought_at", desde).limit(5000).execute()
-        for r in res.data or []:
+        for r in buscar_tudo(lambda: bot.supabase.table("user_inventory").select("item_id")
+                             .eq("guild_id", guild_id).gte("bought_at", desde).order("id")):
             vendas[r["item_id"]] = vendas.get(r["item_id"], 0) + 1
     except Exception as e:
         logger.warning("[Dashboard/economy/loja] vendas guild=%s: %s", guild_id, e)
@@ -558,8 +558,7 @@ def dashboard_economy_membros(guild_id: str):
     total = 0
     carteiras = 0
     try:
-        res = bot.supabase.table("user_economy").select("balance").eq("guild_id", guild_id).gt("balance", 0).execute()
-        saldos_todos = [int(r.get("balance") or 0) for r in res.data or []]
+        saldos_todos = _saldos(bot, guild_id)
         total, carteiras = sum(saldos_todos), len(saldos_todos)
     except Exception as e:
         logger.warning("[Dashboard/economy/membros] total guild=%s: %s", guild_id, e)
@@ -570,6 +569,12 @@ def dashboard_economy_membros(guild_id: str):
         total=total, carteiras=carteiras,
         **ctx,
     )
+
+
+def _saldos(bot, guild_id: str) -> list[int]:
+    linhas = buscar_tudo(lambda: bot.supabase.table("user_economy").select("balance")
+                         .eq("guild_id", guild_id).gt("balance", 0).order("user_id"))
+    return [int(r.get("balance") or 0) for r in linhas]
 
 
 def _ajustar_saldo(guild_id: str, guild, form) -> None:
@@ -611,16 +616,15 @@ def _zerar_economia(guild_id: str, guild, form) -> None:
     if (form.get("confirm") or "").strip().upper() != "ZERAR":
         flash('Digite ZERAR para confirmar.', "error")
         return
-    res = bot.supabase.table("user_economy").select("balance") \
-        .eq("guild_id", guild_id).gt("balance", 0).execute()
-    total = sum(int(r.get("balance") or 0) for r in res.data or [])
+    saldos = _saldos(bot, guild_id)
+    total = sum(saldos)
     bot.supabase.table("user_economy").update({"balance": 0, "daily_streak": 0}) \
         .eq("guild_id", guild_id).execute()
     bot.supabase.table("economy_transactions").insert({
         "user_id": _admin_id(), "guild_id": guild_id, "amount": 0, "type": "admin_reset",
-        "meta": {"by": _admin_id(), "removed_total": total, "wallets": len(res.data or [])},
+        "meta": {"by": _admin_id(), "removed_total": total, "wallets": len(saldos)},
     }).execute()
-    flash(f"Economia zerada: {_fmt(total)} moedas removidas de {len(res.data or [])} carteiras.", "success")
+    flash(f"Economia zerada: {_fmt(total)} moedas removidas de {len(saldos)} carteiras.", "success")
 
 
 # ============================================================

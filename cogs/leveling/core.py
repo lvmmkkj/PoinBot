@@ -100,7 +100,7 @@ class LevelingCore(commands.Cog):
         """Atualiza o streak diário do usuário (best-effort)."""
         try:
             last_at = user_data.get("last_streak_at") if user_data else None
-            streak = int(user_data.get("streak", 0)) if user_data else 0
+            streak = int(user_data.get("streak") or 0) if user_data else 0
 
             now_dt = datetime.now(timezone.utc)
             today = now_dt.date()
@@ -119,7 +119,7 @@ class LevelingCore(commands.Cog):
                 elif last_date == today - timedelta(days=1):
                     streak += 1
                     need_update = True
-                elif last_date < today - timedelta(days=1):
+                elif last_date is None or last_date < today - timedelta(days=1):
                     streak = 1
                     need_update = True
             else:

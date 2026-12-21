@@ -145,17 +145,17 @@
             <div class="form-grid-2">
               <div>
                 <span class="form-label">XP Mínimo</span>
-                <input type="number" id="min_xp" name="min_xp" value="{{ settings.get('min_xp') or 15 }}" min="1" class="input-dark">
+                <input type="number" id="min_xp" name="min_xp" value="{{ settings.get('min_xp') or 15 }}" min="1" max="200" class="input-dark">
               </div>
               <div>
                 <span class="form-label">XP Máximo</span>
-                <input type="number" id="max_xp" name="max_xp" value="{{ settings.get('max_xp') or 25 }}" min="1" class="input-dark">
+                <input type="number" id="max_xp" name="max_xp" value="{{ settings.get('max_xp') or 25 }}" min="1" max="200" class="input-dark">
               </div>
             </div>
             <div class="form-grid-2">
               <div>
                 <span class="form-label">Cooldown (segundos)</span>
-                <input type="number" name="cooldown" value="{{ settings.get('cooldown') or 60 }}" min="4" class="input-dark">
+                <input type="number" name="cooldown" value="{{ settings.get('cooldown') or 60 }}" min="2" max="3600" class="input-dark">
               </div>
               <div>
                 <span class="form-label">Cargo Autorole</span>
@@ -239,31 +239,31 @@
                   <div class="form-grid-2" style="margin-bottom: 15px;">
                     <div>
                       <span class="form-label">Nome do Autor (Topo)</span>
-                      <input type="text" name="announce_author_name" id="preview-author-name-input" value="{{ settings.get('announce_author_name') or '' }}" placeholder="Ex: Sistema de Níveis" class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" name="announce_author_name" id="preview-author-name-input" value="{{ settings.get('announce_author_name') or '' }}" placeholder="Ex: Sistema de Níveis" maxlength="256" class="input-dark" onkeyup="updatePreview()">
                     </div>
                     <div>
                       <span class="form-label">URL do Ícone do Autor</span>
-                      <input type="url" name="announce_author_icon" id="preview-author-icon-input" value="{{ settings.get('announce_author_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" maxlength="500" name="announce_author_icon" id="preview-author-icon-input" value="{{ settings.get('announce_author_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
                     </div>
                   </div>
                   <div class="form-grid-2" style="margin-bottom: 15px;">
                     <div>
                       <span class="form-label">URL da Thumbnail (Direita)</span>
-                      <input type="url" name="announce_thumbnail" id="preview-thumbnail-input" value="{{ settings.get('announce_thumbnail') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" maxlength="500" name="announce_thumbnail" id="preview-thumbnail-input" value="{{ settings.get('announce_thumbnail') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
                     </div>
                     <div>
                       <span class="form-label">URL da Imagem Grande (Baixo)</span>
-                      <input type="url" name="announce_image" id="preview-image-input" value="{{ settings.get('announce_image') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" maxlength="500" name="announce_image" id="preview-image-input" value="{{ settings.get('announce_image') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
                     </div>
                   </div>
                   <div class="form-grid-2" style="margin-bottom: 15px;">
                     <div>
                       <span class="form-label">Texto do Rodapé (Footer)</span>
-                      <input type="text" name="announce_footer_text" id="preview-footer-text-input" value="{{ settings.get('announce_footer_text') or '' }}" placeholder="Poin • Sistema de Níveis" maxlength="2048" class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" name="announce_footer_text" id="preview-footer-text-input" value="{{ 'Poin • Sistema de Níveis' if settings.get('announce_footer_text') is none else settings.get('announce_footer_text') }}" placeholder="Vazio = sem rodapé" maxlength="2048" class="input-dark" onkeyup="updatePreview()">
                     </div>
                     <div>
                       <span class="form-label">URL do Ícone do Rodapé</span>
-                      <input type="url" name="announce_footer_icon" id="preview-footer-icon-input" value="{{ settings.get('announce_footer_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" maxlength="500" name="announce_footer_icon" id="preview-footer-icon-input" value="{{ settings.get('announce_footer_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
                     </div>
                   </div>
                   <hr style="border-color: var(--border); margin: 15px 0;">
@@ -275,8 +275,8 @@
                     <div id="fields-container">
                       {% for field in settings.get('announce_fields') or [] %}
                       <div class="field-row">
-                        <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" value="{{ field.name or '' }}" onkeyup="updatePreview()">
-                        <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" value="{{ field.value or '' }}" onkeyup="updatePreview()">
+                        <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" maxlength="256" value="{{ field.name or '' }}" onkeyup="updatePreview()">
+                        <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" maxlength="1024" value="{{ field.value or '' }}" onkeyup="updatePreview()">
                         <div style="display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted); cursor: pointer; padding-top: 8px;">
                           <input type="hidden" name="field_inline[]" value="{{ 'true' if field.inline else 'false' }}">
                           <input type="checkbox" {% if field.inline %}checked{% endif %} onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; updatePreview()"> Inline
@@ -293,7 +293,7 @@
             <!-- CAMPO DE TEXTO PURO -->
             <div id="text-form-container" style="display: none;">
               <span class="form-label">Mensagem de Texto</span>
-              <textarea name="announce_message_text" id="preview-text-input" rows="3" class="input-dark" style="resize: vertical; line-height: 1.5;" onkeyup="updatePreview()">{{ settings.get('announce_message') or 'Parabéns {mention}, você chegou ao nível {level}!' }}</textarea>
+              <textarea name="announce_message_text" id="preview-text-input" rows="3" maxlength="1900" class="input-dark" style="resize: vertical; line-height: 1.5;" onkeyup="updatePreview()">{{ settings.get('announce_message') or 'Parabéns {mention}, você chegou ao nível {level}!' }}</textarea>
             </div>
 
             <!-- VARIÁVEIS (Ficam fora de tudo, sempre visíveis) -->
@@ -302,9 +302,13 @@
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <span class="var-code" onclick="insertVar('{mention}')" title="Menciona o usuário">{mention}</span>
                 <span class="var-code" onclick="insertVar('{level}')" title="Nível alcançado">{level}</span>
-                <span class="var-code" onclick="insertVar('{username}')" title="Nome do usuário">{username}</span>
+                <span class="var-code" onclick="insertVar('{username}')" title="Nome de usuário">{username}</span>
+                <span class="var-code" onclick="insertVar('{display_name}')" title="Apelido no servidor">{display_name}</span>
+                <span class="var-code" onclick="insertVar('{xp}')" title="XP total do nível alcançado">{xp}</span>
+                <span class="var-code" onclick="insertVar('{membros}')" title="Total de membros do servidor">{membros}</span>
                 <span class="var-code" onclick="insertVar('{server}')" title="Nome do servidor">{server}</span>
               </div>
+              <div style="font-size: 0.75rem; color: var(--muted); margin-top: 8px;">Nos campos de URL você pode usar <code>{avatar}</code> para o avatar de quem subiu de nível.</div>
             </div>
 
           </div>
@@ -320,11 +324,11 @@
               <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
                 <div style="width: 80px;">
                   <span class="form-label">Nível</span>
-                  <input type="number" name="reward_level" form="reward-form" value="10" min="1" class="input-dark">
+                  <input type="number" name="level_required" form="reward-form" value="10" min="1" max="1000" class="input-dark">
                 </div>
                 <div style="flex: 1; min-width: 150px;">
                   <span class="form-label">Cargo</span>
-                  <select name="reward_role" form="reward-form" class="input-dark">
+                  <select name="role_id" form="reward-form" class="input-dark">
                     {% for r in roles %}<option value="{{ r.id }}">@{{ r.name }}</option>{% endfor %}
                   </select>
                 </div>
@@ -343,12 +347,8 @@
                       <span style="color: #ed4245; text-decoration: line-through;">Cargo Deletado</span>
                     {% endif %}
                   </div>
-                  <form method="POST" style="margin: 0; position: relative; z-index: 10;" onsubmit="return confirm('Remover?');">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="form_type" value="reward_delete">
-                    <input type="hidden" name="level_required" value="{{ r.level_required }}">
-                    <button type="submit" class="btn btn-ghost" style="color: #f87171; padding: 6px;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
-                  </form>
+                  {# usa um form externo: um dentro do outro quebra o botão Salvar #}
+                    <button type="submit" form="reward-delete-form" name="level_required" value="{{ r.level_required }}" aria-label="Remover recompensa do nível {{ r.level_required }}" class="btn btn-ghost" style="color: #f87171; padding: 6px; position: relative; z-index: 10;"><i data-lucide="trash-2" style="width: 16px;"></i></button>
                 </div>
               {% else %}
                 <p style="color: var(--muted); text-align: center; font-size: 0.85rem; padding: 10px;">Nenhuma recompensa configurada.</p>
@@ -371,6 +371,10 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="form_type" value="reward_create">
   </form>
+  <form id="reward-delete-form" method="POST" style="display: none;" onsubmit="return confirm('Remover?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="form_type" value="reward_delete">
+  </form>
 </div>
 
 <script>
@@ -381,15 +385,26 @@
     return s;
   }
 
+  const AVATAR_EXEMPLO = 'https://cdn.discordapp.com/embed/avatars/0.png';
+  const VARS = { mention: '@Usuário', user: '@Usuário', name: 'usuario', username: 'usuario', display_name: 'Usuário',
+                 level: '10', xp: '16.000', server: 'Meu Servidor', membros: '250', avatar: AVATAR_EXEMPLO };
+
+  function formatPlain(msg) {
+    return clean(msg).replace(/{(\w+)}/g, (tudo, v) => VARS[v] ?? tudo);
+  }
+
   function formatMessage(msg) {
+    // Escapa antes: o texto salvo por outra pessoa não pode virar HTML nesta página
     return clean(msg)
-      .replace(/{mention}/g, '<span class="mention">@Usuário</span>')
+      .replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+      .replace(/{(mention|user)}/g, '<span class="mention">@Usuário</span>')
       .replace(/{level}/g, '<strong>10</strong>')
-      .replace(/{name}/g, 'Usuário')
-      .replace(/{username}/g, 'Usuário')
-      .replace(/{server}/g, 'Meu Servidor')
-      .replace(/{user}/g, '@Usuário')
+      .replace(/{(\w+)}/g, (tudo, v) => VARS[v] ?? tudo)
       .replace(/\n/g, '<br>');
+  }
+
+  function urlInvalida(url) {
+    return url !== '' && url !== '{avatar}' && !/^https?:\/\/[^\s'"()\\<>{};]+$/.test(url);
   }
 
   function syncMessages() {
@@ -430,8 +445,8 @@
     const row = document.createElement('div');
     row.className = 'field-row';
     row.innerHTML = `
-      <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" onkeyup="updatePreview()">
-      <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" onkeyup="updatePreview()">
+      <input type="text" name="field_name[]" placeholder="Nome (ex: ☀️ Novo Nível:)" maxlength="256" onkeyup="updatePreview()">
+      <input type="text" name="field_value[]" placeholder="Valor (ex: {level})" maxlength="1024" onkeyup="updatePreview()">
       <div style="display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted); cursor: pointer; padding-top: 8px;">
         <input type="hidden" name="field_inline[]" value="false">
         <input type="checkbox" onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; updatePreview()"> Inline
@@ -449,6 +464,21 @@
     if (minXp > maxXp) {
       alert('O XP Mínimo não pode ser maior que o XP Máximo!');
       return false;
+    }
+    // Confere aqui também: se o servidor recusar, a página recarrega e a edição se perde
+    for (const id of ['author-icon', 'thumbnail', 'image', 'footer-icon']) {
+      const input = document.getElementById(`preview-${id}-input`);
+      if (urlInvalida(input.value.trim())) {
+        alert('Link inválido: "' + input.value + '". Use http:// ou https://, sem espaços, aspas ou parênteses.');
+        return false;
+      }
+    }
+    for (const row of document.querySelectorAll('#fields-container .field-row')) {
+      const [nome, valor] = [...row.querySelectorAll('input[type="text"]')].map(i => i.value.trim());
+      if (!nome !== !valor) {
+        alert('Preencha o nome e o valor de cada campo customizado, ou remova o campo.');
+        return false;
+      }
     }
     syncMessages();
     return true;
@@ -499,7 +529,7 @@
       embedPreview.style.display = 'none';
       textPreview.style.display = 'block';
       const msgInput = clean(document.getElementById('preview-text-input').value);
-      document.getElementById('preview-text-msg').innerHTML = formatMessage(msgInput) || '<span style="color:#949ba4;font-style:italic;">Mensagem vazia...</span>';
+      document.getElementById('preview-text-msg').innerHTML = (msgInput && `<strong>${formatMessage(titleVal || '🎉 Level Up!')}</strong><br>${formatMessage(msgInput)}`) || '<span style="color:#949ba4;font-style:italic;">Mensagem vazia...</span>';
       return;
     }
 
@@ -509,8 +539,8 @@
     const embedBox = document.getElementById('preview-embed-box');
     embedBox.style.borderLeftColor = colorInput;
 
-    const authorName = clean(document.getElementById('preview-author-name-input').value);
-    const authorIcon = clean(document.getElementById('preview-author-icon-input').value);
+    const authorName = formatPlain(document.getElementById('preview-author-name-input').value);
+    const authorIcon = formatPlain(document.getElementById('preview-author-icon-input').value);
     const authorBox = document.getElementById('preview-author-box');
 
     if (authorName) {
@@ -526,8 +556,8 @@
       authorBox.style.display = 'none';
     }
 
-    const thumbUrl = clean(document.getElementById('preview-thumbnail-input').value);
-    const imgUrl = clean(document.getElementById('preview-image-input').value);
+    const thumbUrl = formatPlain(document.getElementById('preview-thumbnail-input').value);
+    const imgUrl = formatPlain(document.getElementById('preview-image-input').value);
 
     if (thumbUrl) {
       document.getElementById('preview-thumbnail').src = thumbUrl;
@@ -545,8 +575,8 @@
       document.getElementById('preview-image').removeAttribute('src');
     }
 
-    const footerText = clean(document.getElementById('preview-footer-text-input').value);
-    const footerIcon = clean(document.getElementById('preview-footer-icon-input').value);
+    const footerText = formatPlain(document.getElementById('preview-footer-text-input').value);
+    const footerIcon = formatPlain(document.getElementById('preview-footer-icon-input').value);
     document.getElementById('preview-footer-text').innerText = footerText || '';
     if (footerIcon) {
       document.getElementById('preview-footer-icon').src = footerIcon;
@@ -555,9 +585,9 @@
       document.getElementById('preview-footer-icon').style.display = 'none';
       document.getElementById('preview-footer-icon').removeAttribute('src');
     }
-    document.querySelector('.embed-footer').style.display = (footerText || footerIcon) ? 'flex' : 'none';
+    document.querySelector('.embed-footer').style.display = footerText ? 'flex' : 'none';
 
-    document.getElementById('preview-embed-title').innerText = titleVal || 'Sem título';
+    document.getElementById('preview-embed-title').innerText = formatPlain(titleVal) || '🎉 Level Up!';
     document.getElementById('preview-embed-msg').innerHTML = formatMessage(document.getElementById('preview-msg-input').value) || '<span style="color:#949ba4;font-style:italic;">Mensagem vazia...</span>';
 
     const fieldsContainer = document.getElementById('preview-fields-container');
@@ -580,7 +610,7 @@
 
             const fName = document.createElement('div');
             fName.className = 'embed-field-name';
-            fName.innerText = nameVal;
+            fName.innerText = formatPlain(nameVal);
 
             const fValue = document.createElement('div');
             fValue.className = 'embed-field-value';
