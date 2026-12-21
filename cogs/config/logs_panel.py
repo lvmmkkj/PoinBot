@@ -13,7 +13,7 @@ from utils import embeds
 logger = logging.getLogger(__name__)
 
 _CAT_MAP: dict[str, list[str]] = {
-    "mod":      ["mod"],
+    "mod":      ["mod", "timeout", "mem_ban"],
     "messages": ["messages", "msg_delete", "msg_edit", "msg_bulk"],
     "members":  ["members", "mem_join", "mem_leave", "mem_update"],
     "server":   ["server", "srv_channel", "srv_role", "srv_emoji"],

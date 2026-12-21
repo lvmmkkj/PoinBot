@@ -44,115 +44,22 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="form_type" value="logs">
       
-      <div class="section-title"><i data-lucide="shield" style="width:14px;"></i> Moderação</div>
+      {% for titulo, icone, _, tipos in logs_site %}
+      <div class="section-title"><i data-lucide="{{ icone }}" style="width:14px;"></i> {{ titulo }}</div>
       <div class="grid grid-2" style="gap: 15px; margin-bottom: 20px;">
+        {% for chave, rotulo in tipos %}
         <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Punições (Ban, Kick, Warn)</span>
-          <select name="log_mod" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">{{ rotulo }}</span>
+          <select name="log_{{ chave }}" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
+            <option value="">{{ 'Igual ao de punições' if chave in ('timeout', 'mem_ban') else 'Desativado' }}</option>
             {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('mod') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
+              <option value="{{ c.id }}" {% if logs[chave] == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
             {% endfor %}
           </select>
         </label>
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Timeouts (Silenciar)</span>
-          <select name="log_timeout" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('timeout') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
+        {% endfor %}
       </div>
-
-      <div class="section-title"><i data-lucide="pencil" style="width:14px;"></i> Mensagens</div>
-      <div class="grid grid-2" style="gap: 15px; margin-bottom: 20px;">
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Deletadas / Editadas</span>
-          <select name="log_msg_delete" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('msg_delete') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Limpezas (Bulk Delete)</span>
-          <select name="log_msg_bulk" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('msg_bulk') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      </div>
-
-      <div class="section-title"><i data-lucide="user-plus" style="width:14px;"></i> Membros</div>
-      <div class="grid grid-2" style="gap: 15px; margin-bottom: 20px;">
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Entradas / Saídas</span>
-          <select name="log_mem_join" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('mem_join') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Cargos / Apelidos</span>
-          <select name="log_mem_update" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('mem_update') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      </div>
-
-      <div class="section-title"><i data-lucide="server" style="width:14px;"></i> Servidor</div>
-      <div class="grid grid-2" style="gap: 15px; margin-bottom: 20px;">
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Canais Criados/Deletados</span>
-          <select name="log_srv_channel" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('srv_channel') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Cargos Criados/Deletados</span>
-          <select name="log_srv_role" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('srv_role') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      </div>
-
-      <div class="section-title"><i data-lucide="bar-chart-2" style="width:14px;"></i> Níveis & Voz</div>
-      <div class="grid grid-2" style="gap: 15px; margin-bottom: 25px;">
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Level Up</span>
-          <select name="log_leveling" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('leveling') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">Voz (Entrar/Sair)</span>
-          <select name="log_voice" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">Desativado</option>
-            {% for c in text_channels %}
-              <option value="{{ c.id }}" {% if settings.get('log_channels', {}).get('voice') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      </div>
+      {% endfor %}
 
       <div style="display: flex; justify-content: flex-end;">
         <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
@@ -165,9 +72,9 @@
   <!-- BLACKLIST -->
   <div class="card" style="padding: 25px; border-radius: 16px;">
     <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-      <i data-lucide="ban"></i> Blacklist de XP
+      <i data-lucide="ban"></i> Lista negra de XP
     </h3>
-    <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Membros com estes cargos ou nesses canais não ganharão XP.</p>
+    <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Membros com estes cargos ou nesses canais e calls não ganharão XP.</p>
     
     <form method="POST">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -176,11 +83,10 @@
       <label style="display: block; margin-bottom: 20px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
           <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; text-transform: uppercase;">Cargos Bloqueados</span>
-          <span style="font-size: 0.65rem; color: var(--muted);">Segure Ctrl para múltiplos</span>
         </div>
         <select name="bl_roles" multiple>
           {% for r in roles %}
-            <option value="{{ r.id }}" {% if r.id|string in settings.get('blacklisted_roles', []) %}selected{% endif %}>@{{ r.name }}</option>
+            <option value="{{ r.id }}" {% if r.id|string in listas['blacklisted_roles'] %}selected{% endif %}>@{{ r.name }}</option>
           {% endfor %}
         </select>
       </label>
@@ -188,18 +94,28 @@
       <label style="display: block; margin-bottom: 25px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
           <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; text-transform: uppercase;">Canais Bloqueados</span>
-          <span style="font-size: 0.65rem; color: var(--muted);">Segure Ctrl para múltiplos</span>
         </div>
         <select name="bl_channels" multiple>
           {% for c in text_channels %}
-            <option value="{{ c.id }}" {% if c.id|string in settings.get('blacklisted_text_channels', []) %}selected{% endif %}>#{{ c.name }}</option>
+            <option value="{{ c.id }}" {% if c.id|string in listas['blacklisted_text_channels'] %}selected{% endif %}>#{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label style="display: block; margin-bottom: 25px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; text-transform: uppercase;">Calls Bloqueadas</span>
+        </div>
+        <select name="bl_voice" multiple>
+          {% for c in voice_channels %}
+            <option value="{{ c.id }}" {% if c.id|string in listas['blacklisted_voice_channels'] %}selected{% endif %}>🔊 {{ c.name }}</option>
           {% endfor %}
         </select>
       </label>
 
       <div style="display: flex; justify-content: flex-end;">
         <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
-          <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar Blacklist
+          <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar lista negra
         </button>
       </div>
     </form>

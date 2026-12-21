@@ -89,6 +89,34 @@ class Painel(unittest.TestCase):
             self.assertIsNone(self.post("premium", {"csrf_token": "t", "xp_multiplier": v})[0], v)
         self.assertEqual(self.post("premium", {"csrf_token": "t", "xp_multiplier": "1,5"})[0]["xp_multiplier"], 1.5)
 
+    def test_logs_mostram_e_preservam_o_que_o_discord_gravou(self):
+        # /setup grava grupos e o painel do Discord grava números
+        cfg = {"log_channels": {"mod": 5, "messages": "6", "msg_edit": 7}}
+        atuais = web._logs_atuais(cfg)
+        self.assertEqual((atuais["mod"], atuais["msg_delete"], atuais["msg_edit"], atuais["mem_ban"]), ("5", "6", "7", ""))
+        with patch.object(web, "_get_settings_cached", lambda i: cfg):
+            form = {"csrf_token": "t", "form_type": "logs", **{f"log_{k}": v for k, v in atuais.items()}}
+            salvo, _ = self.post("settings", form)
+            self.assertEqual({k: v for k, v in salvo["log_channels"].items() if v},
+                             {"mod": "5", "msg_delete": "6", "msg_edit": "7", "msg_bulk": "6"})
+            self.bot.get_guild.return_value.get_channel.return_value = None  # canal de outro servidor
+            self.assertIsNone(self.post("settings", {**form, "log_voice": "99"})[0])
+
+    def test_cargo_de_staff_so_admin_muda(self):
+        guild = self.bot.get_guild.return_value
+        guild.owner_id = 1
+        membro = guild.get_member.return_value
+        for admin in (False, True):
+            membro.guild_permissions.administrator = admin
+            salvo, _ = self.post("moderation", {"csrf_token": "t", "poinmod_role_id": "5"})
+            self.assertEqual(bool(salvo), admin)
+
+    def test_tribunal_diz_o_que_esta_errado(self):
+        base = {"csrf_token": "t", "enabled": "on", "vote_hours": "24"}
+        self.assertIn("fórum", self.post("tribunal", base)[1])
+        self.assertIn("Prazo", self.post("tribunal", {**base, "forum_channel_id": "3", "vote_hours": "9999"})[1])
+        self.assertTrue(self.post("tribunal", {**base, "forum_channel_id": "3"})[0])
+
     def test_erro_do_banco_nao_vaza(self):
         self.bot.supabase.table.return_value.upsert.side_effect = RuntimeError("segredo")
         self.assertNotIn("segredo", self.post("levels", NIVEIS)[1])

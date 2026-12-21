@@ -162,7 +162,7 @@
             <span class="tb-id">#{{ c.id }}</span>
             <div class="tb-caso-info">
               <strong>{{ nomes.get(c.target_id|string, c.target_id) }} · {{ c.reason_label }}</strong>
-              <span>Aberto por {{ nomes.get(c.reporter_id|string, c.reporter_id) }} em {{ (c.created_at or '')[:10].replace('-', '/') }}{% if c.result_note %} · {{ c.result_note }}{% endif %}</span>
+              <span>Aberto por {{ nomes.get(c.reporter_id|string, c.reporter_id) }} em {% set d = c.created_at or '' %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% if c.result_note %} · {{ c.result_note }}{% endif %}</span>
             </div>
             <span class="tb-tag tb-{{ c.status }}">{{ status_txt.get(c.status, c.status) }}</span>
           </div>

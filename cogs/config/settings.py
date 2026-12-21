@@ -155,7 +155,7 @@ class LevelUpVisualModal(discord.ui.Modal):
             required=True,
         )
         self.imagem = discord.ui.TextInput(
-            label="URL da Imagem / Banner (Opcional)",
+            label="URL da Imagem / Banner",
             placeholder="https://exemplo.com/imagem.png",
             default=(current_image or "")[:500],
             max_length=500,

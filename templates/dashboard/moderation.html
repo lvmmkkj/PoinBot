@@ -101,7 +101,7 @@
 
             <div class="p-meta">
               <span>Por: <strong>{{ user_cache.get(i.moderator_id|string, i.moderator_id) }}</strong></span>
-              <span>{{ i.created_at[:10].replace('-', '/') }}</span>
+              <span>{% set d = i.created_at or '' %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}</span>
             </div>
             
           </div>

@@ -1247,27 +1247,20 @@ def meus_servidores():
 # ============================================================
 @web_bp.route("/dashboard/<guild_id>", methods=["GET"])
 def dashboard(guild_id):
-    from bot.auth import _get_candidatas
-
-    user = session.get("discord_user")
-    token = session.get("discord_token")
-
-    if not user or not token:
+    if not session.get("discord_user") or not session.get("discord_token"):
         return redirect("/auth/discord")
 
     bot = _get_bot()
     if not bot:
-        return "Bot offline.", 500
+        return _pagina_erro(*_BOT_OFFLINE)
 
-    guilds_perm = _get_candidatas(token, bot)
-    guild_data = next((g for g in guilds_perm if str(g["id"]) == str(guild_id)), None)
-
+    guild_data = require_guild_access(guild_id)
     if not guild_data:
-        return "Você não tem permissão para gerenciar este servidor.", 403
+        return _pagina_erro(*_SEM_ACESSO)
 
     guild = bot.get_guild(int(guild_id))
     if not guild:
-        return "O bot não está neste servidor.", 404
+        return _pagina_erro(404, "O Poin não está neste servidor", "Adicione o Poin de novo para usar o painel.")
 
     settings = _get_settings_cached(guild_id)
 
@@ -1318,15 +1311,24 @@ def dashboard_root(guild_id: str):
 # ============================================================
 # Dashboard helpers
 # ============================================================
+_BOT_OFFLINE = (503, "O Poin está reiniciando", "Espere alguns segundos e recarregue a página.")
+_SEM_ACESSO = (403, "Sem acesso a este servidor",
+               "Você precisa da permissão Gerenciar Servidor. Se você já tem, seu login pode ter expirado: saia e entre de novo.")
+
+
+def _pagina_erro(codigo: int, titulo: str, texto: str):
+    return render_template("404.html", codigo=codigo, titulo=titulo, texto=texto), codigo
+
+
 def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, **extra):
     bot = _get_bot()
     if not bot:
-        return None, ("Bot offline", 500)
+        return None, _pagina_erro(*_BOT_OFFLINE)
     if not session.get("discord_user"):
         return None, redirect("/auth/discord")
     guild = require_guild_access(guild_id)
     if not guild:
-        return None, ("Você não tem permissão para gerenciar este servidor.", 403)
+        return None, _pagina_erro(*_SEM_ACESSO)
 
     premium_info = {}
     try:
@@ -1353,6 +1355,26 @@ def _exigir_cargo_permitido(guild_id: str, role_id: str) -> None:
         raise ErroFormulario(erro)
 
 
+def _exigir_admin(guild_id: str) -> None:
+    """O cargo de staff dá ban/kick pelo Poin: quem só tem Gerenciar Servidor não pode se promover."""
+    guild = _get_bot().get_guild(int(guild_id))
+    uid = int((session.get("discord_user") or {}).get("id") or 0)
+    membro = guild and (guild.get_member(uid) or _run_async(guild.fetch_member(uid), quiet=True))
+    if not membro or not (membro.guild_permissions.administrator or membro.id == guild.owner_id):
+        raise ErroFormulario("Só administradores do servidor podem mudar o cargo de staff.")
+
+
+def _exigir_canal(guild_id: str, canal_id: str) -> None:
+    """O canal existe neste servidor e o Poin consegue escrever nele."""
+    guild = _get_bot().get_guild(int(guild_id))
+    canal = guild.get_channel(int(canal_id)) if guild and canal_id.isdigit() else None
+    if not isinstance(canal, discord.TextChannel):
+        raise ErroFormulario("Canal não encontrado neste servidor.")
+    p = canal.permissions_for(guild.me)
+    if not (p.view_channel and p.send_messages and p.embed_links):
+        raise ErroFormulario(f"Preciso de Ver Canal, Enviar Mensagens e Inserir Links em #{canal.name}.")
+
+
 def _campos_engajamento(guild_id: str, form, atuais: dict) -> dict:
     """Temporada, prestígio e destaques: os mesmos ajustes de /config no Discord."""
     cargo = form.get("season_role_id") or None
@@ -1360,13 +1382,7 @@ def _campos_engajamento(guild_id: str, form, atuais: dict) -> dict:
         _exigir_cargo_permitido(guild_id, cargo)
     canal_id = form.get("starboard_channel_id") or None
     if canal_id and canal_id != str(atuais.get("starboard_channel_id") or ""):
-        guild = _get_bot().get_guild(int(guild_id))
-        canal = guild.get_channel(int(canal_id)) if guild and canal_id.isdigit() else None
-        if not isinstance(canal, discord.TextChannel):
-            raise ErroFormulario("Canal de destaques não encontrado neste servidor.")
-        p = canal.permissions_for(guild.me)
-        if not (p.view_channel and p.send_messages and p.embed_links):
-            raise ErroFormulario(f"Preciso de Ver Canal, Enviar Mensagens e Inserir Links em #{canal.name}.")
+        _exigir_canal(guild_id, canal_id)
     return {
         "season_role_id": cargo,
         "prestige_level": _num(form.get("prestige_level"), 0, 0, 4000, "Nível do prestígio"),
@@ -1618,6 +1634,28 @@ def dashboard_premium(guild_id: str):
 # ============================================================
 # Dashboard — Configurações (Logs e Blacklists)
 # ============================================================
+# (título, ícone, chave de grupo gravada pelo /setup e pelo painel do Discord, [(chave, rótulo)])
+LOGS_SITE = [
+    ("Moderação", "shield", None, [
+        ("mod", "Punições dadas pelo Poin e expulsões"), ("timeout", "Castigos (timeout)"), ("mem_ban", "Banimentos")]),
+    ("Mensagens", "pencil", "messages", [
+        ("msg_delete", "Mensagens apagadas"), ("msg_edit", "Mensagens editadas"), ("msg_bulk", "Limpezas em massa")]),
+    ("Membros", "user-plus", "members", [
+        ("mem_join", "Entradas"), ("mem_leave", "Saídas"), ("mem_update", "Cargos e apelidos")]),
+    ("Servidor", "server", "server", [
+        ("srv_channel", "Canais criados e apagados"), ("srv_role", "Cargos criados e apagados")]),
+    ("Níveis e voz", "bar-chart-2", None, [
+        ("leveling", "Subidas de nível"), ("voice", "Entradas e saídas de call")]),
+]
+
+
+def _logs_atuais(settings: dict) -> dict[str, str]:
+    """Canal em uso por tipo de log; o tipo sem canal próprio herda o do grupo, como em logs.py."""
+    logs = settings.get("log_channels") or {}
+    return {chave: str(logs.get(chave) or logs.get(grupo) or "")
+            for _, _, grupo, tipos in LOGS_SITE for chave, _ in tipos}
+
+
 @web_bp.route("/dashboard/<guild_id>/settings", methods=["GET", "POST"])
 def dashboard_settings(guild_id: str):
     ctx, err = _dashboard_ctx(guild_id, "settings", "Configurações de Logs", "settings-2")
@@ -1634,22 +1672,11 @@ def dashboard_settings(guild_id: str):
         form_type = request.form.get("form_type")
         try:
             if form_type == "logs":
-                log_channels = {
-                    "mod": request.form.get("log_mod") or None,
-                    "timeout": request.form.get("log_timeout") or None,
-                    "msg_delete": request.form.get("log_msg_delete") or None,
-                    "msg_edit": request.form.get("log_msg_edit") or None,
-                    "msg_bulk": request.form.get("log_msg_bulk") or None,
-                    "mem_join": request.form.get("log_mem_join") or None,
-                    "mem_leave": request.form.get("log_mem_leave") or None,
-                    "mem_ban": request.form.get("log_mem_ban") or None,
-                    "mem_update": request.form.get("log_mem_update") or None,
-                    "srv_channel": request.form.get("log_srv_channel") or None,
-                    "srv_role": request.form.get("log_srv_role") or None,
-                    "srv_emoji": request.form.get("log_srv_emoji") or None,
-                    "voice": request.form.get("log_voice") or None,
-                    "leveling": request.form.get("log_leveling") or None,
-                }
+                atuais = _logs_atuais(_get_settings_cached(guild_id))
+                log_channels = {k: request.form.get(f"log_{k}") or None for k in atuais}
+                for chave, canal in log_channels.items():
+                    if canal and canal != atuais[chave]:
+                        _exigir_canal(guild_id, canal)
                 bot.supabase.table("guild_settings").upsert({"guild_id": guild_id, "log_channels": log_channels}).execute()
                 flash("Logs configurados!", "success")
 
@@ -1658,8 +1685,9 @@ def dashboard_settings(guild_id: str):
                     "guild_id": guild_id,
                     "blacklisted_roles": request.form.getlist("bl_roles"),
                     "blacklisted_text_channels": request.form.getlist("bl_channels"),
+                    "blacklisted_voice_channels": request.form.getlist("bl_voice"),
                 }).execute()
-                flash("Blacklist atualizada!", "success")
+                flash("Lista negra atualizada!", "success")
         except Exception as e:
             logger.exception(
                 "[Dashboard/settings] erro guild=%s form=%s: %s",
@@ -1676,12 +1704,25 @@ def dashboard_settings(guild_id: str):
     text_channels = list(guild_obj.text_channels) if guild_obj else []
     roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default()] if guild_obj else []
 
-    return render_template("dashboard/settings.html", settings=settings, text_channels=text_channels, roles=roles, **ctx)
+    voice_channels = [*guild_obj.voice_channels, *guild_obj.stage_channels] if guild_obj else []
+    listas = {k: {str(i) for i in settings.get(k) or []}
+              for k in ("blacklisted_roles", "blacklisted_text_channels", "blacklisted_voice_channels")}
+
+    return render_template("dashboard/settings.html", settings=settings, text_channels=text_channels, roles=roles,
+                           voice_channels=voice_channels, listas=listas, logs_site=LOGS_SITE,
+                           logs=_logs_atuais(settings), **ctx)
 
 
 # ============================================================
 # Dashboard — AutoMod
 # ============================================================
+_FILTROS = {
+    "link": "Links", "invite": "Convites", "caps": "Maiúsculas", "emoji": "Emojis", "newlines": "Quebras de linha",
+    "mentions": "Menções", "repeat": "Repetição", "zalgo": "Zalgo", "phishing": "Phishing", "spam": "Spam",
+    "words": "Palavras proibidas",
+}
+
+
 @web_bp.route("/dashboard/<guild_id>/automod", methods=["GET", "POST"])
 def dashboard_automod(guild_id: str):
     ctx, err = _dashboard_ctx(guild_id, "automod", "AutoMod & Proteção", "shield-alert")
@@ -1706,9 +1747,7 @@ def dashboard_automod(guild_id: str):
                 return actions
 
             modules = {}
-            mod_ids = ["link", "invite", "caps", "emoji", "newlines", "mentions", "repeat", "zalgo", "phishing", "spam", "words"]
-
-            for m in mod_ids:
+            for m in _FILTROS:
                 mod_data = {
                     "enabled": request.form.get(f"mod_{m}_enabled") == "on",
                     "actions": get_actions(m),
@@ -1767,6 +1806,9 @@ def dashboard_automod(guild_id: str):
                 "automod_config": automod_data,
             }, on_conflict="guild_id").execute()
             flash("Configurações do AutoMod salvas!", "success")
+            sem_acao = [_FILTROS[m] for m, d in modules.items() if d["enabled"] and not d["actions"]]
+            if automod_data["enabled"] and sem_acao:
+                flash("Sem nenhuma ação marcada, estes filtros não fazem nada: " + ", ".join(sem_acao) + ".", "error")
         except Exception as e:
             logger.exception(
                 "[Dashboard/automod] erro guild=%s: %s", guild_id, e,
@@ -1809,6 +1851,9 @@ def dashboard_moderation(guild_id: str):
         raw = (request.form.get("poinmod_role_id") or "").strip()
         poinmod_role_id = int(raw) if raw.isdigit() else None
         try:
+            _exigir_admin(guild_id)
+            if poinmod_role_id and not bot.get_guild(int(guild_id)).get_role(poinmod_role_id):
+                raise ErroFormulario("Cargo não encontrado neste servidor.")
             bot.supabase.table("guild_settings").upsert({
                 "guild_id": guild_id,
                 "poinmod_role_id": poinmod_role_id,
@@ -1997,24 +2042,26 @@ def dashboard_tribunal(guild_id: str):
                 ids_usados.add(rid)
                 motivos.append({
                     "id": rid, "label": label, "action": acao,
-                    "duration": max(1, min(40320, int(duracoes[i] or 60))) if acao == "timeout" else 0,
-                    "votes": max(1, min(25, int(votos[i] or 2))),
+                    "duration": _num(duracoes[i], 60, 1, 40320, f"Duração de “{label}” (minutos)") if acao == "timeout" else 0,
+                    "votes": _num(votos[i], 2, 1, 25, f"Votos de “{label}”"),
                 })
             cfg = {
                 "enabled": request.form.get("enabled") == "on",
                 "forum_channel_id": request.form.get("forum_channel_id") or None,
                 "staff_role_ids": request.form.getlist("staff_role_ids"),
                 "superior_role_ids": request.form.getlist("superior_role_ids"),
-                "vote_hours": max(1, min(336, int(request.form.get("vote_hours") or 24))),
+                "vote_hours": _num(request.form.get("vote_hours"), 24, 1, 336, "Prazo da votação (horas)"),
                 "reasons": motivos[:25],
             }
+            if cfg["enabled"] and not cfg["forum_channel_id"]:
+                raise ErroFormulario("Escolha o fórum dos casos antes de ligar o tribunal.")
             bot.supabase.table("guild_settings").upsert(
                 {"guild_id": guild_id, "tribunal_config": cfg}, on_conflict="guild_id",
             ).execute()
             flash("Tribunal salvo.", "success")
         except Exception as e:
             logger.exception("[Dashboard/tribunal] guild=%s: %s", guild_id, e)
-            flash("Não foi possível salvar. Confira os campos.", "error")
+            _flash_erro(e)
         from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
         return redirect(f"/dashboard/{guild_id}/tribunal")

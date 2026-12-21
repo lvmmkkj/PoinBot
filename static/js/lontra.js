@@ -116,4 +116,21 @@
     responder(buscar(q), q);
     texto.value = "";
   });
+
+  // Some enquanto houver um botão embaixo dela (Salvar, Adicionar...), para nunca tapar o clique
+  function desviar() {
+    const a = root.getBoundingClientRect();
+    const tapa = chat.hidden && [...document.querySelectorAll('.dx-main button, .dx-main .btn, .savebar.on')].some((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width && r.right > a.left - 8 && r.left < a.right && r.bottom > a.top - 8 && r.top < a.bottom;
+    });
+    root.classList.toggle("desviada", tapa);
+  }
+  let espera = 0;
+  const agendar = () => { clearTimeout(espera); espera = setTimeout(desviar, 60); };
+  addEventListener("scroll", agendar, { passive: true });
+  addEventListener("resize", agendar);
+  for (const ev of ["input", "change", "click", "transitionend"]) document.addEventListener(ev, agendar);
+  addEventListener("load", desviar);
+  desviar();
 })();

@@ -5,29 +5,27 @@
 {% set _am = settings.get('automod_config') or {} %}
 {% set _tr = settings.get('tribunal_config') or {} %}
 {% set _passos = [
-  ('levels', 'Cargo de entrada', 'Cargo entregue a quem entra no servidor', settings.get('join_role_id') not in (None, '', 'Nenhum'), False),
-  ('levels', 'Cargos por nível', 'Recompensas entregues ao subir de nível', rewards_db|length > 0, False),
-  ('settings', 'Canais de logs', 'Registro de mensagens, membros e canais', log_channels|length > 0, False),
-  ('automod', 'AutoMod ligado', 'Filtros contra spam, links e palavras', _am.get('enabled'), False),
-  ('moderation', 'Cargo de staff', 'Quem pode usar os comandos de moderação', settings.get('poinmod_role_id'), False),
-  ('tribunal', 'Tribunal', 'Punições decididas no voto da staff', _tr.get('enabled') and _tr.get('forum_channel_id'), True),
-  ('travas', 'Travas de comandos', 'Onde e para quem cada comando funciona', settings.get('blocked_commands') or settings.get('whitelisted_channels') or settings.get('role_command_rules'), True),
+  ('levels', 'Cargo de entrada', 'Cargo entregue a quem entra no servidor', settings.get('join_role_id') not in (None, '', 'Nenhum')),
+  ('levels', 'Cargos por nível', 'Recompensas entregues ao subir de nível', rewards_db|length > 0),
+  ('settings', 'Canais de logs', 'Registro de mensagens, membros e canais', log_channels|length > 0),
+  ('automod', 'AutoMod ligado', 'Filtros contra spam, links e palavras', _am.get('enabled')),
+  ('moderation', 'Cargo de staff', 'Quem pode usar os comandos de moderação', settings.get('poinmod_role_id')),
+  ('tribunal', 'Tribunal', 'Punições decididas no voto da staff', _tr.get('enabled') and _tr.get('forum_channel_id')),
+  ('travas', 'Travas de comandos', 'Onde e para quem cada comando funciona', settings.get('blocked_commands') or settings.get('whitelisted_channels') or settings.get('role_command_rules')),
 ] %}
-{% set _obrig = _passos | rejectattr(4) | list %}
-{% set _feitos = _obrig | selectattr(3) | list | length %}
-{% if _feitos < _obrig|length %}
+{% set _feitos = _passos | selectattr(3) | list | length %}
+{% if _feitos < _passos|length %}
 <section class="card dx-check" aria-label="Primeiros passos">
   <div class="dx-check-topo">
     <h2>Primeiros passos</h2>
-    <small>{{ _feitos }} de {{ _obrig|length }} concluídos</small>
+    <small>{{ _feitos }} de {{ _passos|length }} concluídos</small>
   </div>
-  <div class="dx-check-barra"><span style="--p: {{ (100 * _feitos / _obrig|length)|round|int }}%"></span></div>
+  <div class="dx-check-barra"><span style="--p: {{ (100 * _feitos / _passos|length)|round|int }}%"></span></div>
   <div class="dx-check-lista">
-    {% for slug, nome, desc, ok, opcional in _passos %}
+    {% for slug, nome, desc, ok in _passos %}
       <a class="dx-check-item{% if ok %} ok{% endif %}" href="{{ _base }}/{{ slug }}">
         <i data-lucide="{{ 'check-circle-2' if ok else 'circle' }}"></i>
         <span>{{ nome }}<small>{{ desc }}</small></span>
-        {% if opcional %}<em>opcional</em>{% endif %}
       </a>
     {% endfor %}
   </div>
@@ -119,9 +117,6 @@
         document.getElementById("stat-coins").innerText = economy.total_coins.toLocaleString('pt-BR');
         document.getElementById("stat-punishments").innerText = (mod.warns + mod.kicks + mod.bans).toLocaleString('pt-BR');
         
-        const onlineText = members.online === 1 ? "conectado" : "conectados";
-        document.getElementById("stat-online").innerText = `${members.online.toLocaleString('pt-BR')} ${onlineText}`;
-
         const warnsText = mod.warns === 1 ? "aviso" : "avisos";
         const kicksText = mod.kicks === 1 ? "expulsão" : "expulsões";
         const bansText = mod.bans === 1 ? "banimento" : "banimentos";

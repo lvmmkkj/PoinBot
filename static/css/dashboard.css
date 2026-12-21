@@ -84,6 +84,7 @@
 /* Lontrinha ajudante */
 .lontra { position: fixed; right: 18px; bottom: 18px; z-index: 200; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .lontra [hidden] { display: none !important; }
+.lontra.desviada { visibility: hidden; }
 .lontra-botao { width: 66px; height: 66px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--primary); background: var(--card-2); box-shadow: var(--shadow); cursor: pointer; transition: transform .2s; }
 .lontra-botao:hover { transform: rotate(-8deg) scale(1.07); }
 .lontra-botao img { object-fit: contain; }
@@ -177,7 +178,6 @@
 .dx-check-item.ok svg { color: #34d399; }
 .dx-check-item span { display: flex; flex-direction: column; line-height: 1.3; font-size: .88rem; }
 .dx-check-item small { color: var(--muted); font-size: .75rem; }
-.dx-check-item em { margin-left: auto; font-style: normal; font-size: .7rem; color: var(--muted); }
 
 /* ── Módulo desligado ────────────────────────────────────── */
 .bloqueado { opacity: .4; filter: grayscale(.6); pointer-events: none; user-select: none; transition: opacity .2s, filter .2s; }

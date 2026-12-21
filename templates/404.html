@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% set otter_emoji = "negative" %}
-{% block title %}404 · Página não encontrada — Poin{% endblock %}
+{% block title %}{{ codigo or 404 }} · {{ titulo or 'Página não encontrada' }} — Poin{% endblock %}
 {% block content %}
 <section class="error-page">
   <div class="ui-panel empty" style="max-width:520px;width:100%">
     <img src="/static/img/otters/negative.png" alt="" width="110" height="110">
-    <p class="error-code text-grad">404</p>
-    <h2>Página não encontrada</h2>
-    <p>A lontra procurou em todo canto, mas essa página não existe ou mudou de lugar.</p>
+    <p class="error-code text-grad">{{ codigo or 404 }}</p>
+    <h2>{{ titulo or 'Página não encontrada' }}</h2>
+    <p>{{ texto or 'A lontra procurou em todo canto, mas essa página não existe ou mudou de lugar.' }}</p>
     <div class="phero-actions" style="justify-content:center">
       <a class="btn btn-primary" href="/"><i data-lucide="home"></i> Voltar ao início</a>
       <a class="btn btn-ghost" href="{{ discord_invite }}" target="_blank" rel="noopener"><i data-lucide="life-buoy"></i> Suporte</a>

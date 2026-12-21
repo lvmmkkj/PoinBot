@@ -351,7 +351,7 @@
           <textarea name="mod_words_banned" class="form-control" rows="2" placeholder="ex: palavrão, xingamento, @everyone">{{ words_config.get('banned', []) | join(', ') }}</textarea>
         </div>
         <div class="form-group" style="margin-bottom: 20px;">
-          <label>Filtro Regex Avançado (Opcional)</label>
+          <label>Filtro Regex Avançado</label>
           <input type="text" name="mod_words_regex" class="form-control" placeholder="ex: (https?://)?(www\.)?(discord\.gg|bit\.ly)/\w+" value="{{ words_config.get('regex', '') }}">
         </div>
 
