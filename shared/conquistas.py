@@ -1,7 +1,7 @@
 """Definições de conquistas do Poin (por servidor)."""
 
 # (id, emoji, nome, descrição, campo, meta)
-# campo: level | message_count | voice_horas | streak | wins
+# campo: level | message_count | voice_horas | streak | wins | prestige | podio
 CONQUISTAS = [
     ("nivel_5", "🌱", "Primeiros Passos", "Chegue ao nível 5", "level", 5),
     ("nivel_10", "🌿", "Em Crescimento", "Chegue ao nível 10", "level", 10),
@@ -21,6 +21,9 @@ CONQUISTAS = [
     ("streak_100", "🌋", "Inabalável", "Mantenha 100 dias de sequência", "streak", 100),
     ("jogos_10", "🎮", "Jogador", "Vença 10 mini-games", "wins", 10),
     ("jogos_100", "🕹️", "Campeão dos Jogos", "Vença 100 mini-games", "wins", 100),
+    ("podio", "🏁", "Pódio da Temporada", "Termine uma temporada no top 3", "podio", 1),
+    ("prestigio_1", "⭐", "Prestígio", "Suba de prestígio 1 vez", "prestige", 1),
+    ("prestigio_5", "🌟", "Prestígio Alto", "Suba de prestígio 5 vezes", "prestige", 5),
 ]
 
 POR_ID = {c[0]: c for c in CONQUISTAS}

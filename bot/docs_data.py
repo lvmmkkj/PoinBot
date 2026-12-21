@@ -166,7 +166,7 @@ Resgata a recompensa diária. Quem resgata vários dias seguidos ganha um bônus
 Trabalha e ganha um valor sorteado entre o mínimo e o máximo que o servidor definiu. As frases do trabalho também podem ser personalizadas.
 
 ### /missoes
-Mostra as suas 3 missões do dia e o progresso. Elas contam sozinhas (mensagens que valem XP, respostas, mini-games, trabalho e tempo em call) e pagam moedas e 50 XP na hora. Trocam à meia-noite, no horário de Brasília. O servidor define as moedas por missão em Economia, no painel do site (vêm desligadas; coloque um valor para ligar).
+Mostra as suas 3 missões do dia e as 2 da semana (que valem 5x), com o progresso. Elas contam sozinhas (mensagens que valem XP, respostas, mini-games, trabalho e tempo em call) e pagam moedas e 50 XP na hora. As do dia trocam à meia-noite e as da semana, na segunda-feira, no horário de Brasília. O servidor define as moedas por missão em Economia, no painel do site (vêm desligadas; coloque um valor para ligar).
 
 ### /pagar
 Transfere moedas para outro membro. O servidor define a taxa (padrão 5%; pode ser 0).
@@ -245,6 +245,9 @@ Mostra as conquistas de um membro neste servidor: as desbloqueadas (✅) e o pro
 
 ---
 
+### /prestigio
+No nível definido pelo servidor (`/config prestigio`), a pessoa volta ao nível 0 e ganha um emblema ⭐ permanente, que aparece no ranking. Moedas, conquistas, cargos e XP da temporada continuam.
+
 ### /ranking
 Mostra o ranking dos membros mais ativos do servidor (Top 10).
 
@@ -262,6 +265,7 @@ Estes comandos pertencem ao grupo `/xp` e exigem permissão de Admin ou PoinMod.
 - **/xp definir-nivel** `membro:` `nivel:` — Define manualmente o nível exato de um membro e ajusta o XP para o começo desse nível.
 - **/xp adicionar** e **/xp remover** `membro:` `quantidade:` — Dá ou tira XP de um membro.
 - **/xp resetar** `membro:` `confirmar:` — Reseta o XP de um membro. Se deixar o membro vazio e colocar `confirmar:True`, reseta o servidor **inteiro** (irreversível).
+- **/xp importar** `arquivo:` — Traz os níveis de outro bot. Sem arquivo, lê o ranking do MEE6, que precisa estar público. Para outros bots, envie um CSV ou JSON com `user_id` e `level`. Mostra uma prévia, e ninguém perde XP.
 
 ---
 
@@ -317,6 +321,14 @@ Abre o painel visual para bloquear XP para membros com cargos específicos (ex: 
 
 ### /travas
 Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Gerencie pelo `/travas painel`, pelo site (Painel → Travas) ou por subcomandos como `/travas adicionar` e `/travas cargo adicionar`. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
+
+### /config temporada, /config prestigio e /config destaques
+- **temporada** `cargo:` — Cargo que passa para o top 3 a cada temporada.
+- **prestigio** `nivel:` — Nível para usar `/prestigio` (0 desliga).
+- **destaques** `canal:` `minimo:` — Mensagens com muitas ⭐ vão para o canal e rendem 50 XP ao autor. Mensagens de canais restritos ficam de fora.
+
+### /sorteio
+Sorteios com botão, prazo e nível mínimo: `/sorteio criar`, `/sorteio encerrar` e `/sorteio refazer`.
 
 ### /config ver e /config resetar
 Mostram ou resetam toda a configuração atual do servidor (XP, cooldown, boosters, etc). Ação irreversível.

@@ -9,7 +9,7 @@ from discord.app_commands import locale_str
 from discord.ext import commands
 
 from utils import embeds
-from utils.checks import is_admin_or_poinmod
+from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
 from cogs.config.settings import LevelUpTextModal, _truncate
 from cogs.leveling.rewards import DEFAULT_MSG, DEFAULT_TITLE, validar_anuncio
 
@@ -71,6 +71,13 @@ def _embed_config(guild: discord.Guild, cfg: dict, is_premium: bool, lang=None) 
     stack_txt = "Acumular" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Substituir"
     emb.add_field(name="👥 Cargos de Nível", value=f"`{stack_txt}`", inline=True)
 
+    cargo_temp, destaque, prestigio = cfg.get("season_role_id"), cfg.get("starboard_channel_id"), cfg.get("prestige_level")
+    emb.add_field(name="🏁 Cargo do Top 3 (temporada)", value=f"<@&{cargo_temp}>" if cargo_temp else "`Nenhum`", inline=True)
+    emb.add_field(
+        name="🌟 Destaques", inline=True,
+        value=f"<#{destaque}> com `{cfg.get('starboard_min') or 5}` ⭐" if destaque else "Desativado",
+    )
+    emb.add_field(name="⭐ Prestígio", value=f"A partir do nível `{prestigio}`" if prestigio else "Desativado", inline=True)
     emb.add_field(name="📊 Sistema Semanal", value="Ativado" if cfg.get("weekly_system") else "Desativado", inline=True)
     emb.add_field(name=f"{emoji_prem} Multiplicador Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
     emb.add_field(name=f"{emoji_prem} Sistema de Voz", value="Ativado" if cfg.get("voice_enabled") else "Desativado", inline=True)
@@ -461,6 +468,48 @@ class QuickConfig(commands.Cog):
         is_premium = await self.db.is_premium(gid)
         emb = _embed_config(interaction.guild, cfg, is_premium, interaction.locale)
         await interaction.response.send_message(embed=emb, ephemeral=True)
+
+    @config_group.command(name="temporada", description="[Admin] Cargo que o top 3 da temporada recebe.")
+    @app_commands.describe(cargo="Cargo dos campeões (vazio = nenhum)")
+    @app_commands.check(is_admin_or_poinmod)
+    async def config_temporada(self, interaction: discord.Interaction, cargo: discord.Role | None = None):
+        if cargo and (erro := validar_cargo_automatico(interaction, cargo)):
+            return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
+        await self.db.upsert_guild_settings(str(interaction.guild_id), {"season_role_id": str(cargo.id) if cargo else None})
+        await interaction.response.send_message(embed=embeds.success(
+            f"O top 3 de cada temporada vai receber {cargo.mention}. O cargo sai de quem não estiver no novo top 3."
+            if cargo else "O top 3 da temporada não recebe mais cargo.",
+        ), ephemeral=True)
+
+    @config_group.command(name="prestigio", description="[Admin] Nível para subir de prestígio (0 desliga).")
+    @app_commands.describe(nivel="Nível mínimo para usar /prestigio (0 desliga)")
+    @app_commands.check(is_admin_or_poinmod)
+    async def config_prestigio(self, interaction: discord.Interaction, nivel: app_commands.Range[int, 0, 4000]):
+        await self.db.upsert_guild_settings(str(interaction.guild_id), {"prestige_level": nivel})
+        await interaction.response.send_message(embed=embeds.success(
+            f"Quem chegar ao nível **{nivel}** pode usar `/prestigio`." if nivel else "Prestígio desligado.",
+        ), ephemeral=True)
+
+    @config_group.command(name="destaques", description="[Admin] Canal que recebe as mensagens com muitas ⭐.")
+    @app_commands.describe(canal="Canal dos destaques (vazio = desliga)", minimo="Quantas ⭐ são necessárias (padrão 5)")
+    @app_commands.check(is_admin_or_poinmod)
+    async def config_destaques(
+        self, interaction: discord.Interaction,
+        canal: discord.TextChannel | None = None, minimo: app_commands.Range[int, 2, 100] = 5,
+    ):
+        if canal:
+            p = canal.permissions_for(interaction.guild.me)
+            if not (p.view_channel and p.send_messages and p.embed_links):
+                return await interaction.response.send_message(embed=embeds.error(
+                    f"Preciso de **Ver Canal**, **Enviar Mensagens** e **Inserir Links** em {canal.mention}.",
+                ), ephemeral=True)
+        await self.db.upsert_guild_settings(str(interaction.guild_id), {
+            "starboard_channel_id": str(canal.id) if canal else None, "starboard_min": minimo,
+        })
+        await interaction.response.send_message(embed=embeds.success(
+            f"Mensagens com **{minimo}** ⭐ ou mais vão para {canal.mention}, e o autor ganha 50 XP." if canal
+            else "Destaques desligados.",
+        ), ephemeral=True)
 
     @config_group.command(name="resetar", description=locale_str("[Admin] Resetar TODA a config.", en="[Admin] Resets ALL settings."))
     @app_commands.check(is_admin_or_poinmod)

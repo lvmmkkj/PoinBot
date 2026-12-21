@@ -1,4 +1,4 @@
-"""Missões diárias: 3 por membro, sorteadas por dia, pagas sozinhas ao completar."""
+"""Missões: 3 por dia e 2 por semana, sorteadas por membro e pagas sozinhas ao completar."""
 import asyncio
 import logging
 import random
@@ -23,6 +23,17 @@ MISSOES = {
 }
 POR_DIA = 3
 XP_POR_MISSAO = 50
+# As semanais usam "s_" no id e valem 5x (moedas e XP)
+SEMANAIS = {
+    "s_mensagens": ("💬", "Envie 150 mensagens que valem XP", 150),
+    "s_respostas": ("↩️", "Responda 40 mensagens de outras pessoas", 40),
+    "s_jogos": ("🎮", "Vença 12 mini-games (`/jogo`)", 12),
+    "s_trabalho": ("💼", "Use `/trabalhar` 10 vezes", 10),
+    "s_voz": ("🎙️", "Fique 4 horas em call", 240),
+}
+TODAS = {**MISSOES, **SEMANAIS}
+POR_SEMANA = 2
+PESO_SEMANAL = 5
 BRT = timezone(timedelta(hours=-3))  # Brasília, sem horário de verão desde 2019
 
 
@@ -30,7 +41,17 @@ def hoje() -> date:
     return datetime.now(BRT).date()
 
 
-def missoes_do_dia(gid: str, uid: str, dia: date, voz: bool, espera_trabalho: int) -> list[str]:
+def segunda() -> date:
+    """Primeiro dia da semana atual."""
+    return hoje() - timedelta(days=hoje().weekday())
+
+
+def missoes_da_semana(gid: str, uid: str, inicio: date, voz: bool, espera_trabalho: int) -> list[str]:
+    ids = missoes_do_dia(gid, uid, inicio, voz, espera_trabalho, semente="semana:")
+    return [f"s_{m}" for m in ids[:POR_SEMANA]]
+
+
+def missoes_do_dia(gid: str, uid: str, dia: date, voz: bool, espera_trabalho: int, semente: str = "") -> list[str]:
     """Sorteio fixo por membro e dia, então não precisa ser salvo."""
     # shortcut: mudar voz/trabalho no meio do dia refaz o sorteio; salvar no banco se isso incomodar
     fora = set()
@@ -38,7 +59,7 @@ def missoes_do_dia(gid: str, uid: str, dia: date, voz: bool, espera_trabalho: in
         fora.add("voz")
     if espera_trabalho > 8:  # não daria para trabalhar 2x no mesmo dia
         fora.add("trabalho")
-    return random.Random(f"{dia}:{gid}:{uid}").sample([m for m in MISSOES if m not in fora], POR_DIA)
+    return random.Random(f"{semente}{dia}:{gid}:{uid}").sample([m for m in MISSOES if m not in fora], POR_DIA)
 
 
 class Missoes(commands.Cog):
@@ -62,9 +83,8 @@ class Missoes(commands.Cog):
 
     async def _do_dia(self, gid: str, uid: str, cfg: dict) -> list[str]:
         settings = await self.db.get_guild_settings(gid)
-        return missoes_do_dia(
-            gid, uid, hoje(), bool(settings.get("voice_enabled")), int(cfg.get("work_cooldown_hours") or 4),
-        )
+        voz, espera = bool(settings.get("voice_enabled")), int(cfg.get("work_cooldown_hours") or 4)
+        return missoes_do_dia(gid, uid, hoje(), voz, espera) + missoes_da_semana(gid, uid, segunda(), voz, espera)
 
     async def _virar_dia(self) -> None:
         self._dia = hoje()
@@ -75,6 +95,11 @@ class Missoes(commands.Cog):
         )
 
     async def _avancar(self, membro: discord.Member, canal, missao: str, qtd: int = 1) -> None:
+        """Soma o progresso na missão do dia e na semanal do mesmo tipo."""
+        await self._avancar_uma(membro, canal, missao, qtd)
+        await self._avancar_uma(membro, canal, f"s_{missao}", qtd)
+
+    async def _avancar_uma(self, membro: discord.Member, canal, missao: str, qtd: int) -> None:
         gid, uid = str(membro.guild.id), str(membro.id)
         try:
             if self._dia != hoje():
@@ -85,11 +110,13 @@ class Missoes(commands.Cog):
             moedas = int(cfg.get("mission_coins") or 0)
             if moedas <= 0 or missao not in await self._do_dia(gid, uid, cfg):
                 return
-            moedas = int(moedas * multiplicador(cfg, membro))
+            semanal = missao in SEMANAIS
+            moedas = int(moedas * multiplicador(cfg, membro)) * (PESO_SEMANAL if semanal else 1)
+            dia = segunda() if semanal else hoje()
             res = await self.db._run(lambda: self.bot.supabase.rpc("mission_progress", {
-                "p_guild_id": gid, "p_user_id": uid, "p_day": hoje().isoformat(),
+                "p_guild_id": gid, "p_user_id": uid, "p_day": dia.isoformat(),
                 "p_mission_id": missao, "p_amount": qtd,
-                "p_goal": MISSOES[missao][2], "p_coins": moedas,
+                "p_goal": TODAS[missao][2], "p_coins": moedas,
             }).execute())
             if res.data["done"]:
                 self._feitas.add((gid, uid, missao))
@@ -102,20 +129,21 @@ class Missoes(commands.Cog):
         """As moedas já foram pagas pelo banco; aqui entram o XP e o aviso."""
         gid, uid = str(membro.guild.id), str(membro.id)
         await self.service._track_coins(gid, moedas)
+        xp = XP_POR_MISSAO * (PESO_SEMANAL if missao in SEMANAIS else 1)
         if canal is not None:
-            emoji, texto, _ = MISSOES[missao]
+            emoji, texto, _ = TODAS[missao]
             try:
                 await canal.send(
                     content=membro.mention,
                     embed=embeds.success(
-                        f"{emoji} {texto}\n**+{moedas:,}** {cfg.get('currency_symbol', '🪙')} · **+{XP_POR_MISSAO} XP**",
-                        title="🎯 Missão concluída!",
+                        f"{emoji} {texto}\n**+{moedas:,}** {cfg.get('currency_symbol', '🪙')} · **+{xp} XP**",
+                        title="🎯 Missão semanal concluída!" if missao in SEMANAIS else "🎯 Missão concluída!",
                     ),
                     allowed_mentions=discord.AllowedMentions(users=[membro]),
                 )
             except discord.HTTPException:
                 pass
-        ganho = await self.db.increment_xp(gid, uid, exp=XP_POR_MISSAO, weekly_exp=XP_POR_MISSAO)
+        ganho = await self.db.increment_xp(gid, uid, exp=xp, weekly_exp=xp)
         if ganho["leveled_up"]:
             self.bot.dispatch(
                 "poin_level_up", membro.guild, membro, canal, ganho["level"],
@@ -148,7 +176,7 @@ class Missoes(commands.Cog):
                 await self._avancar(membro, membro.voice and membro.voice.channel, "voz", self._voz.pop(chave))
 
     # ─── Comando ───
-    @app_commands.command(name="missoes", description="Veja as suas 3 missões de hoje e o progresso de cada uma.")
+    @app_commands.command(name="missoes", description="Veja suas missões do dia e da semana e o progresso de cada uma.")
     @app_commands.guild_only()
     async def missoes(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
@@ -158,19 +186,23 @@ class Missoes(commands.Cog):
             moedas = int(cfg.get("mission_coins") or 0)
             if moedas <= 0:
                 return await interaction.followup.send(
-                    embed=embeds.warn("As missões diárias estão desligadas neste servidor.\nQuem administra pode ligar no painel do site, em **Economia**."), ephemeral=True,
+                    embed=embeds.warn("As missões estão desligadas neste servidor.\nQuem administra pode ligar no painel do site, em **Economia**."), ephemeral=True,
                 )
             moedas = int(moedas * multiplicador(cfg, interaction.user))
             res = await self.db._run(
-                lambda: self.bot.supabase.table("user_missions").select("mission_id, progress, paid")
-                .eq("guild_id", gid).eq("user_id", uid).eq("day", hoje().isoformat()).execute()
+                lambda: self.bot.supabase.table("user_missions").select("day, mission_id, progress, paid")
+                .eq("guild_id", gid).eq("user_id", uid).in_("day", [hoje().isoformat(), segunda().isoformat()]).execute()
             )
-            feito = {r["mission_id"]: r for r in res.data or []}
-            linhas = []
+            # Na segunda-feira o dia e a semana começam juntos; nos outros dias, as diárias de segunda não valem
+            feito = {
+                r["mission_id"]: r for r in res.data or []
+                if str(r["day"]) == (segunda() if r["mission_id"] in SEMANAIS else hoje()).isoformat()
+            }
+            linhas, semanais = [], []
             for m in await self._do_dia(gid, uid, cfg):
-                emoji, texto, meta = MISSOES[m]
+                emoji, texto, meta = TODAS[m]
                 r = feito.get(m) or {}
-                linhas.append(
+                (semanais if m in SEMANAIS else linhas).append(
                     f"✅ ~~{texto}~~" if r.get("paid") else f"{emoji} {texto} `{r.get('progress', 0)}/{meta}`"
                 )
         except Exception as e:
@@ -179,11 +211,12 @@ class Missoes(commands.Cog):
                 embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
             )
         vira = datetime.combine(hoje() + timedelta(days=1), datetime.min.time(), BRT)
+        vira_semana = datetime.combine(segunda() + timedelta(days=7), datetime.min.time(), BRT)
         await interaction.followup.send(embed=embeds.info(
-            "\n".join(linhas)
-            + f"\n\n🎁 Cada uma vale **{moedas:,}** {cfg.get('currency_symbol', '🪙')} e **{XP_POR_MISSAO} XP**, pagos na hora."
-            + f"\n🔄 Novas missões <t:{int(vira.timestamp())}:R>.",
-            title="🎯 Missões de hoje",
+            "**Hoje**\n" + "\n".join(linhas) + "\n\n**Esta semana** (valem 5x)\n" + "\n".join(semanais)
+            + f"\n\n🎁 Cada missão do dia vale **{moedas:,}** {cfg.get('currency_symbol', '🪙')} e **{XP_POR_MISSAO} XP**, pagos na hora."
+            + f"\n🔄 Novas missões do dia <t:{int(vira.timestamp())}:R> e da semana <t:{int(vira_semana.timestamp())}:R>.",
+            title="🎯 Suas missões",
         ), ephemeral=True)
 
 

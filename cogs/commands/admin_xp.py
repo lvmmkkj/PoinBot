@@ -5,8 +5,11 @@ from discord import app_commands
 from discord.ext import commands
 import logging
 
+from cogs.config.command_block import _Confirmacao
 from cogs.leveling.rewards import entregar_cargos
 from shared.constants import level_from_exp, xp_acumulado
+from shared.importar_niveis import ErroImportacao, ler_arquivo, ler_mee6, planejar
+from shared.supabase_client import buscar_tudo
 from utils import embeds
 from utils.checks import is_admin_or_poinmod
 
@@ -15,6 +18,34 @@ logger = logging.getLogger(__name__)
 
 
 MAX_LEVEL = 4_000  # acima de ~4.600 o XP não cabe na coluna usada pelo banco
+
+
+class ConfirmarImportacao(_Confirmacao):
+    def __init__(self, cog: "AdminXP", author_id: int, niveis: dict[str, int]) -> None:
+        super().__init__(author_id)
+        self.cog, self.niveis = cog, niveis
+
+    @discord.ui.button(label="Importar", emoji="📥", style=discord.ButtonStyle.success, row=0)
+    async def confirmar(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        self.stop()
+        await interaction.response.edit_message(embed=embeds.info("Importando..."), view=None)
+        try:
+            # Relê o XP agora: alguém pode ter ganhado entre a prévia e o clique
+            linhas = await self.cog.linhas_importacao(interaction.guild, self.niveis)
+            for i in range(0, len(linhas), 500):
+                await self.cog.db._run(
+                    lambda parte=linhas[i:i + 500]: self.cog.bot.supabase.table("user_levels")
+                    .upsert(parte, on_conflict="guild_id,user_id").execute()
+                )
+        except Exception as e:
+            logger.exception("[xp importar] guild=%s: %s", interaction.guild_id, e)
+            return await interaction.edit_original_response(embed=embeds.error(
+                "A importação parou no meio. Pode repetir: quem já entrou não muda.",
+            ))
+        await interaction.edit_original_response(embed=embeds.success(
+            f"**{len(linhas)}** membros importados. Os cargos de nível estão sendo entregues e podem demorar.",
+        ))
+        await self.cog.entregar_cargos_importados(interaction.guild, linhas)
 
 
 class AdminXP(commands.Cog):
@@ -30,6 +61,28 @@ class AdminXP(commands.Cog):
         await self.db.upsert_user_level(gid, str(membro.id), {"exp": exp, "level": nivel, "season_base": base})
         if nivel > int(dados.get("level") or 0):
             await entregar_cargos(self.db, membro.guild, membro, nivel, await self.db.get_guild_settings(gid))
+
+    async def linhas_importacao(self, guild: discord.Guild, niveis: dict[str, int]) -> list[dict]:
+        if not guild.chunked:
+            await guild.chunk()
+        gid = str(guild.id)
+        atuais = await self.db._run(lambda: buscar_tudo(
+            lambda: self.bot.supabase.table("user_levels").select("user_id, exp, season_base, prestige")
+            .eq("guild_id", gid).order("id")
+        ))
+        return planejar(niveis, {r["user_id"]: r for r in atuais}, gid, {str(m.id) for m in guild.members if not m.bot})
+
+    async def entregar_cargos_importados(self, guild: discord.Guild, linhas: list[dict]) -> None:
+        gid = str(guild.id)
+        recompensas = await self.db.get_level_rewards(gid)
+        if not recompensas:
+            return
+        primeiro = min(int(r.get("level_required") or 0) for r in recompensas)
+        settings = await self.db.get_guild_settings(gid)
+        for linha in linhas:
+            membro = guild.get_member(int(linha["user_id"]))
+            if membro and linha["level"] >= primeiro:
+                await entregar_cargos(self.db, guild, membro, linha["level"], settings)
 
     group = app_commands.Group(
         name="xp",
@@ -210,6 +263,44 @@ class AdminXP(commands.Cog):
                 embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."),
                 ephemeral=True,
             )
+
+    # ═══════════════════════════════════════════════════════
+    # /xp importar
+    # ═══════════════════════════════════════════════════════
+    @group.command(name="importar", description="[Admin] Traz os níveis do MEE6 ou de um arquivo CSV/JSON.")
+    @app_commands.guild_only()
+    @app_commands.describe(arquivo="CSV ou JSON com user_id e level (vazio = ranking público do MEE6)")
+    @app_commands.checks.cooldown(1, 60.0, key=lambda i: i.guild_id)
+    @app_commands.check(is_admin_or_poinmod)
+    async def importar(self, interaction: discord.Interaction, arquivo: discord.Attachment | None = None):
+        await interaction.response.defer(ephemeral=True)
+        ignoradas = 0
+        try:
+            if arquivo is None:
+                niveis = await ler_mee6(interaction.guild_id)
+            elif arquivo.size > 5_000_000:
+                raise ErroImportacao("O arquivo pode ter no máximo 5 MB.")
+            else:
+                niveis, ignoradas = ler_arquivo(await arquivo.read())
+        except ErroImportacao as e:
+            return await interaction.followup.send(embed=embeds.error(str(e)), ephemeral=True)
+        linhas = await self.linhas_importacao(interaction.guild, niveis)
+        if not linhas:
+            return await interaction.followup.send(embed=embeds.info(
+                f"Li **{len(niveis)}** pessoas, mas ninguém do servidor tem nível maior lá do que aqui.",
+            ), ephemeral=True)
+        topo = sorted(linhas, key=lambda r: -r["exp"])[:5]
+        texto = (
+            f"Li **{len(niveis)}** pessoas e **{len(linhas)}** vão subir de nível no Poin.\n\n"
+            + "\n".join(f"<@{r['user_id']}> → nível **{r['level']}**" for r in topo)
+            + "\n\nNinguém perde XP. Quem saiu do servidor, já tem nível maior aqui ou subiu de prestígio fica de fora."
+        )
+        if ignoradas:
+            texto += f"\n⚠️ {ignoradas} linha(s) do arquivo não foram entendidas."
+        await interaction.followup.send(
+            embed=embeds.warn(texto, title="📥 Importar níveis?"),
+            view=ConfirmarImportacao(self, interaction.user.id, niveis), ephemeral=True,
+        )
 
     async def cog_app_command_error(
         self, interaction: discord.Interaction, error: app_commands.AppCommandError,

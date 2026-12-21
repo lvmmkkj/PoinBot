@@ -83,9 +83,9 @@
           <label class="ec-field"><span>Moedas por minuto em call</span>
             <input class="ec-in" type="number" name="voice_coins_per_minute" min="0" max="1000" value="{{ config.get('voice_coins_per_minute', 0) }}">
             <small>Segue as regras do XP por voz (precisa estar ligado em XP &amp; Níveis). 0 desliga.</small></label>
-          <label class="ec-field"><span>Moedas por missão diária</span>
+          <label class="ec-field"><span>Moedas por missão</span>
             <input class="ec-in" type="number" name="mission_coins" min="0" max="100000" value="{{ config.get('mission_coins', 0) }}">
-            <small>Cada membro recebe 3 missões por dia (<code>/missoes</code>). 0 desliga as missões; 50 é um bom começo.</small></label>
+            <small>Cada membro recebe 3 missões por dia e 2 por semana, que valem 5x (<code>/missoes</code>). 0 desliga as missões; 50 é um bom começo.</small></label>
         </div>
       </section>
 

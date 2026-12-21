@@ -59,6 +59,10 @@ class LeaderboardCog(commands.Cog):
             por_servidor.setdefault(v["guild_id"], []).append(v)
         for gid, vencedores in por_servidor.items():
             try:
+                await self._premiar_campeoes(gid, vencedores)
+            except Exception as e:
+                logger.warning("[temporada] prêmio guild=%s: %s", gid, e)
+            try:
                 await self._anunciar_campeoes(gid, vencedores)
             except Exception as e:
                 logger.warning("[temporada] anúncio guild=%s: %s", gid, e)
@@ -66,6 +70,26 @@ class LeaderboardCog(commands.Cog):
     @virar_temporada.before_loop
     async def _antes(self):
         await self.bot.wait_until_ready()
+
+    async def _premiar_campeoes(self, gid: str, vencedores: list[dict]) -> None:
+        """Emblema no /conquistas e, se o servidor escolheu, o cargo de campeão passa para o novo top 3."""
+        ids = {int(v["user_id"]) for v in vencedores}
+        if conquistas := self.bot.get_cog("Conquistas"):
+            for uid in ids:
+                await conquistas.verificar(gid, str(uid), {"podio": 1})
+        guild = self.bot.get_guild(int(gid))
+        cargo_id = str((await self.db.get_guild_settings(gid)).get("season_role_id") or "")
+        cargo = guild.get_role(int(cargo_id)) if guild and cargo_id.isdigit() else None
+        if cargo is None:
+            return
+        for membro in {*cargo.members, *filter(None, map(guild.get_member, ids))}:
+            try:
+                if membro.id not in ids:
+                    await membro.remove_roles(cargo, reason="Nova temporada")
+                elif cargo not in membro.roles:
+                    await membro.add_roles(cargo, reason="Top 3 da temporada")
+            except discord.HTTPException as e:
+                logger.warning("[temporada] cargo guild=%s user=%s: %s", gid, membro.id, e)
 
     async def _anunciar_campeoes(self, gid: str, vencedores: list[dict]) -> None:
         """Só anuncia onde o servidor escolheu um canal de level up."""
@@ -149,7 +173,7 @@ class LeaderboardCog(commands.Cog):
                 order_col = "weekly_exp"
                 xp_label = "XP Semanal"
                 display_label = "Semanal"
-            select_cols = f"user_id, {order_col}"
+            select_cols = f"user_id, prestige, {order_col}"
 
         # ─── Query ───
         try:
@@ -208,6 +232,8 @@ class LeaderboardCog(commands.Cog):
                     pass
 
             nome = discord.utils.escape_markdown(nome)
+            if row.get("prestige"):
+                nome += f" ⭐{row['prestige']}"
             linha = f"`{_fmt_xp(xp)}` {xp_label}"
 
             if i <= 3:
