@@ -64,6 +64,7 @@ COMANDOS = {
         ("historico-staff", "Punições aplicadas por um membro da equipe", "📜"),
         ("massa", "Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
         ("denunciar", "Abre um caso no tribunal da staff", "⚖️"),
+        ("tribunal", "[Admin] Painel do tribunal: fórum, cargos e motivos", "🏛️"),
     ],
     "xp": [
         ("perfil ver", "Exibe o perfil completo em embed", "👤"),
@@ -206,6 +207,12 @@ DETALHES: dict[str, dict] = {
             {"cmd": "/massa acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
         ],
         "notas": "Cada ação exige a permissão correspondente. Limite de 100 membros por vez.",
+    },
+    "tribunal": {
+        "resumo": "[Admin] Configura o tribunal da staff.",
+        "explicacao": "Abre um painel para ligar o tribunal, escolher o fórum dos casos, os cargos que votam, o prazo e os motivos. Dá para fazer o mesmo no site, em Tribunal.",
+        "args": [],
+        "exemplos": [{"cmd": "/tribunal", "desc": "Abre o painel."}],
     },
     "denunciar": {
         "resumo": "Abre um caso no tribunal para a staff votar.",

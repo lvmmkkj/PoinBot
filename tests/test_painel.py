@@ -21,6 +21,14 @@ NIVEIS = {
 }
 
 
+class SemBanco(unittest.TestCase):
+    def test_painel_nao_abre_com_config_vazia(self):
+        bot = MagicMock()
+        bot.supabase.table.side_effect = RuntimeError("fora do ar")
+        with patch.object(web, "_get_bot", lambda: bot), self.assertRaises(RuntimeError):
+            web._get_settings_cached("sem-banco")
+
+
 class Painel(unittest.TestCase):
     def setUp(self):
         self.bot = MagicMock()
@@ -116,6 +124,29 @@ class Painel(unittest.TestCase):
         self.assertIn("fórum", self.post("tribunal", base)[1])
         self.assertIn("Prazo", self.post("tribunal", {**base, "forum_channel_id": "3", "vote_hours": "9999"})[1])
         self.assertTrue(self.post("tribunal", {**base, "forum_channel_id": "3"})[0])
+
+    def test_sem_banco_o_perfil_nao_e_salvo_por_cima(self):
+        tabela = self.bot.supabase.table.return_value
+        tabela.select.return_value.eq.return_value.eq.return_value.execute.side_effect = [
+            NS(data=[{"badge_name": "Premium"}]), RuntimeError("fora do ar")]
+        self.c.post("/meu-perfil", data={"csrf_token": "t", "bio": "oi"})
+        with self.c.session_transaction() as s:
+            self.assertIn("Não foi possível", s["_flashes"][-1][1])
+        tabela.upsert.assert_not_called()
+
+    def test_blog_link_fixo_e_texto_preservado(self):
+        self.assertEqual(web._gerar_slug("Atualização de Março!"), "atualizacao-de-marco")
+        tabela = self.bot.supabase.table.return_value
+        tabela.select.return_value.eq.return_value.execute.return_value = NS(data=[{"id": 1, "author_id": "1"}])
+        post = {"csrf_token": "t", "title": "Novo título", "content": "texto"}
+        with patch.object(web, "_is_owner", lambda: True), \
+                patch.object(web, "render_template", lambda nome, **k: f"{k['erro']}|{k['post']['content']}"):
+            self.assertEqual(self.c.post("/admin/blog/editar/1", data=post).status_code, 302)
+            self.assertNotIn("slug", tabela.update.call_args.args[0])
+            for ruim in ({"csrf_token": "x"}, {"title": "!!"}, {"cover_url": "javascript:1"}):
+                r = self.c.post("/admin/blog/novo", data={**post, **ruim})
+                self.assertEqual((r.status_code, r.get_data(as_text=True).split("|")[1]), (400, "texto"))
+            tabela.insert.assert_not_called()
 
     def test_erro_do_banco_nao_vaza(self):
         self.bot.supabase.table.return_value.upsert.side_effect = RuntimeError("segredo")

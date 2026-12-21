@@ -7,6 +7,7 @@ import hmac
 import logging
 import os
 import re
+import unicodedata
 import uuid
 import markdown  # type: ignore
 import bleach  # type: ignore
@@ -23,7 +24,7 @@ from shared.cache import guild_cache
 import aiohttp
 import discord
 from flask import (
-    Blueprint, current_app, jsonify, redirect, render_template,
+    Blueprint, abort, current_app, jsonify, redirect, render_template,
     request, session,
 )
 
@@ -394,7 +395,8 @@ def _flash_erro(e: Exception) -> None:
 
 
 def _get_settings_cached(guild_id: str) -> dict:
-    """Busca as guild_settings do cache (60s) ou do banco."""
+    """guild_settings do cache (60s) ou do banco. Falha do banco sobe como erro: uma página com
+    os valores padrão, se salva, apagaria a configuração de verdade."""
     cache_key = f"settings:{guild_id}"
     cached = guild_cache.get(cache_key)
     if cached is not None:
@@ -404,14 +406,10 @@ def _get_settings_cached(guild_id: str) -> dict:
     if not bot:
         return {}
 
-    try:
-        res = bot.supabase.table("guild_settings").select("*").eq("guild_id", guild_id).execute()
-        data = res.data[0] if res.data else {}
-        guild_cache.set(cache_key, data)
-        return data
-    except Exception as e:
-        logger.exception("[web] erro ao buscar settings (cache): %s", e)
-        return {}
+    res = bot.supabase.table("guild_settings").select("*").eq("guild_id", guild_id).execute()
+    data = res.data[0] if res.data else {}
+    guild_cache.set(cache_key, data)
+    return data
 
 
 # ============================================================
@@ -2238,8 +2236,10 @@ def meu_perfil():
                 .select("background_url, profile_cursor") \
                 .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()
             perfil_salvo = _salvo_res.data[0] if _salvo_res.data else {}
-        except Exception:
-            perfil_salvo = {}
+        except Exception as e:  # sem o perfil salvo, o cursor atual seria apagado
+            logger.exception("[meu-perfil] perfil salvo: %s", e)
+            flash("Não foi possível salvar o perfil agora. Tente de novo em instantes.", "error")
+            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
 
         erros, rascunho = _validar_form_perfil(request.form, guild_id, perfil_salvo)
 
@@ -2257,11 +2257,8 @@ def meu_perfil():
                 cursor_a_apagar = None
 
                 # Só aceita insígnias que o usuário realmente possui
-                try:
-                    res_own = bot.supabase.table("user_badges").select("badge_name")                     .eq("user_id", str(user_id)).execute()
-                    possui = {b["badge_name"] for b in (res_own.data or [])}
-                except Exception:
-                    possui = set()
+                res_own = bot.supabase.table("user_badges").select("badge_name").eq("user_id", str(user_id)).execute()
+                possui = {b["badge_name"] for b in (res_own.data or [])}
                 badges = [b for b in request.form.getlist("badges") if b in possui]
                 badges_str = ",".join(badges) if badges else None
 
@@ -2418,7 +2415,7 @@ def _can_post():
 
 
 def _gerar_slug(texto):
-    texto = texto.lower()
+    texto = unicodedata.normalize("NFD", texto.lower()).encode("ascii", "ignore").decode()
     texto = re.sub(r"[^a-z0-9]+", "-", texto)
     return texto.strip("-")
 
@@ -2448,32 +2445,40 @@ def admin_blog_editor(post_id=None):
     post = None
     if post_id:
         res = bot.supabase.table("blog_posts").select("*").eq("id", post_id).execute()
-        if res.data:
-            post = res.data[0]
+        if not res.data:
+            abort(404)
+        post = res.data[0]
 
-        if post and not _is_owner() and str(post["author_id"]) != str(session["discord_user"]["id"]):
+        if not _is_owner() and str(post["author_id"]) != str(session["discord_user"]["id"]):
             return "Você só pode editar seus próprios posts.", 403
 
     if request.method == "POST":
-        if not _check_csrf():
-            return "Sessão expirada ou inválida.", 400
-
         titulo = request.form.get("title", "").strip()
         conteudo = request.form.get("content", "")
         capa = request.form.get("cover_url", "").strip() or None
         slug = _gerar_slug(titulo)
 
+        def _de_novo(erro: str, codigo: int):
+            """Volta ao editor com o texto digitado, para não perder o post."""
+            digitado = {"title": titulo, "content": conteudo, "cover_url": capa or ""}
+            return render_template("admin_editor.html", post=digitado, erro=erro, editando=bool(post_id)), codigo
+
+        if not _check_csrf():
+            return _de_novo("Sua sessão expirou. Confira o texto e salve de novo.", 400)
         if not titulo or not slug:
-            return "O título é obrigatório.", 400
+            return _de_novo("O título precisa ter letras ou números.", 400)
+        if capa and not _safe_url(capa):
+            return _de_novo("URL da capa inválida: use um link http(s) sem espaços, aspas ou parênteses.", 400)
 
         payload = {
-            "title": titulo, "slug": slug, "content": conteudo, "cover_url": capa,
+            "title": titulo, "content": conteudo, "cover_url": capa,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         if not post_id:
             # Só define o autor na criação: editar (ex.: o dono revisando o post
             # de um redator) não deve "roubar" a autoria.
             payload["author_id"] = session["discord_user"]["id"]
+            payload["slug"] = slug  # o link não muda ao editar o título
 
         try:
             if post_id:
@@ -2483,9 +2488,9 @@ def admin_blog_editor(post_id=None):
             return redirect("/admin/blog")
         except Exception as e:
             logger.exception("[admin/blog] erro ao salvar post: %s", e)
-            return "Erro ao salvar o post. Verifique se já não existe um post com o mesmo título.", 500
+            return _de_novo("Não foi possível salvar. Veja se já existe um post com o mesmo título.", 500)
 
-    return render_template("admin_editor.html", post=post)
+    return render_template("admin_editor.html", post=post, editando=bool(post_id))
 
 
 @web_bp.route("/admin/blog/deletar/<post_id>", methods=["POST"])
