@@ -2,11 +2,13 @@
 """Comando /ranking — Ranking de XP do servidor."""
 from __future__ import annotations
 import logging
+from datetime import datetime
 
 import discord
 from discord import app_commands, ui
-from discord.ext import commands
+from discord.ext import commands, tasks
 
+from cogs.missoes import BRT, hoje
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
@@ -18,21 +20,97 @@ def _fmt_xp(xp: int) -> str:
     return f"{xp:,}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+MEDALHAS = {1: "🥇", 2: "🥈", 3: "🥉"}
+
+
+def _nome_temporada(season: str) -> str:
+    ano, mes = season.split("-")
+    return f"{mes}/{ano}"
+
+
+def _linhas_campeoes(vencedores: list[dict]) -> str:
+    return "\n".join(
+        f"{MEDALHAS[v['position']]} <@{v['user_id']}> — `{_fmt_xp(int(v['xp']))}` XP" for v in vencedores
+    )
+
+
 class LeaderboardCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
+        self.virar_temporada.start()
+
+    def cog_unload(self):
+        self.virar_temporada.cancel()
+
+    # ─── Temporadas (uma por mês) ───
+    @tasks.loop(hours=1)
+    async def virar_temporada(self):
+        """No mês novo, o banco guarda o top 3 de cada servidor e zera a temporada, uma vez só."""
+        try:
+            res = await self.db._run(
+                lambda: self.bot.supabase.rpc("season_rollover", {"p_season": f"{hoje():%Y-%m}"}).execute()
+            )
+        except Exception as e:
+            logger.exception("[temporada] virada: %s", e)
+            return
+        por_servidor: dict[str, list[dict]] = {}
+        for v in res.data or []:
+            por_servidor.setdefault(v["guild_id"], []).append(v)
+        for gid, vencedores in por_servidor.items():
+            try:
+                await self._anunciar_campeoes(gid, vencedores)
+            except Exception as e:
+                logger.warning("[temporada] anúncio guild=%s: %s", gid, e)
+
+    @virar_temporada.before_loop
+    async def _antes(self):
+        await self.bot.wait_until_ready()
+
+    async def _anunciar_campeoes(self, gid: str, vencedores: list[dict]) -> None:
+        """Só anuncia onde o servidor escolheu um canal de level up."""
+        cfg = await self.db.get_guild_settings(gid)
+        guild = self.bot.get_guild(int(gid))
+        canal_id = str(cfg.get("announce_channel") or "")
+        if not guild or cfg.get("announce_mode") != "canal" or not canal_id.isdigit():
+            return
+        if canal := guild.get_channel(int(canal_id)):
+            await canal.send(
+                embed=embeds.success(
+                    _linhas_campeoes(vencedores) + "\n\nUma nova temporada começou! Veja em `/ranking tipo:Temporada`.",
+                    title=f"🏁 Campeões da temporada {_nome_temporada(vencedores[0]['season'])}",
+                ),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+
+    async def _texto_temporada(self, gid: str) -> str:
+        """Quando acaba e quem venceu a última."""
+        d = hoje()
+        fim = datetime(d.year + d.month // 12, d.month % 12 + 1, 1, tzinfo=BRT)
+        texto = f"XP ganho neste mês. Termina <t:{int(fim.timestamp())}:R>."
+        try:
+            res = await self.db._run(
+                lambda: self.bot.supabase.table("season_winners").select("season, position, user_id, xp")
+                .eq("guild_id", gid).order("season", desc=True).order("position").limit(3).execute()
+            )
+            ultimos = [v for v in res.data or [] if v["season"] == res.data[0]["season"]]
+            if ultimos:
+                texto += f"\n\n**Campeões de {_nome_temporada(ultimos[0]['season'])}**\n{_linhas_campeoes(ultimos)}"
+        except Exception as e:
+            logger.warning("[temporada] campeões guild=%s: %s", gid, e)
+        return texto
 
     @app_commands.command(
         name="ranking",
         description="Exibe o ranking de XP do servidor (Top 10).",
     )
     @app_commands.guild_only()
-    @app_commands.describe(tipo="Escolha o tipo de ranking (Chat, Voz, Semanal, Global)")
+    @app_commands.describe(tipo="Escolha o tipo de ranking (Chat, Voz, Semanal, Temporada, Global)")
     @app_commands.choices(tipo=[
         app_commands.Choice(name="Chat (Geral)", value="chat"),
         app_commands.Choice(name="Voz (Premium)", value="voz"),
         app_commands.Choice(name="Semanal", value="semanal"),
+        app_commands.Choice(name="Temporada (mês)", value="temporada"),
         app_commands.Choice(name="Global (Site)", value="global"),
     ])
     async def lideres(
@@ -63,6 +141,10 @@ class LeaderboardCog(commands.Cog):
                 order_col = "voice_exp"
                 xp_label = "XP Voz"
                 display_label = "Voz (Premium)"
+            elif escolha == "temporada":
+                order_col = "season_exp"
+                xp_label = "XP na temporada"
+                display_label = f"Temporada {_nome_temporada(f'{hoje():%Y-%m}')}"
             else:
                 order_col = "weekly_exp"
                 xp_label = "XP Semanal"
@@ -79,6 +161,8 @@ class LeaderboardCog(commands.Cog):
             )
             if table == "user_levels":
                 query = query.eq("guild_id", gid)
+            if escolha == "temporada":
+                query = query.gt(order_col, 0)
             res = await self.db._run(lambda: query.execute())
             data = res.data or []
         except Exception as e:
@@ -100,9 +184,10 @@ class LeaderboardCog(commands.Cog):
             f"## 🏆 Ranking — {display_label}\n"
             f"Top 10 membros de **{interaction.guild.name}**."
         ))
+        if escolha == "temporada":
+            c.add_item(comp.text(await self._texto_temporada(gid)))
         c.add_item(comp.separator())
 
-        medalhas = {1: "🥇", 2: "🥈", 3: "🥉"}
         top_3_txt = []
         resto_txt = []
 
@@ -122,10 +207,11 @@ class LeaderboardCog(commands.Cog):
                 except Exception:
                     pass
 
+            nome = discord.utils.escape_markdown(nome)
             linha = f"`{_fmt_xp(xp)}` {xp_label}"
 
             if i <= 3:
-                top_3_txt.append(f"{medalhas[i]} **{nome}** — {linha}")
+                top_3_txt.append(f"{MEDALHAS[i]} **{nome}** — {linha}")
             else:
                 resto_txt.append(f"**#{i}** {nome} — {linha}")
 
@@ -138,7 +224,7 @@ class LeaderboardCog(commands.Cog):
 
         view = ui.LayoutView(timeout=None)
         view.add_item(c)
-        await interaction.followup.send(view=view)
+        await interaction.followup.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     async def cog_app_command_error(
         self, interaction: discord.Interaction, error: app_commands.AppCommandError,

@@ -202,10 +202,11 @@ class BlacklistCog(commands.Cog):
         gid = str(channel.guild.id)
         try:
             cfg = await self.db.get_guild_settings(gid)
-            atual = set(map(str, cfg.get("blacklisted_text_channels") or []))
-            if str(channel.id) in atual:
-                atual.discard(str(channel.id))
-                await self.db.upsert_guild_settings(gid, {"blacklisted_text_channels": list(atual)})
+            for chave in ("blacklisted_text_channels", "blacklisted_voice_channels"):
+                atual = set(map(str, cfg.get(chave) or []))
+                if str(channel.id) in atual:
+                    atual.discard(str(channel.id))
+                    await self.db.upsert_guild_settings(gid, {chave: list(atual)})
         except Exception as e:
             logger.error(f"BlacklistCog.on_guild_channel_delete (Guild: {gid}, Channel: {channel.id})", exc_info=e,
             )

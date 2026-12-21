@@ -236,7 +236,7 @@ def _salvar_config(guild_id: str, form, guild) -> list[str]:
         "pay_fee_pct": _num(form, "pay_fee_pct", 0, 50, 5, "Taxa do /pagar", erros),
         "level_up_coins": _num(form, "level_up_coins", 0, 100_000, 0, "Moedas por nível", erros),
         "voice_coins_per_minute": _num(form, "voice_coins_per_minute", 0, 1_000, 0, "Moedas por minuto em call", erros),
-        "mission_coins": _num(form, "mission_coins", 0, 100_000, 50, "Moedas por missão", erros),
+        "mission_coins": _num(form, "mission_coins", 0, 100_000, 0, "Moedas por missão", erros),
         "role_multipliers": mults,
         "economy_public": form.get("economy_public") == "true",
         "updated_at": datetime.now(timezone.utc).isoformat(),

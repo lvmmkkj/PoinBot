@@ -5,6 +5,7 @@ from discord import app_commands
 from discord.ext import commands
 import logging
 
+from cogs.leveling.rewards import entregar_cargos
 from shared.constants import level_from_exp, xp_acumulado
 from utils import embeds
 from utils.checks import is_admin_or_poinmod
@@ -13,13 +14,22 @@ logger = logging.getLogger(__name__)
 
 
 
-MAX_LEVEL = 10_000  # proteção contra typos
+MAX_LEVEL = 4_000  # acima de ~4.600 o XP não cabe na coluna usada pelo banco
 
 
 class AdminXP(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
+
+    async def _salvar_xp(self, membro: discord.Member, dados: dict | None, exp: int, nivel: int) -> None:
+        """Salva o ajuste da staff sem contar para a temporada e entrega os cargos se subiu."""
+        dados = dados or {}
+        gid = str(membro.guild.id)
+        base = int(dados.get("season_base") or 0) + exp - int(dados.get("exp") or 0)
+        await self.db.upsert_user_level(gid, str(membro.id), {"exp": exp, "level": nivel, "season_base": base})
+        if nivel > int(dados.get("level") or 0):
+            await entregar_cargos(self.db, membro.guild, membro, nivel, await self.db.get_guild_settings(gid))
 
     group = app_commands.Group(
         name="xp",
@@ -62,7 +72,7 @@ class AdminXP(commands.Cog):
 
         try:
             # O banco recalcula o nível pelo XP a cada ganho: sem ajustar o XP, o nível voltaria
-            await self.db.upsert_user_level(gid, uid, {"level": nivel, "exp": xp_acumulado(nivel)})
+            await self._salvar_xp(membro, await self.db.get_user_level(gid, uid), xp_acumulado(nivel), nivel)
             await interaction.followup.send(
                 embed=embeds.success(
                     f"Nível de {membro.mention} definido para **{nivel}**."
@@ -125,7 +135,6 @@ class AdminXP(commands.Cog):
             dados = await self.db.get_user_level(gid, uid)
             # ─── FIX: `int(None)` crashava ───
             xp_atual = int(dados.get("exp") or 0) if dados else 0
-            weekly_atual = int(dados.get("weekly_exp") or 0) if dados else 0
 
             if acao == "adicionar":
                 novo_xp = xp_atual + quantidade
@@ -135,11 +144,7 @@ class AdminXP(commands.Cog):
             # ─── Calcula novo nível via fórmula fechada ───
             novo_nivel = level_from_exp(novo_xp)
 
-            await self.db.upsert_user_level(gid, uid, {
-                "exp": novo_xp,
-                "level": novo_nivel,
-                "weekly_exp": weekly_atual,
-            })
+            await self._salvar_xp(membro, dados, novo_xp, novo_nivel)
 
             sinal = "+" if acao == "adicionar" else "-"
             await interaction.followup.send(

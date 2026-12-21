@@ -312,7 +312,12 @@ async def processar_level_up(
             if channel is not None:
                 await _enviar_no_canal(channel, member, novo_nivel, kwargs)
 
-    # ─── Recompensa de cargo ───
+    await entregar_cargos(db, guild, member, novo_nivel, settings)
+
+
+async def entregar_cargos(db, guild: discord.Guild, member: discord.Member, novo_nivel: int, settings: dict) -> None:
+    """Entrega os cargos de recompensa do nível, respeitando acumular/substituir."""
+    guild_id = str(guild.id)
     try:
         rewards = await db.get_level_rewards(guild_id)
     except Exception as e:

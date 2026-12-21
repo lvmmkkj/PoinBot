@@ -72,7 +72,7 @@ COMANDOS = {
         ("perfil badge", "Seleciona insígnias ativas", "🏅"),
         ("perfil resetar", "Volta o visual do card para o padrão", "♻️"),
         ("perfil site", "Links para editar o perfil pelo site", "✏️"),
-        ("ranking", "Ranking de XP do servidor (chat, voz, semanal)", "🏆"),
+        ("ranking", "Ranking de XP do servidor (chat, voz, semanal, temporada)", "🏆"),
         ("conquistas", "Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
         ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
         ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
@@ -244,7 +244,7 @@ DETALHES: dict[str, dict] = {
     },
     "missoes": {
         "resumo": "Mostra as suas 3 missões de hoje.",
-        "explicacao": "Todo dia você recebe 3 missões, como enviar mensagens, vencer mini-games ou ficar em call. O progresso conta sozinho e a recompensa (moedas e XP) cai na hora. Mensagens só contam quando valem XP, então mandar muitas seguidas não adianta. As missões trocam à meia-noite, no horário de Brasília.",
+        "explicacao": "Precisa ser ligado pelo servidor, em Economia no painel do site. Todo dia você recebe 3 missões, como enviar mensagens, vencer mini-games ou ficar em call. O progresso conta sozinho e a recompensa (moedas e XP) cai na hora. Mensagens só contam quando valem XP, então mandar muitas seguidas não adianta. As missões trocam à meia-noite, no horário de Brasília.",
         "args": [],
         "exemplos": [{"cmd": "/missoes", "desc": "Vê as missões e o progresso."}],
     },
@@ -261,9 +261,9 @@ DETALHES: dict[str, dict] = {
     },
     "ranking": {
         "resumo": "Mostra o ranking de XP do servidor (Top 10).",
-        "explicacao": "Design de pódio com medalhas 🥇🥈🥉 + posições do 4º ao 10º. Você pode alternar entre **Chat**, **Voz**, **Semanal** e **Global**.",
+        "explicacao": "Design de pódio com medalhas 🥇🥈🥉 + posições do 4º ao 10º. Você pode alternar entre **Chat**, **Voz**, **Semanal**, **Temporada** e **Global**. A temporada soma o XP do mês e zera no dia 1º; o top 3 fica registrado.",
         "args": [
-            {"nome": "tipo", "tipo": "Escolha", "obrigatorio": False, "desc": "chat · voz · semanal · global"},
+            {"nome": "tipo", "tipo": "Escolha", "obrigatorio": False, "desc": "chat · voz · semanal · temporada · global"},
         ],
         "exemplos": [
             {"cmd": "/ranking tipo: Voz", "desc": "Ranking de quem mais fala em call (Premium)."},
@@ -272,7 +272,7 @@ DETALHES: dict[str, dict] = {
     },
     "xp definir-nivel": {
         "resumo": "[Admin] Define o nível de um membro.",
-        "explicacao": "O XP não é alterado, apenas o nível exibido.",
+        "explicacao": "O XP também é ajustado, para o começo do nível escolhido. Não conta para a temporada.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": True, "desc": "Quem vai receber o nível."},
             {"nome": "nivel", "tipo": "Número", "obrigatorio": True, "desc": "Novo nível."},

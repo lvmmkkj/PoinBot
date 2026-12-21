@@ -1,4 +1,5 @@
 """Missões diárias: 3 por membro, sorteadas por dia, pagas sozinhas ao completar."""
+import asyncio
 import logging
 import random
 from datetime import date, datetime, timedelta, timezone
@@ -48,6 +49,16 @@ class Missoes(commands.Cog):
         self._dia: date | None = None
         self._feitas: set[tuple[str, str, str]] = set()  # evita ir ao banco depois de completar
         self._voz: dict[tuple[str, str], int] = {}       # minutos em call ainda não enviados
+
+    async def cog_unload(self):
+        # Reinício do bot: salva os minutos de call que ainda não foram ao banco
+        pendente, self._voz = self._voz, {}
+        tarefas = []
+        for (gid, uid), minutos in pendente.items():
+            guild = self.bot.get_guild(int(gid))
+            if membro := guild and guild.get_member(int(uid)):
+                tarefas.append(self._avancar(membro, None, "voz", minutos))
+        await asyncio.gather(*tarefas)
 
     async def _do_dia(self, gid: str, uid: str, cfg: dict) -> list[str]:
         settings = await self.db.get_guild_settings(gid)
@@ -147,7 +158,7 @@ class Missoes(commands.Cog):
             moedas = int(cfg.get("mission_coins") or 0)
             if moedas <= 0:
                 return await interaction.followup.send(
-                    embed=embeds.warn("As missões diárias estão desligadas neste servidor."), ephemeral=True,
+                    embed=embeds.warn("As missões diárias estão desligadas neste servidor.\nQuem administra pode ligar no painel do site, em **Economia**."), ephemeral=True,
                 )
             moedas = int(moedas * multiplicador(cfg, interaction.user))
             res = await self.db._run(

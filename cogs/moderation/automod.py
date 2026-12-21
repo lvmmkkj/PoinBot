@@ -331,6 +331,15 @@ class AutoMod(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
+        await self._analisar(message)
+
+    @commands.Cog.listener()
+    async def on_message_edit(self, before: discord.Message, after: discord.Message):
+        # O Discord também avisa "edição" quando só carrega a prévia de um link
+        if before.content != after.content:
+            await self._analisar(after, editada=True)
+
+    async def _analisar(self, message: discord.Message, editada: bool = False):
         if not message.guild or message.author.bot:
             return
         if not message.guild.me.guild_permissions.manage_messages:
@@ -353,12 +362,15 @@ class AutoMod(commands.Cog):
             return
 
         cache_key = (message.guild.id, message.author.id)
-        historico = [m for m in self.message_cache[cache_key] if now - m["time"] < 15]
-        historico.append({"time": now, "content": content})
-        self.message_cache[cache_key] = historico[-20:]
+        if not editada:
+            historico = [m for m in self.message_cache[cache_key] if now - m["time"] < 15]
+            historico.append({"time": now, "content": content})
+            self.message_cache[cache_key] = historico[-20:]
 
         for mod_id, mod_config in modules.items():
             if not isinstance(mod_config, dict) or not mod_config.get("enabled"):
+                continue
+            if editada and mod_id in ("spam", "repeat"):  # editar não é mandar de novo
                 continue
 
             if self._check_ignored(config, mod_config, message.author, message.channel):

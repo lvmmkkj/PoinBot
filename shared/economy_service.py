@@ -15,7 +15,7 @@ DEFAULT_CONFIG = {
     "daily_cooldown_hours": 24, "work_cooldown_hours": 4,
     "work_min": None, "work_max": None, "work_messages": [],
     "daily_streak_pct": 10, "daily_streak_max_pct": 100,
-    "pay_fee_pct": 5, "level_up_coins": 0, "voice_coins_per_minute": 0, "mission_coins": 50,
+    "pay_fee_pct": 5, "level_up_coins": 0, "voice_coins_per_minute": 0, "mission_coins": 0,
     "role_multipliers": {}, "economy_public": False,
 }
 

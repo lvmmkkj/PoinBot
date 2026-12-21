@@ -166,7 +166,7 @@ Resgata a recompensa diária. Quem resgata vários dias seguidos ganha um bônus
 Trabalha e ganha um valor sorteado entre o mínimo e o máximo que o servidor definiu. As frases do trabalho também podem ser personalizadas.
 
 ### /missoes
-Mostra as suas 3 missões do dia e o progresso. Elas contam sozinhas (mensagens que valem XP, respostas, mini-games, trabalho e tempo em call) e pagam moedas e 50 XP na hora. Trocam à meia-noite, no horário de Brasília. O servidor define as moedas por missão em Economia, no painel do site (padrão 50; 0 desliga).
+Mostra as suas 3 missões do dia e o progresso. Elas contam sozinhas (mensagens que valem XP, respostas, mini-games, trabalho e tempo em call) e pagam moedas e 50 XP na hora. Trocam à meia-noite, no horário de Brasília. O servidor define as moedas por missão em Economia, no painel do site (vêm desligadas; coloque um valor para ligar).
 
 ### /pagar
 Transfere moedas para outro membro. O servidor define a taxa (padrão 5%; pode ser 0).
@@ -250,14 +250,16 @@ Mostra o ranking dos membros mais ativos do servidor (Top 10).
 
 | Argumento | Tipo | Obrigatório | Descrição |
 | :--- | :--- | :---: | :--- |
-| `tipo` | Escolha | ❌ | Chat · Voz (Premium) · Semanal · Global |
+| `tipo` | Escolha | ❌ | Chat · Voz (Premium) · Semanal · Temporada · Global |
+
+**Temporada** soma o XP ganho no mês e zera no dia 1º (o nível não muda). O Poin guarda o top 3 e anuncia os campeões no canal de level up, se o servidor tiver um definido.
 
 ---
 
 ### ⚙️ Comandos de Administração (XP)
 Estes comandos pertencem ao grupo `/xp` e exigem permissão de Admin ou PoinMod.
 
-- **/xp definir-nivel** `membro:` `nivel:` — Define manualmente o nível exato de um membro (não altera o XP).
+- **/xp definir-nivel** `membro:` `nivel:` — Define manualmente o nível exato de um membro e ajusta o XP para o começo desse nível.
 - **/xp adicionar** e **/xp remover** `membro:` `quantidade:` — Dá ou tira XP de um membro.
 - **/xp resetar** `membro:` `confirmar:` — Reseta o XP de um membro. Se deixar o membro vazio e colocar `confirmar:True`, reseta o servidor **inteiro** (irreversível).
 

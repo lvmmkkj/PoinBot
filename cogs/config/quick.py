@@ -366,7 +366,7 @@ class QuickConfig(commands.Cog):
             ephemeral=True,
         )
 
-    boost_group = app_commands.Group(name="boost", description=locale_str("[Premium] Multiplicadores.", en="[Premium] Multipliers."))
+    boost_group = app_commands.Group(name="boost", description=locale_str("[Premium] Multiplicadores.", en="[Premium] Multipliers."), guild_only=True)
 
     @boost_group.command(name="cargo", description=locale_str("[Mod] Multiplicador pra um cargo.", en="[Mod] Multiplier for a role."))
     @app_commands.describe(cargo=locale_str("Cargo", en="Role"), valor=locale_str("Multiplicador (0.1–10.0)", en="Multiplier"))
