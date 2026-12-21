@@ -2644,6 +2644,11 @@ def api_blog_latest():
         return jsonify({"error": "internal_error"}), 500
 
 
+def _separar_listas(texto: str) -> str:
+    """O Markdown do Python só reconhece uma lista depois de uma linha em branco; o do Discord não exige."""
+    return re.sub(r"(?m)^(?![-*+] |\s)(.+)\n(?=[-*+] )", r"\1\n\n", texto.replace("\r\n", "\n"))
+
+
 @web_bp.route("/blog/<slug>")
 def ver_post(slug):
     bot = _get_bot()
@@ -2656,7 +2661,7 @@ def ver_post(slug):
 
     post = res.data[0]
     conteudo_com_emojis = parse_emojis(post["content"])
-    html_bruto = markdown.markdown(conteudo_com_emojis, extensions=["fenced_code", "tables", "nl2br"])
+    html_bruto = markdown.markdown(_separar_listas(conteudo_com_emojis), extensions=["fenced_code", "tables", "nl2br"])
     tags_permitidas = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "b", "i", "strong", "em", "ul", "ol", "li", "a", "img", "code", "pre", "blockquote", "table", "thead", "tbody", "tr", "th", "td", "br", "hr"]
     atributos_permitidos = {
         "a": ["href", "title", "target"],

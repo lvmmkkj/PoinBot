@@ -13,6 +13,7 @@ import bot.web as web
 import bot.web_economia as web_economia
 from cogs.config import logs
 from cogs.leveling import voice
+from shared import novidades
 from shared.supabase_client import buscar_tudo
 
 NIVEIS = {
@@ -22,6 +23,13 @@ NIVEIS = {
 
 
 class SemBanco(unittest.TestCase):
+    def test_lista_colada_no_paragrafo_vira_lista(self):
+        self.assertEqual(web._separar_listas("Veja:\n- a\n- b\n\nfim"), "Veja:\n\n- a\n- b\n\nfim")
+
+    def test_todo_arquivo_de_novidade_vira_post(self):
+        for arquivo in novidades.PASTA.glob("*.txt"):
+            self.assertIsNotNone(novidades.ler_post(arquivo), arquivo.name)
+
     def test_painel_nao_abre_com_config_vazia(self):
         bot = MagicMock()
         bot.supabase.table.side_effect = RuntimeError("fora do ar")

@@ -1,0 +1,48 @@
+titulo: 🦫 Represa da Lontra, Missões, Temporadas e Sorteios chegaram! 🦦🎉
+---
+Olá a todos!
+
+Esta é uma das maiores atualizações do Poin: **uma missão para o servidor inteiro, tarefas todo dia, temporadas, prestígio, mural de destaques e sorteios**. Bora ver tudo!
+
+### 🦫 Represa da Lontra
+Agora o servidor inteiro joga junto :positive:! Todo o XP que vocês ganham na semana com chat, jogos e missões vira tora para a represa:
+- **Encheu a meta?** A represa sobe um andar e cada pessoa que ajudou com 100 de XP ou mais ganha moedas.
+- **Não encheu?** A correnteza leva um andar, e a próxima meta fica mais fácil.
+- Veja o progresso e quem mais ajudou com **/represa**.
+- Um admin liga e escolhe o prêmio com **/config represa** ou no painel do site.
+
+### 🎯 Missões diárias e semanais
+- São **3 missões por dia** e **2 por semana**, sorteadas para cada pessoa: conversar, responder amigos, vencer mini-games, trabalhar ou ficar em call.
+- A diária vale 50 de XP e a semanal vale 5 vezes mais, além das moedas que o servidor definir.
+- Acompanhe as suas com **/missoes**.
+
+### 🏁 Temporadas
+- Todo mês começa uma temporada nova no **/ranking**, e todos partem do zero, sem perder nível nem XP.
+- O top 3 fica registrado e pode receber um cargo exclusivo de campeão.
+
+### ⭐ Prestígio
+Chegou a um nível alto? Com **/prestigio** você recomeça do nível 0 em troca de um emblema permanente no ranking. Moedas, conquistas e cargos continuam com você. O servidor escolhe o nível mínimo.
+
+### 🌟 Mural de destaques
+Mensagens que recebem muitas ⭐ vão para um canal especial, e o autor ganha 50 de XP. Ligue com **/config destaques**.
+
+### 🎉 Sorteios
+Crie sorteios com botão, prazo e nível mínimo usando **/sorteio criar**. O Poin escolhe os ganhadores, e dá para sortear de novo com **/sorteio refazer**.
+
+### 📥 Vindo de outro bot?
+Com **/xp importar** você traz os níveis do MEE6 (com o ranking público) ou de um arquivo CSV ou JSON. Ninguém perde o XP que já tem.
+
+### 🌐 Painel web mais confiável
+- Os **canais de log** aparecem um por um, e salvar no site não desliga mais os que você configurou pelo Discord :positive:.
+- Os gráficos da **Visão Geral** voltaram a funcionar.
+- A lontrinha de ajuda não fica mais na frente do botão de salvar.
+- Os avisos de erro agora dizem qual campo precisa de ajuste.
+
+### 🚀 Como experimentar
+Use **/represa**, **/missoes** e **/ranking** no seu servidor. A represa, as missões, o prestígio e o mural vêm desligados. No painel do site, um admin liga as missões em **Economia & Loja** e o resto em **XP & Níveis**.
+
+- **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
+- **Adicionar o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
+- **</> Comunidade yngs.dev (suporte):** [discord.gg/gYxQ292WGW](https://discord.gg/gYxQ292WGW)
+
+Até a próxima atualização! 🦦🤎
