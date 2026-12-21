@@ -357,6 +357,48 @@
           </div>
         </div>
 
+        <!-- CARD: TEMPORADA, PRESTÍGIO E DESTAQUES -->
+        <div class="control-card">
+          <div class="control-header">
+            <h3><i data-lucide="star"></i> Temporada, Prestígio e Destaques</h3>
+          </div>
+          <div class="control-body">
+            <div class="form-grid-2">
+              <div>
+                <label class="form-label" for="season_role_id">Cargo do top 3 da temporada</label>
+                <select id="season_role_id" name="season_role_id" class="input-dark">
+                  <option value="">Nenhum</option>
+                  {% for r in roles %}
+                    <option value="{{ r.id }}" {% if settings.get('season_role_id') == r.id|string %}selected{% endif %}>@{{ r.name }}</option>
+                  {% endfor %}
+                </select>
+                <small style="color: var(--muted);">Passa para os novos campeões todo dia 1º.</small>
+              </div>
+              <div>
+                <label class="form-label" for="prestige_level">Nível para subir de prestígio</label>
+                <input type="number" id="prestige_level" name="prestige_level" value="{{ settings.get('prestige_level') or 0 }}" min="0" max="4000" class="input-dark">
+                <small style="color: var(--muted);">Libera o <code>/prestigio</code>: o nível volta a 0 em troca de um emblema. 0 desliga.</small>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <label class="form-label" for="starboard_channel_id">Canal de destaques</label>
+                <select id="starboard_channel_id" name="starboard_channel_id" class="input-dark">
+                  <option value="">Desativado</option>
+                  {% for c in text_channels %}
+                    <option value="{{ c.id }}" {% if settings.get('starboard_channel_id') == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
+                  {% endfor %}
+                </select>
+                <small style="color: var(--muted);">Recebe as mensagens com muitas ⭐. O autor ganha 50 XP.</small>
+              </div>
+              <div>
+                <label class="form-label" for="starboard_min">Mínimo de ⭐</label>
+                <input type="number" id="starboard_min" name="starboard_min" value="{{ settings.get('starboard_min') or 5 }}" min="2" max="100" class="input-dark">
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div style="display: flex; justify-content: flex-end; padding-top: 10px;">
           <button type="submit" class="btn btn-primary" style="padding: 14px 40px; font-size: 1rem; border-radius: 8px; cursor: pointer; width: 100%;">
             <i data-lucide="save" style="width: 18px; height: 18px;"></i> Salvar Alterações

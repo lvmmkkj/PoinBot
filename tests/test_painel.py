@@ -58,6 +58,23 @@ class Painel(unittest.TestCase):
         self.erro_cargo = None
         self.assertEqual(self.post("levels", recompensa)[0]["level_required"], 10)
 
+    def test_temporada_prestigio_e_destaques(self):
+        extra = {**NIVEIS, "season_role_id": "", "prestige_level": "50", "starboard_channel_id": "8", "starboard_min": "3"}
+        canal = MagicMock(spec=discord.TextChannel)
+        canal.name = "geral"
+        canal.permissions_for.return_value = NS(view_channel=True, send_messages=True, embed_links=False)
+        guild = self.bot.get_guild.return_value
+        guild.get_channel.return_value = None
+        self.assertIsNone(self.post("levels", extra)[0])  # canal de outro servidor
+        guild.get_channel.return_value = canal
+        self.assertIn("#geral", self.post("levels", extra)[1])  # sem permissão
+        canal.permissions_for.return_value.embed_links = True
+        salvo = self.post("levels", extra)[0]
+        self.assertEqual((salvo["season_role_id"], salvo["prestige_level"], salvo["starboard_channel_id"], salvo["starboard_min"]), (None, 50, "8", 3))
+        self.assertEqual(self.post("levels", {**extra, "season_role_id": "5"}), (None, self.erro_cargo))
+        self.assertIsNone(self.post("levels", {**extra, "starboard_min": "1"})[0])
+        self.assertNotIn("prestige_level", self.post("levels", NIVEIS)[0])  # página antiga não apaga
+
     def test_limites_dos_niveis(self):
         salvo, _ = self.post("levels", NIVEIS)
         self.assertEqual((salvo["min_xp"], salvo["announce_footer_text"]), (15, ""))

@@ -1353,6 +1353,28 @@ def _exigir_cargo_permitido(guild_id: str, role_id: str) -> None:
         raise ErroFormulario(erro)
 
 
+def _campos_engajamento(guild_id: str, form, atuais: dict) -> dict:
+    """Temporada, prestígio e destaques: os mesmos ajustes de /config no Discord."""
+    cargo = form.get("season_role_id") or None
+    if cargo and cargo != str(atuais.get("season_role_id") or ""):
+        _exigir_cargo_permitido(guild_id, cargo)
+    canal_id = form.get("starboard_channel_id") or None
+    if canal_id and canal_id != str(atuais.get("starboard_channel_id") or ""):
+        guild = _get_bot().get_guild(int(guild_id))
+        canal = guild.get_channel(int(canal_id)) if guild and canal_id.isdigit() else None
+        if not isinstance(canal, discord.TextChannel):
+            raise ErroFormulario("Canal de destaques não encontrado neste servidor.")
+        p = canal.permissions_for(guild.me)
+        if not (p.view_channel and p.send_messages and p.embed_links):
+            raise ErroFormulario(f"Preciso de Ver Canal, Enviar Mensagens e Inserir Links em #{canal.name}.")
+    return {
+        "season_role_id": cargo,
+        "prestige_level": _num(form.get("prestige_level"), 0, 0, 4000, "Nível do prestígio"),
+        "starboard_channel_id": canal_id,
+        "starboard_min": _num(form.get("starboard_min"), 5, 2, 100, "Mínimo de ⭐"),
+    }
+
+
 async def _testar_anuncio_dm(bot, guild_id: str, user_id: str, settings: dict) -> str:
     """Manda o anúncio de exemplo na DM de quem clicou. Retorna o erro, ou "" se deu certo."""
     guild = bot.get_guild(int(guild_id))
@@ -1451,6 +1473,9 @@ def dashboard_levels(guild_id: str):
                     "announce_footer_icon": (request.form.get("announce_footer_icon") or "").strip() or None,
                     "announce_fields": fields,
                 }
+                # Página aberta antes desta versão não tem estes campos: não apaga o que está salvo
+                if not testar and "prestige_level" in request.form:
+                    payload.update(_campos_engajamento(guild_id, request.form, atuais))
                 if payload["min_xp"] > payload["max_xp"]:
                     raise ErroFormulario("O XP mínimo não pode ser maior que o máximo.")
                 if erro := validar_anuncio(payload):

@@ -323,6 +323,7 @@ Abre o painel visual para bloquear XP para membros com cargos específicos (ex: 
 Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Gerencie pelo `/travas painel`, pelo site (Painel → Travas) ou por subcomandos como `/travas adicionar` e `/travas cargo adicionar`. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
 
 ### /config temporada, /config prestigio e /config destaques
+Também ficam no painel do site, em **XP & Níveis**.
 - **temporada** `cargo:` — Cargo que passa para o top 3 a cada temporada.
 - **prestigio** `nivel:` — Nível para usar `/prestigio` (0 desliga).
 - **destaques** `canal:` `minimo:` — Mensagens com muitas ⭐ vão para o canal e rendem 50 XP ao autor. Mensagens de canais restritos ficam de fora.
