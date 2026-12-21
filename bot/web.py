@@ -1385,6 +1385,7 @@ def _campos_engajamento(guild_id: str, form, atuais: dict) -> dict:
         _exigir_canal(guild_id, canal_id)
     return {
         "season_role_id": cargo,
+        "dam_prize": _num(form.get("dam_prize"), 0, 0, 100_000, "Prêmio da represa"),
         "prestige_level": _num(form.get("prestige_level"), 0, 0, 4000, "Nível do prestígio"),
         "starboard_channel_id": canal_id,
         "starboard_min": _num(form.get("starboard_min"), 5, 2, 100, "Mínimo de ⭐"),

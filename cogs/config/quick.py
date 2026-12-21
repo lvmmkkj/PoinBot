@@ -78,6 +78,8 @@ def _embed_config(guild: discord.Guild, cfg: dict, is_premium: bool, lang=None) 
         value=f"<#{destaque}> com `{cfg.get('starboard_min') or 5}` ⭐" if destaque else "Desativado",
     )
     emb.add_field(name="⭐ Prestígio", value=f"A partir do nível `{prestigio}`" if prestigio else "Desativado", inline=True)
+    represa = cfg.get("dam_prize")
+    emb.add_field(name="🦫 Represa", value=f"`{represa}` moedas por pessoa" if represa else "Desativada", inline=True)
     emb.add_field(name="📊 Sistema Semanal", value="Ativado" if cfg.get("weekly_system") else "Desativado", inline=True)
     emb.add_field(name=f"{emoji_prem} Multiplicador Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
     emb.add_field(name=f"{emoji_prem} Sistema de Voz", value="Ativado" if cfg.get("voice_enabled") else "Desativado", inline=True)
@@ -488,6 +490,16 @@ class QuickConfig(commands.Cog):
         await self.db.upsert_guild_settings(str(interaction.guild_id), {"prestige_level": nivel})
         await interaction.response.send_message(embed=embeds.success(
             f"Quem chegar ao nível **{nivel}** pode usar `/prestigio`." if nivel else "Prestígio desligado.",
+        ), ephemeral=True)
+
+    @config_group.command(name="represa", description="[Admin] Liga a Represa da Lontra: meta de XP do servidor inteiro.")
+    @app_commands.describe(premio="Moedas para cada um que ajudar quando a meta encher (0 desliga)")
+    @app_commands.check(is_admin_or_poinmod)
+    async def config_represa(self, interaction: discord.Interaction, premio: app_commands.Range[int, 0, 100_000]):
+        await self.db.upsert_guild_settings(str(interaction.guild_id), {"dam_prize": premio})
+        await interaction.response.send_message(embed=embeds.success(
+            f"Represa ligada: **{premio}** moedas para cada um que ajudar a encher a meta da semana. Veja em `/represa`."
+            if premio else "Represa desligada.",
         ), ephemeral=True)
 
     @config_group.command(name="destaques", description="[Admin] Canal que recebe as mensagens com muitas ⭐.")

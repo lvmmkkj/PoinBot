@@ -80,6 +80,7 @@ COMANDOS = {
         ("xp resetar", "[Admin] Reseta XP de membro/geral", "🔄"),
         ("xp importar", "[Admin] Traz os níveis do MEE6 ou de um arquivo", "📥"),
         ("prestigio", "Recomece do nível 0 em troca de um emblema permanente", "⭐"),
+        ("represa", "A represa que o servidor inteiro constrói junto na semana", "🦫"),
     ],
     "config": [
         ("painel", "Painel interativo de configuração", "🎛️"),
@@ -105,6 +106,7 @@ COMANDOS = {
         ("config temporada", "[Admin] Cargo para o top 3 de cada temporada", "🏁"),
         ("config prestigio", "[Admin] Nível para subir de prestígio (0 desliga)", "⭐"),
         ("config destaques", "[Admin] Canal que recebe as mensagens com muitas ⭐", "🌟"),
+        ("config represa", "[Admin] Meta de XP do servidor inteiro, com prêmio para todos", "🦫"),
         ("config resetar", "Volta todas as configurações ao padrão", "⚠️"),
         ("logs", "Configura canais de auditoria de logs", "📋"),
         ("setup", "Configuração guiada do bot em 1 clique", "⚡"),
@@ -263,6 +265,18 @@ DETALHES: dict[str, dict] = {
         "explicacao": "Precisa ser ligado pelo servidor com `/config prestigio`. Seu nível e XP voltam a zero; moedas, conquistas, cargos e XP da temporada continuam. O prestígio aparece no `/ranking`.",
         "args": [],
         "exemplos": [{"cmd": "/prestigio", "desc": "Mostra quanto falta ou pede a confirmação."}],
+    },
+    "represa": {
+        "resumo": "Mostra a represa que o servidor constrói junto.",
+        "explicacao": "Todo XP de chat, jogos e missões da semana vira tora. Se o servidor encher a meta, a represa sobe um andar e quem ajudou com 100 XP ou mais ganha moedas; se não encher, ela perde um andar. Um admin liga com `/config represa`.",
+        "args": [],
+        "exemplos": [{"cmd": "/represa", "desc": "Progresso, quem mais ajudou e quando termina."}],
+    },
+    "config represa": {
+        "resumo": "[Admin] Liga a Represa da Lontra e define o prêmio.",
+        "explicacao": "O prêmio é pago a cada pessoa que ajudou quando a meta da semana enche. 0 desliga.",
+        "args": [{"nome": "premio", "tipo": "Número", "obrigatorio": True, "desc": "Moedas por pessoa, de 0 a 100.000."}],
+        "exemplos": [{"cmd": "/config represa premio:500", "desc": "500 moedas para cada um que ajudar."}],
     },
     "config destaques": {
         "resumo": "[Admin] Liga o mural de mensagens com muitas ⭐.",

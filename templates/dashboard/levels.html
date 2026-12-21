@@ -360,7 +360,7 @@
         <!-- CARD: TEMPORADA, PRESTÍGIO E DESTAQUES -->
         <div class="control-card">
           <div class="control-header">
-            <h3><i data-lucide="star"></i> Temporada, Prestígio e Destaques</h3>
+            <h3><i data-lucide="star"></i> Temporada, Prestígio, Destaques e Represa</h3>
           </div>
           <div class="control-body">
             <div class="form-grid-2">
@@ -395,6 +395,11 @@
                 <label class="form-label" for="starboard_min">Mínimo de ⭐</label>
                 <input type="number" id="starboard_min" name="starboard_min" value="{{ settings.get('starboard_min') or 5 }}" min="2" max="100" class="input-dark">
               </div>
+            </div>
+            <div>
+              <label class="form-label" for="dam_prize">Represa da Lontra: moedas para cada um que ajudar</label>
+              <input type="number" id="dam_prize" name="dam_prize" value="{{ settings.get('dam_prize') or 0 }}" min="0" max="100000" class="input-dark">
+              <small style="color: var(--muted);">O servidor inteiro junta XP na semana para subir a represa. Encheu, todos que ajudaram ganham; não encheu, ela perde um andar. Hoje: {{ settings.get('dam_level') or 0 }}º andar. Acompanhe em <code>/represa</code>. 0 desliga.</small>
             </div>
           </div>
         </div>

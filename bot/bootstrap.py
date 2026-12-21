@@ -53,6 +53,7 @@ EXTENSIONS = [
     "cogs.prestigio",
     "cogs.destaques",
     "cogs.sorteios",
+    "cogs.represa",
     "cogs.minigames",
     "cogs.fun",
     "cogs.discordforge",

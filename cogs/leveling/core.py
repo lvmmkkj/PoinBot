@@ -7,7 +7,9 @@ from datetime import datetime, timezone, timedelta
 import discord
 from discord.ext import commands, tasks
 
+from cogs.represa import inicio_semana
 from shared.cache import xp_cooldowns, TTLCache
+from shared.supabase_client import _invalidate_guild
 from utils.xp_math import (
     xp_por_mensagem,
     aplicar_multiplicadores,
@@ -289,47 +291,14 @@ class LevelingCore(commands.Cog):
     # ═══════════════════════════════════════════════════════
     @tasks.loop(hours=1)
     async def reset_weekly_task(self):
-        agora = datetime.now(timezone.utc)
-        inicio_semana = (agora - timedelta(days=agora.weekday())).replace(
-            hour=0, minute=0, second=0, microsecond=0,
-        )
-
+        """O banco paga as represas cheias e zera o XP semanal, uma vez por semana."""
         try:
             res = await self.db._run(
-                lambda: self.bot.supabase.table("bot_state")
-                .select("value").eq("key", "last_weekly_reset").execute()
+                lambda: self.bot.supabase.rpc("close_week", {"p_week_start": inicio_semana().isoformat()}).execute()
             )
-            ultimo_iso = res.data[0]["value"] if res.data else None
-            ultimo = None
-            if ultimo_iso:
-                try:
-                    ultimo = datetime.fromisoformat(
-                        str(ultimo_iso).replace("Z", "+00:00")
-                    )
-                    if ultimo.tzinfo is None:
-                        ultimo = ultimo.replace(tzinfo=timezone.utc)
-                except Exception:
-                    ultimo = None
-
-            if ultimo and ultimo >= inicio_semana:
-                return
-
-            rpc = await self.db._run(
-                lambda: self.bot.supabase.rpc("reset_weekly_xp").execute()
-            )
-            total = rpc.data if isinstance(rpc.data, int) else 0
-
-            await self.db._run(
-                lambda: self.bot.supabase.table("bot_state").upsert(
-                    {"key": "last_weekly_reset", "value": agora.isoformat()},
-                    on_conflict="key",
-                ).execute()
-            )
-
-            logger.info(
-                "[WEEKLY RESET] %s registros zerados (semana iniciada em %s)",
-                total, inicio_semana.date(),
-            )
+            for r in res.data or []:
+                _invalidate_guild(r["guild_id"])
+                self.bot.dispatch("poin_represa", r)
         except Exception as e:
             logger.exception("[WEEKLY RESET] erro: %s", e)
 
