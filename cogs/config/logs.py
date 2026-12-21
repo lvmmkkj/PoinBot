@@ -121,6 +121,7 @@ class LoggingCog(commands.Cog):
         self.bot = bot
         self.db = bot.db
         self.message_cache = BoundedMessageCache(max_per_channel=300)
+        self._exclusoes_vistas: dict[int, int] = {}
 
     def _can_send_to_channel(self, guild: discord.Guild, canal) -> bool:
         if canal is None or not hasattr(canal, "permissions_for"):
@@ -217,6 +218,17 @@ class LoggingCog(commands.Cog):
             except discord.HTTPException as e:
                 print(f"[LoggingCog._enviar] HTTPException: {e}")
 
+    def _exclusao_nova(self, entry: discord.AuditLogEntry, canal_id: int) -> bool:
+        """O Discord soma exclusões no mesmo registro: sem o contador ter subido, foi o próprio autor que apagou."""
+        if getattr(getattr(entry.extra, "channel", None), "id", canal_id) != canal_id:
+            return False
+        total = int(getattr(entry.extra, "count", 1))
+        nova = total > self._exclusoes_vistas.get(entry.id, 0)
+        if len(self._exclusoes_vistas) > 1000:
+            self._exclusoes_vistas.clear()
+        self._exclusoes_vistas[entry.id] = total
+        return nova
+
     def _set_footer_author(
         self, embed: discord.Embed, executor,
         fallback_text: str = "Poin · Logs de Auditoria",
@@ -243,17 +255,15 @@ class LoggingCog(commands.Cog):
         if guild.me and message.author.id == guild.me.id:
             deletado_por = "O próprio Bot"
         else:
-            is_ghost = bool(message.mention_everyone or message.mentions)
-            if is_ghost:
-                entry = await _fetch_executor_safe(
-                    guild, discord.AuditLogAction.message_delete, message.author.id,
-                )
-                if entry and entry.user:
-                    bot_id = self.bot.user.id if self.bot.user else None
-                    if entry.user.id == bot_id:
-                        deletado_por = "🛡️ AutoMod (Filtro Automático)"
-                    else:
-                        deletado_por = entry.user.name
+            entry = await _fetch_executor_safe(
+                guild, discord.AuditLogAction.message_delete, message.author.id,
+            )
+            if entry and entry.user and self._exclusao_nova(entry, message.channel.id):
+                bot_id = self.bot.user.id if self.bot.user else None
+                if entry.user.id == bot_id:
+                    deletado_por = "🛡️ AutoMod (Filtro Automático)"
+                else:
+                    deletado_por = entry.user.name
             if not deletado_por:
                 deletado_por = "autor ou não identificado"
 
@@ -283,7 +293,7 @@ class LoggingCog(commands.Cog):
         ).replace("```", "'''")
         emb.add_field(
             name="💬 Conteúdo",
-            value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registado*",
+            value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registrado*",
             inline=False,
         )
 
@@ -301,8 +311,8 @@ class LoggingCog(commands.Cog):
 
         if anexos_lista:
             emb.add_field(
-                name="📎 Anexos",
-                value=f"{len(anexos_lista)} ficheiro(s) anexado(s)",
+                name=f"📎 Anexos ({len(anexos_lista)})",
+                value="\n".join(f"`{url.split('?')[0].rsplit('/', 1)[-1][:90]}`" for url in anexos_lista[:10]),
                 inline=False,
             )
 

@@ -74,7 +74,7 @@ class InfoCog(commands.Cog):
 
     group = app_commands.Group(
         name="info",
-        description="Consulte informações detalhadas do bot, utilizadores, servidores e links úteis.",
+        description="Consulte informações detalhadas do bot, usuários, servidores e links úteis.",
     )
 
     @group.command(
@@ -112,7 +112,7 @@ class InfoCog(commands.Cog):
         c.add_item(comp.text(
             f"**📊 Alcance Global**\n"
             f"• Servidores: `{len(bot.guilds)}`\n"
-            f"• Utilizadores: `{_total_membros(bot)}`\n"
+            f"• Usuários: `{_total_membros(bot)}`\n"
             f"• Comandos: `{contar_comandos_folha(bot.tree, exclude=OWNER_ONLY)}`"
         ))
         c.add_item(comp.text(
@@ -139,9 +139,9 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="usuario",
-        description="Mostra o perfil detalhado, estatísticas de nível e cargos de um utilizador.",
+        description="Mostra o perfil detalhado, estatísticas de nível e cargos de um usuário.",
     )
-    @app_commands.describe(membro="Utilizador alvo (deixe vazio para consultar o seu próprio perfil)")
+    @app_commands.describe(membro="Usuário alvo (deixe vazio para consultar o seu próprio perfil)")
     async def user_info(
         self, interaction: discord.Interaction, membro: discord.Member = None,
     ):
