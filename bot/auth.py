@@ -13,6 +13,7 @@ from flask import (
 )
 
 from bot.rate_limit import _rate_limit
+from shared.supabase_client import premium_ativo
 
 logger = logging.getLogger(__name__)
 
@@ -164,35 +165,36 @@ def _get_candidatas(access_token: str, bot) -> list[dict]:
     guilds = _run_async(_fetch_guilds(access_token)) or []
     bot_guild_ids = {str(g.id) for g in bot.guilds} if bot else set()
 
-    candidatas = []
+    gerenciaveis = []
     for g in guilds:
         try:
             perms = int(g.get("permissions", 0))
         except (TypeError, ValueError):
             perms = 0
 
-        if not (perms & PERM_ADMIN or perms & PERM_MANAGE_GUILD):
-            continue
+        if perms & (PERM_ADMIN | PERM_MANAGE_GUILD) and str(g.get("id")) in bot_guild_ids:
+            gerenciaveis.append(g)
 
-        gid = str(g.get("id"))
-        if gid not in bot_guild_ids:
-            continue
+    planos: dict[str, dict] = {}
+    if bot and gerenciaveis:
+        ids = [str(g["id"]) for g in gerenciaveis]
+        try:
+            res = bot.supabase.table("bot_premium").select("*").in_("guild_id", ids).execute()
+            planos = {str(r["guild_id"]): r for r in res.data or []}
+        except Exception as e:
+            logger.warning("[auth] premium dos servidores: %s", e)
 
-        premium = False
-        expira_em = None
-        if bot:
-            info = _run_async(bot.db.get_premium_info(gid))
-            if info and info.get("status"):
-                premium = _run_async(bot.db.is_premium(gid)) or False
-                expira_em = info.get("expires_at")
-
+    candidatas = []
+    for g in gerenciaveis:
+        gid = str(g["id"])
+        info = planos.get(gid)
         candidatas.append({
             "id": gid,
             "name": g.get("name", "Servidor"),
             "icon_url": _icon_url(g),
             "owner": bool(g.get("owner")),
-            "premium": bool(premium),
-            "expires_at": expira_em,
+            "premium": premium_ativo(info),
+            "expires_at": info.get("expires_at") if info and info.get("status") else None,
         })
 
     candidatas.sort(key=lambda x: (x["premium"], x["name"].lower()))

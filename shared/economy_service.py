@@ -208,6 +208,38 @@ class EconomyService:
         await self._track_coins(guild_id, amount)
         return new_balance
 
+    async def transfer(
+        self, de: str, para: str, guild_id: str, valor: int, recebido: int, meta: dict,
+    ) -> tuple[int | None, str | None]:
+        """Transferência numa transação só do banco (sql/2026-12-22_economia.sql).
+
+        Retorna (novo saldo de quem enviou, None) ou (None, mensagem de erro).
+        """
+        try:
+            res = await self.db._run(lambda: self.supabase.rpc("econ_transfer", {
+                "p_from": str(de), "p_to": str(para), "p_guild_id": str(guild_id),
+                "p_amount": int(valor), "p_received": int(recebido), "p_meta": meta,
+            }).execute())
+        except Exception as e:
+            # PGRST202 = função ainda não criada no banco
+            if getattr(e, "code", None) != "PGRST202":
+                logger.exception("[EconomyService.transfer] de=%s para=%s: %s", de, para, e)
+                return None, "Falha ao transferir. Confira seu saldo antes de tentar de novo."
+        else:
+            await self._track_coins(guild_id, int(recebido))
+            return int(res.data), None
+
+        # shortcut: caminho antigo em duas etapas, apagar depois que a função existir no banco
+        saldo = await self.add_balance(de, guild_id, -valor, "pay_out", meta)
+        if saldo is None:
+            return None, "Falha ao debitar o valor. Nada foi cobrado; tente novamente."
+        if await self.add_balance(para, guild_id, recebido, "pay_in", meta) is None:
+            voltou = await self.add_balance(de, guild_id, valor, "pay_refund", meta)
+            logger.error("[EconomyService.transfer] estorno de=%s para=%s ok=%s", de, para, voltou is not None)
+            return None, ("Falha ao transferir. Seu saldo foi restaurado." if voltou is not None
+                          else "Falha ao transferir. Avise a staff: o valor não voltou.")
+        return saldo, None
+
     async def claim(self, user_id: str, guild_id: str, tipo: str, member=None) -> dict:
         """Tenta resgatar daily/work.
 

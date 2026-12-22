@@ -103,6 +103,7 @@ def main() -> None:
         threads=16,
         ident="Poin",
         clear_untrusted_proxy_headers=True,
+        max_request_body_size=4 * 1024 * 1024,
     )
 
 

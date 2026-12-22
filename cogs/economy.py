@@ -255,30 +255,11 @@ class EconomyCog(commands.Cog):
             valor_recebido = valor - taxa
             meta = {"to": str(membro.id), "from": str(interaction.user.id), "fee": taxa}
 
-            new_bal_sender = await self.service.add_balance(
-                interaction.user.id, gid, -valor, "pay_out", meta,
+            new_bal_sender, erro = await self.service.transfer(
+                interaction.user.id, membro.id, gid, valor, valor_recebido, meta,
             )
-            if new_bal_sender is None:
-                return await interaction.followup.send(
-                    embed=embeds.error("Falha ao debitar o valor. Nada foi cobrado; tente novamente."),
-                    ephemeral=True,
-                )
-
-            new_bal_receiver = await self.service.add_balance(
-                membro.id, gid, valor_recebido, "pay_in", meta,
-            )
-            if new_bal_receiver is None:
-                refund_bal = await self.service.add_balance(
-                    interaction.user.id, gid, valor, "pay_refund", meta,
-                )
-                logger.error(
-                    "Cog: Economy | /pagar | Refund user=%s -> %s (refund_ok=%s)",
-                    interaction.user.id, membro.id, refund_bal is not None,
-                )
-                return await interaction.followup.send(
-                    embed=embeds.error("Falha ao transferir. Seu saldo foi restaurado."),
-                    ephemeral=True,
-                )
+            if erro:
+                return await interaction.followup.send(embed=embeds.error(erro), ephemeral=True)
 
         linha_taxa = f"**Taxa ({pct}%):** `{taxa:,}` {sym}\n" if taxa else ""
         c = comp.container(accent=embeds.SUCCESS)

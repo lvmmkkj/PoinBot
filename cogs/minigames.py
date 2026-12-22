@@ -4,11 +4,13 @@ import time
 import logging
 import random
 import unicodedata
+from datetime import datetime, timezone
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from shared.cache import TTLCache
 from utils import embeds
 
 logger = logging.getLogger(__name__)
@@ -16,6 +18,7 @@ logger = logging.getLogger(__name__)
 XP_QUIZ, XP_FORCA, XP_ADIVINHA = 25, 40, 30
 # O token da interação vale 15 min; o jogo acaba antes disso.
 DURACAO_MAX = 14 * 60
+TETO_DIARIO = 300  # XP de mini-games por pessoa, por servidor, por dia
 
 PERGUNTAS = [
     ("Qual é o maior planeta do Sistema Solar?", "Júpiter", ["Saturno", "Netuno", "Terra"]),
@@ -73,6 +76,16 @@ def _sem_acento(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
 
 
+# shortcut: fica na memória e zera se o bot reiniciar; gravar no banco se abusarem disso
+_xp_hoje = TTLCache(ttl=86_400, max_size=50_000)
+
+
+def _sob_o_teto(gid: str, uid: str, xp: int) -> tuple[int, str]:
+    """Quanto do prêmio ainda cabe hoje, e a chave para anotar o que foi pago."""
+    chave = f"{gid}:{uid}:{datetime.now(timezone.utc).date()}"
+    return max(0, min(xp, TETO_DIARIO - _xp_hoje.get(chave, 0))), chave
+
+
 class QuizView(discord.ui.View):
     def __init__(self, autor_id: int, opcoes: list[str], correta: str):
         super().__init__(timeout=20)
@@ -126,11 +139,15 @@ class MiniGames(commands.Cog):
         gid, uid = str(interaction.guild_id), str(interaction.user.id)
         if await self._sem_xp(interaction):
             return "\n-# Sem XP: este canal ou seu cargo não ganha XP neste servidor."
+        xp, chave = _sob_o_teto(gid, uid, xp)
+        if not xp:
+            return f"\n-# Você já ganhou os **{TETO_DIARIO} XP** de mini-games de hoje."
         try:
             result = await self.db.increment_xp(gid, uid, exp=xp, weekly_exp=xp)
         except Exception as e:
             logger.warning("[minigames] xp user=%s: %s", uid, e)
             return "\n⚠️ Não consegui salvar o XP agora."
+        _xp_hoje.set(chave, _xp_hoje.get(chave, 0) + xp)
 
         try:
             res = await self.db._run(

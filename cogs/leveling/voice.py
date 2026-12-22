@@ -1,4 +1,5 @@
 # cogs/leveling/voice.py
+import asyncio
 import logging
 import random
 import time
@@ -107,37 +108,28 @@ class VoiceXP(commands.Cog):
         # Economia: moedas por minuto em call (EconomyCog acumula e paga)
         self.bot.dispatch("poin_voice_tick", presentes, members_map)
 
-        # 4. Track voice seconds
-        try:
-            gids: dict[str, list[str]] = {}
-            for row in presentes:
-                gids.setdefault(row["guild_id"], []).append(row["user_id"])
+        # 4 e 5. Tempo em call e analytics, em paralelo: em sequência o loop passava de 1 min
+        gids: dict[str, list[str]] = {}
+        for row in presentes:
+            gids.setdefault(row["guild_id"], []).append(row["user_id"])
 
-            for gid, uids in gids.items():
-                await self.db._run(
-                    lambda g=gid, users=uids: self.bot.supabase.rpc(
-                        "increment_voice_seconds",
-                        {"p_guild_id": g, "p_user_ids": users, "p_seconds": 60},
-                    ).execute()
-                )
-        except Exception as e:
-            logger.warning("[voice] track seconds: %s", e)
+        limite = asyncio.Semaphore(8)
 
-        # 5. Analytics
-        try:
-            gid_counter: dict[str, int] = {}
-            for row in presentes:
-                gid_counter[row["guild_id"]] = gid_counter.get(row["guild_id"], 0) + 1
+        async def _rpc(nome: str, dados: dict) -> None:
+            async with limite:
+                try:
+                    await self.db._run(lambda: self.bot.supabase.rpc(nome, dados).execute())
+                except Exception as e:
+                    logger.warning("[voice] %s guild=%s: %s", nome, dados["p_guild_id"], e)
 
-            for gid, count in gid_counter.items():
-                await self.db._run(
-                    lambda g=gid, c=count: self.bot.supabase.rpc(
-                        "track_guild_activity",
-                        {"p_guild_id": g, "p_field": "voice_minutes", "p_amount": c},
-                    ).execute()
-                )
-        except Exception as e:
-            logger.warning("[analytics] track voice: %s", e)
+        await asyncio.gather(*(
+            _rpc(nome, dados)
+            for gid, uids in gids.items()
+            for nome, dados in (
+                ("increment_voice_seconds", {"p_guild_id": gid, "p_user_ids": uids, "p_seconds": 60}),
+                ("track_guild_activity", {"p_guild_id": gid, "p_field": "voice_minutes", "p_amount": len(uids)}),
+            )
+        ))
 
         # 6. Processa level ups
         configs_cache: dict[str, dict] = {}

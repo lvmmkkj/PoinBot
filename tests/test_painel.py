@@ -10,6 +10,7 @@ import flask
 
 import bot.internal_api as api
 import bot.web as web
+from bot import web_blog, web_dashboard
 import bot.web_economia as web_economia
 from cogs.config import logs
 from cogs.leveling import voice
@@ -24,7 +25,7 @@ NIVEIS = {
 
 class SemBanco(unittest.TestCase):
     def test_lista_colada_no_paragrafo_vira_lista(self):
-        self.assertEqual(web._separar_listas("Veja:\n- a\n- b\n\nfim"), "Veja:\n\n- a\n- b\n\nfim")
+        self.assertEqual(web_blog._separar_listas("Veja:\n- a\n- b\n\nfim"), "Veja:\n\n- a\n- b\n\nfim")
 
     def test_todo_arquivo_de_novidade_vira_post(self):
         for arquivo in novidades.PASTA.glob("*.txt"):
@@ -48,6 +49,8 @@ class Painel(unittest.TestCase):
         for alvo, nome, valor in (
             (web, "_dashboard_ctx", lambda *a, **k: ({"premium_info": {"status": True}}, None)),
             (web, "_get_settings_cached", lambda i: {"join_role_id": "77"}),
+            (web_dashboard, "_dashboard_ctx", lambda *a, **k: ({"premium_info": {"status": True}}, None)),
+            (web_dashboard, "_get_settings_cached", lambda i: {"join_role_id": "77"}),
             (web_economia, "_erro_cargo_loja", lambda g, r: self.erro_cargo),
         ):
             p = patch.object(alvo, nome, valor)
@@ -108,9 +111,9 @@ class Painel(unittest.TestCase):
     def test_logs_mostram_e_preservam_o_que_o_discord_gravou(self):
         # /setup grava grupos e o painel do Discord grava números
         cfg = {"log_channels": {"mod": 5, "messages": "6", "msg_edit": 7}}
-        atuais = web._logs_atuais(cfg)
+        atuais = web_dashboard._logs_atuais(cfg)
         self.assertEqual((atuais["mod"], atuais["msg_delete"], atuais["msg_edit"], atuais["mem_ban"]), ("5", "6", "7", ""))
-        with patch.object(web, "_get_settings_cached", lambda i: cfg):
+        with patch.object(web_dashboard, "_get_settings_cached", lambda i: cfg):
             form = {"csrf_token": "t", "form_type": "logs", **{f"log_{k}": v for k, v in atuais.items()}}
             salvo, _ = self.post("settings", form)
             self.assertEqual({k: v for k, v in salvo["log_channels"].items() if v},
@@ -143,12 +146,13 @@ class Painel(unittest.TestCase):
         tabela.upsert.assert_not_called()
 
     def test_blog_link_fixo_e_texto_preservado(self):
-        self.assertEqual(web._gerar_slug("Atualização de Março!"), "atualizacao-de-marco")
+        self.assertEqual(web_blog._gerar_slug("Atualização de Março!"), "atualizacao-de-marco")
         tabela = self.bot.supabase.table.return_value
         tabela.select.return_value.eq.return_value.execute.return_value = NS(data=[{"id": 1, "author_id": "1"}])
         post = {"csrf_token": "t", "title": "Novo título", "content": "texto"}
-        with patch.object(web, "_is_owner", lambda: True), \
-                patch.object(web, "render_template", lambda nome, **k: f"{k['erro']}|{k['post']['content']}"):
+        with patch.object(web_blog, "_is_owner", lambda: True), patch.object(web, "_is_owner", lambda: True), \
+                patch.object(web_blog, "_get_bot", web._get_bot), \
+                patch.object(web_blog, "render_template", lambda nome, **k: f"{k['erro']}|{k['post']['content']}"):
             self.assertEqual(self.c.post("/admin/blog/editar/1", data=post).status_code, 302)
             self.assertNotIn("slug", tabela.update.call_args.args[0])
             for ruim in ({"csrf_token": "x"}, {"title": "!!"}, {"cover_url": "javascript:1"}):

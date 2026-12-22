@@ -41,6 +41,7 @@ TIPOS = {
     "pay_out": "Pagamento enviado",
     "pay_in": "Pagamento recebido",
     "pay_refund": "Estorno",
+    "shop_refund": "Compra cancelada",
     "shop_buy": "Compra na loja",
     "admin": "Ajuste da staff",
     "admin_add": "Ajuste da staff",

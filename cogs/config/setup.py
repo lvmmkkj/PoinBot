@@ -260,7 +260,7 @@ class SetupView(ui.View):
             result = await self.cog.aplicar(guild=interaction.guild, opts=self.opts)
             summary_embed = self._build_summary_embed(result)
             await progress_msg.edit(content=None, embed=summary_embed)
-        except Exception as e:
+        except Exception:
             logger.exception(f"[Setup] Falha crítica na guild {interaction.guild.id}")
 
             # ─── FIX: reabilita botões em caso de erro ───

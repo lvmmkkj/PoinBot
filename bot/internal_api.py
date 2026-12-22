@@ -23,6 +23,7 @@ from cogs.leveling.core import vote_boost_cache
 from shared.supabase_client import _invalidate_guild
 from shared.webhook import enviar_webhook
 from utils import components as comp, embeds
+from bot.rate_limit import _client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,9 @@ def _int_env(name: str, default: int = 0) -> int:
 
 
 VOTE_CHANNEL_ID = _int_env("VOTE_CHANNEL_ID", 0)
+
+# Maior formulário é o do cursor (1 MB) mais os textos do painel e do blog
+MAX_CORPO = 4 * 1024 * 1024
 
 # Rate limit in-memory para webhooks (por IP + por evento).
 # O Waitress atende com várias threads, então o acesso é protegido por lock.
@@ -101,6 +105,15 @@ def _get_bot_loop(bot):
     if loop is None or loop.is_closed():
         return None
     return loop
+
+
+async def revogar_premium(db, payment_id: str) -> None:
+    """Estorno ou chargeback: tira só o Premium que este pagamento ativou."""
+    res = await db._run(lambda: db.supabase.table("bot_premium")
+                        .select("guild_id").eq("payment_id", payment_id).execute())
+    for linha in res.data or []:
+        await db.remove_premium(linha["guild_id"])
+        logger.warning("[MP WEBHOOK] Premium revogado: guild %s (pagamento %s)", linha["guild_id"], payment_id)
 
 
 def _validar_assinatura_mp() -> bool:
@@ -167,6 +180,7 @@ def create_flask_app(bot) -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=3600,
+        MAX_CONTENT_LENGTH=MAX_CORPO,
     )
 
     app.discord_bot = bot
@@ -271,7 +285,7 @@ def create_flask_app(bot) -> Flask:
     # --------------------------------------------------------
     @app.route("/forge/webhook", methods=["POST"])
     def forge_webhook():
-        if not _webhook_rate_ok(f"forge:{request.remote_addr}", limit=120, window=60):
+        if not _webhook_rate_ok(f"forge:{_client_ip()}", limit=120, window=60):
             return "rate limited", 429
 
         secret = os.getenv("FORGE_WEBHOOK_SECRET", "").strip()
@@ -397,7 +411,7 @@ def create_flask_app(bot) -> Flask:
 
     @app.route("/webhook/topgg", methods=["POST"])
     def topgg_webhook():
-        if not _webhook_rate_ok(f"topgg:{request.remote_addr}", limit=120, window=60):
+        if not _webhook_rate_ok(f"topgg:{_client_ip()}", limit=120, window=60):
             return jsonify({"error": "rate_limited"}), 429
 
         webhook_secret = os.getenv("TOPGG_WEBHOOK_SECRET", "").strip()
@@ -446,7 +460,9 @@ def create_flask_app(bot) -> Flask:
             logger.info("[TOPGG] Voto recebido de %s", voter_id)
 
             loop = _get_bot_loop(bot)
-            if loop and _voto_novo(f"topgg:{payload.get('id') or voter_id + ':' + timestamp}"):
+            if loop is None:  # 5xx faz o site reenviar; 200 perderia o voto
+                return jsonify({"error": "bot_unavailable"}), 503
+            if _voto_novo(f"topgg:{payload.get('id') or voter_id + ':' + timestamp}"):
                 asyncio.run_coroutine_threadsafe(
                     _processar_recompensa_voto(voter_id, "Top.gg"), loop
                 )
@@ -458,7 +474,7 @@ def create_flask_app(bot) -> Flask:
 
     @app.route("/webhook/dbl", methods=["POST"])
     def dbl_webhook():
-        if not _webhook_rate_ok(f"dbl:{request.remote_addr}", limit=120, window=60):
+        if not _webhook_rate_ok(f"dbl:{_client_ip()}", limit=120, window=60):
             return jsonify({"error": "rate_limited"}), 429
 
         webhook_secret = os.getenv("DBL_WEBHOOK_SECRET", "").strip()
@@ -479,8 +495,10 @@ def create_flask_app(bot) -> Flask:
         logger.info("[DBL] Voto recebido de %s", voter_id)
 
         loop = _get_bot_loop(bot)
+        if loop is None:
+            return jsonify({"error": "bot_unavailable"}), 503
         # DBL permite 1 voto a cada 12h: ignora reenvios do mesmo voto
-        if loop and _voto_novo(f"dbl:{voter_id}", ttl=600):
+        if _voto_novo(f"dbl:{voter_id}", ttl=600):
             asyncio.run_coroutine_threadsafe(
                 _processar_recompensa_voto(voter_id, "DiscordBotList"), loop
             )
@@ -492,7 +510,7 @@ def create_flask_app(bot) -> Flask:
     # --------------------------------------------------------
     @app.route("/webhook/mercadopago", methods=["POST"])
     def mercadopago_webhook():
-        if not _webhook_rate_ok(f"mp:{request.remote_addr}", limit=120, window=60):
+        if not _webhook_rate_ok(f"mp:{_client_ip()}", limit=120, window=60):
             return jsonify({"error": "rate_limited"}), 429
 
         if not _validar_assinatura_mp():
@@ -550,6 +568,14 @@ def create_flask_app(bot) -> Flask:
 
         if payment is None:  # falha nossa: 5xx faz o Mercado Pago avisar de novo
             return jsonify({"status": "fetch_failed"}), 502
+        if payment.get("status") in ("refunded", "charged_back"):
+            try:
+                asyncio.run_coroutine_threadsafe(
+                    revogar_premium(bot.db, str(payment_id)), loop).result(timeout=15)
+            except Exception as e:
+                logger.exception("[MP WEBHOOK] revogação falhou %s: %s", payment_id, e)
+                return jsonify({"status": "revoke_failed"}), 502
+            return jsonify({"status": "revoked"}), 200
         if payment.get("status") != "approved":
             return jsonify({"status": "not_approved"}), 200
 

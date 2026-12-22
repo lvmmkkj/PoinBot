@@ -14,6 +14,7 @@ Uso:
 """
 from __future__ import annotations
 
+import logging
 import os
 import time
 from collections import deque
@@ -28,6 +29,8 @@ _rl_buckets: dict[str, deque] = {}
 _rl_lock = Lock()
 _MAX_BUCKETS = 20_000
 _BUCKET_TTL = 300  # limpa buckets sem atividade por 5min
+_avisou_proxy = False
+logger = logging.getLogger(__name__)
 
 
 def _client_ip() -> str:
@@ -39,7 +42,13 @@ def _client_ip() -> str:
     if os.getenv("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes"):
         fwd = request.headers.get("X-Forwarded-For", "")
         if fwd:
-            return fwd.split(",")[0].strip()
+            # o último é o que o nosso proxy anotou; os anteriores o cliente escreve como quiser
+            return fwd.split(",")[-1].strip()
+    global _avisou_proxy
+    if not _avisou_proxy and request.headers.get("X-Forwarded-For"):
+        _avisou_proxy = True
+        logger.warning("Há um proxy na frente (X-Forwarded-For). Sem TRUST_PROXY=1 os limites de requisição "
+                       "podem ser divididos por todos os visitantes.")
     return request.remote_addr or "unknown"
 
 

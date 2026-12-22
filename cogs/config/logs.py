@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from collections import defaultdict, OrderedDict
 import time
 
+import logging
 import discord
 from discord.ext import commands
 
@@ -81,6 +82,9 @@ async def _fetch_executor_safe(
     except (discord.Forbidden, discord.HTTPException, asyncio.TimeoutError):
         pass
     return None
+
+
+logger = logging.getLogger(__name__)
 
 
 class BoundedMessageCache:
@@ -200,7 +204,7 @@ class LoggingCog(commands.Cog):
                 except discord.NotFound:
                     continue
                 except discord.HTTPException as e:
-                    print(f"[LoggingCog._enviar] fetch_channel HTTPException: {e}")
+                    logger.warning("[LoggingCog._enviar] fetch_channel: %s", e)
                     continue
 
             if not self._can_send_to_channel(guild, canal):
@@ -216,7 +220,7 @@ class LoggingCog(commands.Cog):
             except discord.Forbidden:
                 continue
             except discord.HTTPException as e:
-                print(f"[LoggingCog._enviar] HTTPException: {e}")
+                logger.warning("[LoggingCog._enviar] envio: %s", e)
 
     def _exclusao_nova(self, entry: discord.AuditLogEntry, canal_id: int) -> bool:
         """O Discord soma exclusões no mesmo registro: sem o contador ter subido, foi o próprio autor que apagou."""
@@ -244,6 +248,35 @@ class LoggingCog(commands.Cog):
     # ═══════════════════════════════════════════════════════
     # Mensagens deletadas
     # ═══════════════════════════════════════════════════════
+    @commands.Cog.listener()
+    async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
+        """Mensagem que o discord.py já esqueceu, mas o nosso cache por canal ainda tem."""
+        if payload.cached_message or not payload.guild_id:  # essa o on_message_delete registra
+            return
+        cached = await self.message_cache.pop(payload.channel_id, payload.message_id)
+        guild = self.bot.get_guild(payload.guild_id)
+        if not cached or not guild:
+            return
+        conteudo = cached["content"][:1000].replace("```", "'''")
+        emb = discord.Embed(title="🗑️ Mensagem Deletada", color=COR_DELETE)
+        emb.set_author(name=cached["author_name"], icon_url=cached["avatar_url"])
+        emb.add_field(name="👤 Autor", value=cached["author_mention"], inline=True)
+        emb.add_field(name="📢 Canal", value=f"<#{payload.channel_id}>", inline=True)
+        emb.add_field(
+            name="💬 Conteúdo",
+            value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registrado*",
+            inline=False,
+        )
+        if cached["attachments"]:
+            emb.add_field(
+                name=f"📎 Anexos ({len(cached['attachments'])})",
+                value="\n".join(f"`{u.split('?')[0].rsplit('/', 1)[-1][:90]}`" for u in cached["attachments"][:10]),
+                inline=False,
+            )
+        emb.timestamp = datetime.now(timezone.utc)
+        emb.set_footer(text=f"ID do Autor: {cached['author_id']}")
+        await self._enviar(guild, ["msg_delete", "messages"], emb)
+
     @commands.Cog.listener()
     async def on_message_delete(self, message: discord.Message):
         if message.author.bot or not message.guild:
@@ -392,8 +425,8 @@ class LoggingCog(commands.Cog):
             else after.content
         )
 
-        emb.add_field(name="📤 Antes", value=f"```\n{antes or '*Vazio*'}\n```", inline=False)
-        emb.add_field(name="📥 Depois", value=f"```\n{depois or '*Vazio*'}\n```", inline=False)
+        emb.add_field(name="📤 Antes", value=f"```\n{antes.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
+        emb.add_field(name="📥 Depois", value=f"```\n{depois.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
 
         emb.timestamp = datetime.now(timezone.utc)
         emb.set_footer(text=f"ID do Autor: {before.author.id} · Poin Message Logger")

@@ -32,6 +32,7 @@ class AnalyticsCog(commands.Cog):
                     .select("guild_id, amount, created_at") \
                     .gte("created_at", desde.isoformat()) \
                     .gt("amount", 0) \
+                    .neq("type", "pay_refund").neq("type", "shop_refund") \
                     .order("id")
 
             rows = await self.db._run(lambda: buscar_tudo(_q), timeout=300)

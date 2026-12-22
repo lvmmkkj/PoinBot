@@ -30,7 +30,7 @@ def formato_valido(url: str | None) -> bool:
     )
 
 
-def _host_publico(url: str) -> bool:
+def host_publico(url: str) -> bool:
     host = urllib.parse.urlsplit(url).hostname
     if not host:
         return False
@@ -62,7 +62,7 @@ def checar_imagem_url(url: str | None) -> str | None:
         return "Use um link começando com http:// ou https://, sem espaços nem aspas."
     atual = url.strip()
     for _ in range(_MAX_REDIRECTS + 1):
-        if not _host_publico(atual):
+        if not host_publico(atual):
             return "Esse endereço não pode ser usado. Use um link público de imagem."
         req = urllib.request.Request(atual, method="GET", headers={
             "User-Agent": "Mozilla/5.0 (compatible; Poin/1.0)",

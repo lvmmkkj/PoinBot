@@ -209,10 +209,14 @@ class ShopCog(commands.Cog):
 
         expira = res.get("expires_at")
         aviso_cargo = ""
+        falhou_cargo = False
         role_id = _int(item.get("role_id"), 0)
         if role_id and inter.guild:
             role = inter.guild.get_role(role_id)
             membro = inter.user
+            if role is None:
+                falhou_cargo = True
+                aviso_cargo = "\n⚠️ O cargo deste item não existe mais. Avise a staff do servidor."
             if role and isinstance(membro, discord.Member):
                 if role in membro.roles:
                     if expira and res.get("renewed"):
@@ -231,6 +235,7 @@ class ShopCog(commands.Cog):
                         if expira:
                             aviso_cargo += f"\n⏳ Ele sai {_ts(expira)} ({_ts(expira, 'f')})."
                     except discord.HTTPException as e:
+                        falhou_cargo = True
                         logger.warning(
                             "Cog: Shop | add_roles | Role: %s | User: %s | %s",
                             role.id, membro.id, e,
@@ -239,6 +244,15 @@ class ShopCog(commands.Cog):
                             "\n⚠️ Não consegui entregar o cargo deste item (meu cargo precisa "
                             "estar acima dele). Avise a staff do servidor."
                         )
+
+        # Cargo não entregue (apagado ou acima do bot): devolve as moedas
+        if falhou_cargo:
+            saldo = await self.service.undo_purchase(inter.user.id, inter.guild_id, int(item["id"]))
+            if saldo is not None:
+                return await inter.followup.send(embed=embeds.error(
+                    "❌ Não consegui entregar o cargo, então a compra foi cancelada e as moedas "
+                    f"voltaram. Saldo: **{saldo:,}** {sym}. Avise a staff do servidor."
+                ), ephemeral=True)
 
         await self._avisar_staff(inter, item, res, sym)
 
@@ -335,6 +349,8 @@ class ShopCog(commands.Cog):
     async def _retirar(self, entry: dict):
         role_id = _int(entry.get("role_id"), 0)
         guild = self.bot.get_guild(_int(entry.get("guild_id"), 0))
+        if guild and guild.unavailable:  # sem a lista de cargos: tenta na próxima volta
+            return
         if role_id and guild and not await self.service.has_active_role(
             entry["user_id"], entry["guild_id"], entry["role_id"],
         ):

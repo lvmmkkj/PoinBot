@@ -100,6 +100,17 @@ class ShopService:
             )
             return {"ok": False, "error": "internal_error"}
 
+    async def undo_purchase(self, user_id: str, guild_id: str, item_id: int) -> int | None:
+        """Desfaz a compra recém-feita. Retorna o novo saldo, ou None se não deu."""
+        try:
+            res = await self.db._run(lambda: self.supabase.rpc("undo_shop_purchase", {
+                "p_user_id": str(user_id), "p_guild_id": str(guild_id), "p_item_id": int(item_id),
+            }).execute())
+            return None if res.data is None else int(res.data)
+        except Exception as e:
+            logger.warning("[ShopService.undo_purchase] user=%s item=%s: %s", user_id, item_id, e)
+            return None
+
     async def get_inventory(self, user_id: str, guild_id: str) -> list[dict]:
         """Retorna o inventário do usuário. Se o item foi deletado (FK órfã), ignora a entrada."""
         def _q():

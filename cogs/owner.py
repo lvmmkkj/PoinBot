@@ -1,6 +1,8 @@
 # cogs/owner.py
 """Comandos exclusivos do dono do bot."""
 import logging
+import re
+from datetime import datetime, timedelta, timezone
 
 import discord
 from discord import app_commands
@@ -20,6 +22,18 @@ _BADGE_CHOICES = [
     app_commands.Choice(name="👨‍💻 Dev", value="Dev"),
     app_commands.Choice(name="⭐ Apoiador", value="Apoiador"),
 ]
+
+
+def expiracao(tempo: str) -> str | None:
+    """'permanent' -> None; '30_days', '6_months', '1_year' -> data de vencimento (ISO)."""
+    texto = tempo.strip().lower()
+    if texto == "permanent":
+        return None
+    m = re.fullmatch(r"([1-9]\d{0,3})_(day|month|year)s?", texto)
+    if not m:
+        raise ValueError(tempo)
+    dias = int(m[1]) * {"day": 1, "month": 30, "year": 365}[m[2]]
+    return (datetime.now(timezone.utc) + timedelta(days=dias)).isoformat()
 
 
 def owner_only():
@@ -219,7 +233,14 @@ class OwnerSlash(commands.Cog):
             )
 
         try:
-            dados_premium = {"status": True, "duration": tempo}
+            expira = expiracao(tempo)
+        except ValueError:
+            return await interaction.response.send_message(
+                "❌ Duração inválida. Use permanent, 30_days, 6_months ou 1_year.", ephemeral=True,
+            )
+
+        try:
+            dados_premium = {"status": True, "duration": tempo, "expires_at": expira}
             if user_id:
                 dados_premium["user_id"] = user_id
 

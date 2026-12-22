@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from datetime import datetime, timezone
 from typing import Any, Callable
 
 from supabase import Client, create_client
 from shared.cache import guild_cache
+
+logger = logging.getLogger(__name__)
 
 
 def _build_sync_client() -> Client:
@@ -44,6 +47,21 @@ def buscar_tudo(consulta: Callable[[], Any], pagina: int = 1000) -> list[dict]:
         linhas += lote
         if len(lote) < pagina:
             return linhas
+
+
+def premium_ativo(info: dict | None) -> bool:
+    """Regra única do premium: ligado e sem vencimento, ou vencimento no futuro."""
+    if not info or not info.get("status"):
+        return False
+    expires_at = info.get("expires_at")
+    if not expires_at:  # vitalício
+        return True
+    try:
+        exp = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+    except ValueError:  # data corrompida no banco: nega por segurança
+        logger.warning("[supabase] expires_at inválido: %r", expires_at)
+        return False
+    return (exp if exp.tzinfo else exp.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc)
 
 
 class Database:
@@ -208,29 +226,10 @@ class Database:
             info = await self.get_premium_info(gid)
         except Exception as e:
             # Não guarda em cache: uma falha do banco não pode desligar o premium por minutos
-            print(f"[supabase] is_premium get_premium_info erro: {e}")
+            logger.warning("[supabase] is_premium: %s", e)
             return False
 
-        if not info or not info.get("status"):
-            guild_cache.set(cache_key, False)
-            return False
-
-        expires_at = info.get("expires_at")
-        if not expires_at:
-            # Premium vitalício
-            guild_cache.set(cache_key, True)
-            return True
-
-        try:
-            exp = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
-            if exp.tzinfo is None:
-                exp = exp.replace(tzinfo=timezone.utc)
-            ativo = exp > datetime.now(timezone.utc)
-        except Exception as e:
-            # Data corrompida no banco: loga e nega por segurança
-            print(f"[supabase] expires_at inválido ({expires_at!r}): {e}")
-            ativo = False
-
+        ativo = premium_ativo(info)
         guild_cache.set(cache_key, ativo)
         return ativo
 
@@ -246,26 +245,13 @@ class Database:
         try:
             info = await self.get_premium_info(str(guild_id))
         except Exception as e:
-            print(f"[supabase] get_premium_status erro: {e}")
+            logger.warning("[supabase] get_premium_status: %s", e)
             return {"status": False, "info": None}
 
         if not info:
             return {"status": False, "info": None}
 
-        is_active = False
-        if info.get("status"):
-            expires_at = info.get("expires_at")
-            if not expires_at:
-                is_active = True
-            else:
-                try:
-                    exp = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
-                    if exp.tzinfo is None:
-                        exp = exp.replace(tzinfo=timezone.utc)
-                    is_active = exp > datetime.now(timezone.utc)
-                except Exception:
-                    is_active = False
-
+        is_active = premium_ativo(info)
         info["status"] = is_active
         return {"status": is_active, "info": info}
 

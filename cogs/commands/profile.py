@@ -4,6 +4,7 @@ import os
 import re
 import textwrap
 from pathlib import Path
+from urllib.parse import urljoin
 import logging
 
 import asyncio
@@ -18,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 from shared.cache import emoji_image_cache, rank_card_cache
 from shared.constants import xp_no_nivel
 from utils import embeds, components as comp
-from utils.imagem_url import checar_imagem_url
+from utils.imagem_url import checar_imagem_url, host_publico
 
 logger = logging.getLogger(__name__)
 
@@ -663,12 +664,28 @@ class ProfileCog(commands.Cog):
                 if _PROJECT_ROOT / "static" in local.parents and local.is_file():
                     return Image.open(local).convert("RGBA")
                 bg_url = _BASE_URL + bg_url
-            async with session.get(bg_url, timeout=aiohttp.ClientTimeout(total=10)) as r:
-                if r.status == 200:
-                    data = await r.content.read(15 * 1024 * 1024 + 1)
-                    if len(data) > 15 * 1024 * 1024:
+            # O link foi validado ao salvar, mas pode passar a redirecionar para a rede interna
+            for _ in range(4):
+                if not await asyncio.to_thread(host_publico, bg_url):
+                    return None
+                async with session.get(
+                    bg_url, timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False,
+                ) as r:
+                    if r.status in (301, 302, 303, 307, 308) and r.headers.get("Location"):
+                        bg_url = urljoin(bg_url, r.headers["Location"])
+                        continue
+                    if r.status != 200:
                         return None
-                    return Image.open(io.BytesIO(data)).convert("RGBA")
+                    data = bytearray()
+                    async for parte in r.content.iter_chunked(64 * 1024):
+                        data += parte
+                        if len(data) > 15 * 1024 * 1024:
+                            return None
+                src = Image.open(io.BytesIO(data))
+                # Poucos MB comprimidos podem virar centenas de MB na memória
+                if src.width * src.height > 4096 * 4096:
+                    return None
+                return src.convert("RGBA")
         except Exception as e:
             logger.error(f"Cog: Profile | _gerar_card | Falha ao baixar bg: {bg_url[:60]}", exc_info=e)
         return None
