@@ -190,6 +190,7 @@ class LevelUpDetalhesModal(discord.ui.Modal, title="Autor, Thumbnail e Rodapé")
         self.cog = cog
         self.guild_id = guild_id
         rodape = cfg.get("announce_footer_text")
+        rodape = rodape and rodape.replace("PoinBot", "Poin")
         self.entradas = {}
         for chave, rotulo, dica, atual, limite in (
             ("announce_author_name", "Nome do autor (topo)", "Sistema de Níveis", cfg.get("announce_author_name"), 256),
@@ -1726,7 +1727,7 @@ class SettingsSlash(commands.Cog):
             modo_txt = "Canal Atual da Mensagem"
             canal_str = "—"
 
-        estilo_raw = cfg.get("announce_type", "embed")
+        estilo_raw = cfg.get("announce_type") or "modern"
         if estilo_raw == "modern":
             estilo = "✨ Moderno (V2)"
         elif estilo_raw == "text":

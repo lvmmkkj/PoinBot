@@ -16,6 +16,14 @@ PREMIUM = 0xEB459E    # Rosa
 HONEY = 0xFEE75C      # Dourado
 PRIMARY = 0xF08742    # Laranja Poin (Cor da marca)
 
+# Emojis próprios do Poin (os mesmos de bootstrap._registrar_emojis); não funcionam em rodapé
+CORRECT = "<:poin_correct:1548061433521119343>"
+INCORRECT = "<:poin_incorrect:1548061392647487488>"
+WARNING = "<:poin_warning:1548062626460868609>"
+STAR = "<:poin_star:1553782200049336401>"
+GEM = "<:poin_gem:1553782198178553908>"
+STREAK = "<:poin_streak:1553782201940840518>"
+
 DEFAULT_FOOTER = "🦦 Poin • A lontra mais fofa do Discord"
 
 
@@ -45,15 +53,15 @@ def base(
     return emb
 
 
-def success(description: str, *, title: str = "✨ Sucesso!") -> discord.Embed:
+def success(description: str, *, title: str = f"{CORRECT} Sucesso!") -> discord.Embed:
     return base(title, description, color=SUCCESS)
 
 
-def error(description: str, *, title: str = "❌ Ops... Algo deu errado") -> discord.Embed:
+def error(description: str, *, title: str = f"{INCORRECT} Ops... Algo deu errado") -> discord.Embed:
     return base(title, description, color=ERROR)
 
 
-def warn(description: str, *, title: str = "⚠️ Atenção") -> discord.Embed:
+def warn(description: str, *, title: str = f"{WARNING} Atenção") -> discord.Embed:
     return base(title, description, color=WARN)
 
 
@@ -61,7 +69,7 @@ def info(description: str, *, title: str = "") -> discord.Embed:
     return base(title, description, color=PRIMARY)
 
 
-def premium(description: str, *, title: str = "💎 Premium") -> discord.Embed:
+def premium(description: str, *, title: str = f"{GEM} Premium") -> discord.Embed:
     return base(title, description, color=PREMIUM)
 
 

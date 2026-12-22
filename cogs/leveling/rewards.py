@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from shared.constants import xp_acumulado
 from utils import components as comp
+from utils.embeds import STAR, STREAK
 from utils.imagem_url import formato_valido
 from utils.rate_limiter import rate_limiter
 
@@ -17,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 # ─── Constantes ───
 DEFAULT_COLOR = 0xF08742
-DEFAULT_THUMB = "https://cdn.discordapp.com/emojis/1548061433521119343.png"
 DEFAULT_TITLE = "🎉 Level Up!"
 DEFAULT_MSG = "Parabéns {mention}, você chegou ao nível {level}!"
 DEFAULT_FOOTER = "Poin • Sistema de Níveis"
@@ -144,20 +144,11 @@ def _build_announcement(
     """
     if announce_type == "modern":
         c = comp.container(accent=color_int)
-        c.add_item(comp.text(f"## {title_formatted}\n{formatted}"[:3800]))
+        texto = f"## {title_formatted}\n{formatted}"[:3800]
+        avatar = comp.thumb(member.display_avatar.url) if show_avatar else None
+        c.add_item(comp.section(texto, accessory=avatar))
         c.add_item(comp.separator())
-
-        thumb_url = (
-            member.display_avatar.url
-            if show_avatar and member.display_avatar
-            else DEFAULT_THUMB
-        )
-
-        c.add_item(comp.section(
-            f"🌟 **Novo Nível:** `{novo_nivel}`\n"
-            f"👤 **Membro:** {member.mention}",
-            accessory=comp.thumb(thumb_url),
-        ))
+        c.add_item(comp.text(f"-# {STREAK} Continue assim para chegar ao nível **{novo_nivel + 1}**"))
 
         if banner_url:
             try:
@@ -195,6 +186,7 @@ def _build_announcement(
         footer_text = settings.get("announce_footer_text")
         if footer_text is None:  # nunca configurado; "" = o servidor escondeu o rodapé
             footer_text = DEFAULT_FOOTER
+        footer_text = str(footer_text).replace("PoinBot", "Poin")  # nome antigo salvo no banco
         if footer_text:
             emb.set_footer(
                 text=_format_template(footer_text, member, guild, novo_nivel)[:2048],
@@ -224,13 +216,16 @@ def montar_anuncio(
     member: discord.Member, guild: discord.Guild, novo_nivel: int, settings: dict,
 ) -> dict:
     """Kwargs de envio do anúncio, a partir das configs do servidor."""
-    announce_type = str(settings.get("announce_type") or "embed").strip().lower()
+    announce_type = str(settings.get("announce_type") or "modern").strip().lower()
     if announce_type not in _VALID_TYPES:
-        announce_type = "embed"
+        announce_type = "modern"
+    titulo = settings.get("announce_title") or DEFAULT_TITLE
+    if titulo == DEFAULT_TITLE:  # o painel salva o padrão como texto; o emoji próprio entra só no envio
+        titulo = f"{STAR} Level Up!"
 
     return _build_announcement(
         announce_type,
-        _format_template(settings.get("announce_title") or DEFAULT_TITLE, member, guild, novo_nivel),
+        _format_template(titulo, member, guild, novo_nivel),
         _format_template(settings.get("announce_message") or DEFAULT_MSG, member, guild, novo_nivel),
         _parse_color(settings.get("announce_color")),
         member, settings,

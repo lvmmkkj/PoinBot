@@ -21,7 +21,7 @@ def erro_http(cls, status):
 
 class TestarAnuncio(unittest.IsolatedAsyncioTestCase):
     async def test_cada_estilo(self):
-        for tipo, chave in (("embed", "embed"), ("modern", "view"), ("text", "content"), ("xx", "embed")):
+        for tipo, chave in (("embed", "embed"), ("modern", "view"), ("text", "content"), ("xx", "view")):
             enviar = AsyncMock()
             self.assertIsNone(await testar_anuncio(enviar, MEMBRO, {"announce_type": tipo}))
             self.assertEqual(list(enviar.call_args.kwargs), [chave])
@@ -29,6 +29,7 @@ class TestarAnuncio(unittest.IsolatedAsyncioTestCase):
     async def test_variaveis_e_campos(self):
         enviar = AsyncMock()
         await testar_anuncio(enviar, MEMBRO, {
+            "announce_type": "embed",
             "announce_message": "{name} {level} {server}",
             "announce_fields": [{"name": "N", "value": "{level}", "inline": True}],
         })
@@ -44,6 +45,7 @@ class TestarAnuncio(unittest.IsolatedAsyncioTestCase):
 
     async def test_variaveis_novas_e_rodape(self):
         emb = montar_anuncio(MEMBRO, MEMBRO.guild, 10, {
+            "announce_type": "embed",
             "announce_message": "{display_name} {xp} {membros}",  # o apelido é "{server}" e fica literal
             "announce_thumbnail": "{avatar}", "announce_image": "javascript:x", "announce_footer_text": "",
         })["embed"]
@@ -51,7 +53,12 @@ class TestarAnuncio(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(emb.thumbnail.url, "https://exemplo.com/a.png")
         self.assertIsNone(emb.image.url)
         self.assertIsNone(emb.footer.text)
-        self.assertEqual(montar_anuncio(MEMBRO, MEMBRO.guild, 1, {})["embed"].footer.text, rewards.DEFAULT_FOOTER)
+        self.assertEqual(montar_anuncio(MEMBRO, MEMBRO.guild, 1, {"announce_type": "embed"})["embed"].footer.text, rewards.DEFAULT_FOOTER)
+        antigo = {"announce_type": "embed", "announce_title": rewards.DEFAULT_TITLE,
+                  "announce_footer_text": "PoinBot • Sistema de Níveis"}
+        emb = montar_anuncio(MEMBRO, MEMBRO.guild, 1, antigo)["embed"]
+        self.assertEqual(emb.footer.text, rewards.DEFAULT_FOOTER)
+        self.assertIn("poin_star", emb.title)
 
     def test_validacao(self):
         self.assertIsNone(validar_anuncio({"announce_image": "https://a.com/b.png", "announce_thumbnail": "{avatar}"}))

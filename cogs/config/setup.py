@@ -37,7 +37,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "max_xp": 25,
     "cooldown": 60,
     "announce_mode": "canal",
-    "announce_type": "embed",
+    "announce_type": "modern",
     "announce_message": "Parabéns {mention}, você chegou ao nível {level}!",
     "stack_roles": "Substituir",
     "weekly_system": True,
