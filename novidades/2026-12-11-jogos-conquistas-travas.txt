@@ -34,7 +34,7 @@ As travas ficaram bem mais poderosas :positive:! Antes elas funcionavam só por 
 - Segurança reforçada :staff:: membros da staff só configuram travas para cargos abaixo do deles, e só administradores decidem se a staff ignora as travas.
 
 ### 🚀 Como experimentar
-Use **/jogo**, **/conquistas** e **/travas painel** no seu servidor, ou abra a página **Travas** no painel do site.
+Use **/jogo**, **/conquistas** e **/travas** no seu servidor, ou abra a página **Travas** no painel do site.
 
 - **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
 - **Adicionar o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)

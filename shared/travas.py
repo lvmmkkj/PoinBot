@@ -28,10 +28,14 @@ MAX_CMDS = 100
 # Nomes antigos dos comandos (antes da reorganização de 12/2026). Travas salvas
 # com o nome antigo continuam valendo para o comando novo.
 NOMES_ANTIGOS: Dict[str, tuple] = {
-    "niveis xp": ("setxp",), "niveis cooldown": ("setcooldown",), "niveis canal": ("setcanal",),
-    "niveis mensagem": ("setmensagem",), "niveis visual": ("setanuncio",),
+    "niveis xp": ("setxp", "niveis cooldown", "setcooldown"),
+    "niveis anuncio": ("niveis canal", "setcanal", "niveis mensagem", "setmensagem", "niveis visual", "setanuncio"),
     "niveis multiplicador": ("setmult",), "niveis voz": ("setvoz",),
-    "config ver": ("verconfig",), "config resetar": ("resetconfig",),
+    "painel": ("config ver", "verconfig", "config resetar", "resetconfig"),
+    "boost cargo": ("boost remover-cargo",), "boost canal": ("boost remover-canal",),
+    "perfil editar": ("perfil badge", "perfil bio", "perfil moldura", "perfil cor", "perfil fonte",
+                      "perfil opacidade", "perfil plano-de-fundo", "perfil resetar", "perfil site"),
+    "sorteio gerenciar": ("sorteio encerrar", "sorteio refazer"),
     "massa": ("massban", "masskick", "massmute", "massrole",
               "massa banir", "massa expulsar", "massa silenciar", "massa cargo"),
     "canal": ("bloquear-canal", "desbloquear-canal", "modolento"),

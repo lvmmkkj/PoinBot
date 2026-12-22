@@ -142,7 +142,7 @@ class LevelUpTextModal(discord.ui.Modal):
 
 
 class LevelUpVisualModal(discord.ui.Modal):
-    def __init__(self, cog, guild_id: str, current_color: str, current_image: str):
+    def __init__(self, cog, guild_id: str, current_color: str, current_image: str, show_avatar: bool = True):
         super().__init__(title="Editar Visual de Level Up")
         self.cog = cog
         self.guild_id = guild_id
@@ -161,8 +161,12 @@ class LevelUpVisualModal(discord.ui.Modal):
             max_length=500,
             required=False,
         )
+        self.avatar = discord.ui.TextInput(
+            label="Mostrar o avatar? (sim ou não)", default="sim" if show_avatar else "não", max_length=3,
+        )
         self.add_item(self.cor)
         self.add_item(self.imagem)
+        self.add_item(self.avatar)
 
     async def on_submit(self, interaction: discord.Interaction):
         cor = self.cor.value.strip()
@@ -176,6 +180,7 @@ class LevelUpVisualModal(discord.ui.Modal):
         await _salvar_anuncio(interaction, self.cog, self.guild_id, {
             "announce_color": cor.upper(),
             "announce_image": self.imagem.value.strip() or None,
+            "announce_show_avatar": not self.avatar.value.strip().lower().startswith("n"),
         }, "**Visual de anúncio atualizado com sucesso!**")
 
 
@@ -1233,7 +1238,7 @@ class MessagesConfigView(discord.ui.View):
                 embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True,
             )
         await interaction.response.send_modal(
-            LevelUpVisualModal(cog, gid, cfg.get("announce_color"), cfg.get("announce_image")),
+            LevelUpVisualModal(cog, gid, cfg.get("announce_color"), cfg.get("announce_image"), cfg.get("announce_show_avatar", True)),
         )
 
     async def _on_channel(self, interaction: discord.Interaction):
@@ -1653,66 +1658,58 @@ class SettingsSlash(commands.Cog):
         cfg = await self.db.get_guild_settings(str(guild.id))
         premium = await self.db.is_premium(str(guild.id))
 
-        emb = discord.Embed(
-            title="⚙️ Painel de Configurações do Servidor",
-            description="Utilize o menu abaixo para navegar pelas categorias de configuração do bot.",
-            color=embeds.PRIMARY,
-        )
-        if guild.icon:
-            emb.set_thumbnail(url=guild.icon.url)
+        def liga(valor) -> str:
+            return "🟢" if valor else "🔴"
 
-        active, inactive = "🟢 Ativado", "🔴 Desativado"
-        stack_txt = "Acumular" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Substituir"
-
-        emb.add_field(name="💎 Status Premium", value=active if premium else inactive, inline=True)
-        emb.add_field(name="🌐 Multiplicador Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
-        emb.add_field(name="⏱️ Cooldown de Texto", value=f"`{cfg.get('cooldown', 60)}s`", inline=True)
-        emb.add_field(name="⚡ Intervalo de XP", value=f"`{cfg.get('min_xp', 15)} - {cfg.get('max_xp', 25)}`", inline=True)
-        emb.add_field(name="👥 Cargos de Nível", value=f"`{stack_txt}`", inline=True)
-        emb.add_field(name="📊 Sistema Semanal", value=active if cfg.get("weekly_system") else inactive, inline=True)
-        emb.add_field(name="🎙️ Sistema de Voz", value=active if cfg.get("voice_enabled") else inactive, inline=True)
-        emb.add_field(name="🛡️ Boosters de Cargo", value=self._fmt_boosters(cfg.get("role_boosters"), "role_id"), inline=False)
-        emb.add_field(name="📝 Boosters de Canal", value=self._fmt_boosters(cfg.get("channel_boosters"), "channel_id"), inline=False)
-        emb.set_footer(text=f"Poin · Servidor: {guild.name}")
-        return emb
+        canal = cfg.get("announce_channel")
+        modo = cfg.get("announce_mode", "atual")
+        aviso = {"off": "desligado", "dm": "na DM", "canal": f"em <#{canal}>" if canal else "sem canal definido"}.get(modo, "no canal da conversa")
+        entrada = cfg.get("join_role_id")
+        stack = "acumulam" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "só o mais alto"
+        linhas = [
+            f"⚡ **XP:** {cfg.get('min_xp', 15)} a {cfg.get('max_xp', 25)} por mensagem, a cada {cfg.get('cooldown', 60)}s",
+            f"💬 **Aviso de level up:** {aviso}",
+            f"👥 **Cargos de nível:** {stack}" + (f" · na entrada <@&{entrada}>" if entrada and entrada != "Nenhum" else ""),
+            f"{liga(cfg.get('weekly_system'))} Semanal · {liga(cfg.get('voice_enabled'))} Voz · {liga(premium)} Premium",
+        ]
+        boosts = len(cfg.get("role_boosters") or []) + len(cfg.get("channel_boosters") or [])
+        if boosts or float(cfg.get("xp_multiplier") or 1) != 1:
+            linhas.append(f"🌟 **Multiplicadores:** global {cfg.get('xp_multiplier', 1.0)}x · {boosts} por cargo ou canal")
+        sem_xp = sum(len(cfg.get(c) or []) for c in ("blacklisted_roles", "blacklisted_text_channels", "blacklisted_voice_channels"))
+        if sem_xp:
+            linhas.append(f"🚫 **Sem XP:** {sem_xp} cargo(s) e canal(is)")
+        extras = [texto for ligado, texto in (
+            (cfg.get("season_role_id"), f"temporada <@&{cfg.get('season_role_id')}>"),
+            (cfg.get("prestige_level"), f"prestígio no nível {cfg.get('prestige_level')}"),
+            (cfg.get("dam_prize"), f"represa de {cfg.get('dam_prize')} moedas"),
+            (cfg.get("starboard_channel_id"), f"destaques em <#{cfg.get('starboard_channel_id')}>"),
+        ) if ligado]
+        linhas.append(f"✨ **Extras:** {' · '.join(extras) or 'nenhum ligado'} (`/config`)")
+        return embeds.base("⚙️ Configurações do servidor", "\n".join(linhas), footer_text=f"Poin · {guild.name}"[:2048])
 
     async def create_levels_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
         rewards = await self.db.get_level_rewards(str(guild.id))
-        active, inactive = "🟢 Ativado", "🔴 Desativado"
-        none = "`Nenhum`"
-
-        emb = discord.Embed(title="📈 Configurações de Níveis e Cargos", color=embeds.PRIMARY)
-        stack_txt = "Acumular" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Substituir"
-
-        emb.add_field(name="👥 Cargos de Nível", value=f"`{stack_txt}`", inline=True)
-        jr = cfg.get("join_role_id")
-        autorole = f"<@&{jr}>" if jr and jr != "Nenhum" else none
-        emb.add_field(name="🤖 Cargo ao Entrar (Autorole)", value=autorole, inline=True)
-        emb.add_field(name="📊 Sistema Semanal", value=active if cfg.get("weekly_system") else inactive, inline=True)
-        emb.add_field(name="🚪 Perda de XP ao Sair", value=active if cfg.get("coleave") else inactive, inline=True)
-
-        if rewards:
-            txt_rewards = ", ".join(f"Nv {r['level_required']}" for r in rewards[:10])
-            if len(rewards) > 10:
-                txt_rewards += f" (+{len(rewards) - 10} outros)"
-            emb.add_field(name="🎁 Recompensas de Nível", value=_truncate(txt_rewards, 1024), inline=False)
-        else:
-            emb.add_field(name="🎁 Recompensas de Nível", value=none, inline=False)
-
-        return emb
+        entrada = cfg.get("join_role_id")
+        stack = "acumulam" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "só o mais alto"
+        niveis = ", ".join(str(r["level_required"]) for r in rewards[:15]) + (f" e mais {len(rewards) - 15}" if len(rewards) > 15 else "")
+        return embeds.base("📈 Níveis e cargos", "\n".join([
+            f"👥 **Cargos de nível:** {stack}",
+            f"🎁 **Recompensas nos níveis:** {niveis or 'nenhuma'}",
+            f"🤖 **Cargo na entrada:** {f'<@&{entrada}>' if entrada and entrada != 'Nenhum' else 'nenhum'}",
+            f"{'🟢' if cfg.get('weekly_system') else '🔴'} Ranking semanal · {'🟢' if cfg.get('coleave') else '🔴'} Perder o XP ao sair",
+        ]))
 
     async def create_xp_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        emb = discord.Embed(title="⚡ Configurações de XP por Mensagem", color=embeds.WARN)
-        emb.add_field(name="📉 XP Mínimo", value=f"`{cfg.get('min_xp', 15)}`", inline=True)
-        emb.add_field(name="📈 XP Máximo", value=f"`{cfg.get('max_xp', 25)}`", inline=True)
-        emb.add_field(name="⏱️ Cooldown de Mensagens", value=f"`{cfg.get('cooldown', 60)}s`", inline=True)
-        return emb
+        return embeds.base(
+            "⚡ XP por mensagem",
+            f"**{cfg.get('min_xp', 15)} a {cfg.get('max_xp', 25)}** de XP por mensagem, a cada **{cfg.get('cooldown', 60)}s**.",
+        )
 
     async def create_messages_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        emb = discord.Embed(title="💬 Configurações de Anúncios de Nível", color=embeds.SUCCESS)
+        emb = discord.Embed(title="💬 Aviso de level up", color=embeds.SUCCESS)
 
         modo_raw = cfg.get("announce_mode", "atual")
         if modo_raw == "canal":
@@ -1741,18 +1738,14 @@ class SettingsSlash(commands.Cog):
         titulo = (cfg.get("announce_title") or DEFAULT_TITLE).replace("```", "'''")
         msg = (cfg.get("announce_message") or DEFAULT_MSG).replace("```", "'''")
 
-        emb.add_field(name="Estilo Visual", value=f"`{estilo}`", inline=True)
-        emb.add_field(name="Cor do Embed", value=f"`{cor}`", inline=True)
-        emb.add_field(name="Modo de Envio", value=f"`{modo_txt}`", inline=True)
-        emb.add_field(name="Canal Alvo", value=canal_str, inline=True)
-
-        emb.add_field(name="📌 Título", value=f"```{_truncate(titulo, 200)}```", inline=False)
-        emb.add_field(name="📄 Mensagem", value=f"```{_truncate(msg, 200)}```", inline=False)
-
         campos = len(cfg.get("announce_fields") or [])
-        rodape = "Escondido" if cfg.get("announce_footer_text") == "" else "Visível"
-        emb.add_field(name="📋 Campos", value=f"`{campos}`", inline=True)
-        emb.add_field(name="🪪 Rodapé", value=f"`{rodape}`", inline=True)
+        rodape = "sem rodapé" if cfg.get("announce_footer_text") == "" else "com rodapé"
+        avatar = "com avatar" if cfg.get("announce_show_avatar", True) else "sem avatar"
+        emb.description = (
+            f"📢 **Envio:** {modo_txt}{f' ({canal_str})' if modo_raw == 'canal' else ''}\n"
+            f"🎨 **Visual:** {estilo} · `{cor}` · {avatar} · {rodape} · {campos} campo(s)\n"
+            f"```{_truncate(titulo, 200)}\n{_truncate(msg, 300)}```"
+        )
 
         if formato_valido(cfg.get("announce_image")):
             emb.set_thumbnail(url=cfg["announce_image"])
@@ -1761,29 +1754,28 @@ class SettingsSlash(commands.Cog):
 
     async def create_multipliers_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        emb = discord.Embed(title="🌟 Multiplicadores [Premium]", color=embeds.PREMIUM)
-        emb.add_field(name="🌐 Global", value=f"`{cfg.get('xp_multiplier', 1.0)}x`", inline=True)
-        emb.add_field(name="🎙️ Voz", value=f"`{cfg.get('voice_multiplier', 1.0)}x`", inline=True)
-        emb.add_field(name="🛡️ Boosters de Cargo", value=self._fmt_boosters(cfg.get("role_boosters"), "role_id"), inline=False)
-        emb.add_field(name="📝 Boosters de Canal", value=self._fmt_boosters(cfg.get("channel_boosters"), "channel_id"), inline=False)
-        return emb
+        return embeds.base("🌟 Multiplicadores [Premium]", "\n".join([
+            f"🌐 **Global:** {cfg.get('xp_multiplier', 1.0)}x · 🎙️ **Voz:** {cfg.get('voice_multiplier', 1.0)}x",
+            f"🛡️ **Cargos:** {self._fmt_boosters(cfg.get('role_boosters'), 'role_id')}",
+            f"📝 **Canais:** {self._fmt_boosters(cfg.get('channel_boosters'), 'channel_id')}",
+        ]), color=embeds.PREMIUM)
 
     async def create_voice_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        active, inactive = "🟢 Ativado", "🔴 Desativado"
-        emb = discord.Embed(title="🎙️ Configurações de Voz [Premium]", color=embeds.PREMIUM)
-        emb.add_field(name="Status", value=active if cfg.get("voice_enabled") else inactive, inline=True)
-        emb.add_field(name="⏱️ Cooldown de Voz", value=f"`{cfg.get('voice_cooldown', 60)}s`", inline=True)
-        emb.add_field(name="👥 Mínimo de Usuários", value=f"`{cfg.get('voice_min_users', 1)}`", inline=True)
-        return emb
+        return embeds.base(
+            "🎙️ XP por voz [Premium]",
+            f"{'🟢 Ligado' if cfg.get('voice_enabled') else '🔴 Desligado'} · a cada **{cfg.get('voice_cooldown', 60)}s** "
+            f"· mínimo de **{cfg.get('voice_min_users', 1)}** pessoa(s) na call",
+            color=embeds.PREMIUM,
+        )
 
     async def create_blacklists_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        emb = discord.Embed(title="🚫 Blacklists (Cargos e Canais Ignorados)", color=embeds.ERROR)
-        emb.add_field(name="🛡️ Cargos Bloqueados", value=self._fmt_blacklist(cfg.get("blacklisted_roles"), True), inline=False)
-        emb.add_field(name="💬 Canais de Texto Bloqueados", value=self._fmt_blacklist(cfg.get("blacklisted_text_channels"), False), inline=False)
-        emb.add_field(name="🔊 Canais de Voz Bloqueados", value=self._fmt_blacklist(cfg.get("blacklisted_voice_channels"), False), inline=False)
-        return emb
+        return embeds.base("🚫 Lista negra de XP", "\n".join([
+            f"🛡️ **Cargos:** {self._fmt_blacklist(cfg.get('blacklisted_roles'), True)}",
+            f"💬 **Texto:** {self._fmt_blacklist(cfg.get('blacklisted_text_channels'), False)}",
+            f"🔊 **Voz:** {self._fmt_blacklist(cfg.get('blacklisted_voice_channels'), False)}",
+        ]), color=embeds.ERROR)
 
     @app_commands.command(
         name="painel",

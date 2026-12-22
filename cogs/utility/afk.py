@@ -44,7 +44,7 @@ class AFKCog(commands.Cog):
         self.bot = bot
         self.db = bot.db
 
-    @app_commands.command(name="afk", description="Entra ou sai do modo AFK.")
+    @app_commands.command(name="afk", description="[Todos] Entra ou sai do modo AFK.")
     @app_commands.describe(
         motivo="Motivo do AFK",
         todos_os_servidores="Aplicar em todos os servidores do bot",

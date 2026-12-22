@@ -10,7 +10,7 @@ import discord
 from discord import app_commands, ui
 from discord.ext import commands
 
-from shared.constants import xp_no_nivel, BOT_ID, BOT_INVITE
+from shared.constants import xp_no_nivel, BOT_ID, BOT_INVITE, DISCORD_INVITE, WEBSITE_URL
 from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from utils import components as comp, embeds
 
@@ -79,7 +79,7 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="bot",
-        description="Apresenta as informações técnicas e estatísticas globais do Poin.",
+        description="[Todos] Apresenta as informações técnicas e estatísticas globais do Poin.",
     )
     async def bot_info(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -99,38 +99,21 @@ class InfoCog(commands.Cog):
 
         c = comp.container(accent=embeds.PRIMARY)
         c.add_item(comp.section(
-            f"## 🦦 Poin — Central de Informações\n"
-            f"A lontra mais fofa do Discord que cuida do balanceamento do seu servidor.",
+            "## 🦦 Poin\n"
+            f"**{len(bot.guilds)}** servidores · **{_total_membros(bot)}** usuários · "
+            f"**{contar_comandos_folha(bot.tree, exclude=OWNER_ONLY)}** comandos\n"
+            f"-# {round(bot.latency * 1000) if bot.latency else 0} ms · no ar há {_formatar_uptime(up)} · {mem} de RAM · "
+            f"discord.py {discord.__version__} · Python {platform.python_version()}",
             accessory=comp.thumb(
                 bot.user.display_avatar.url
                 if bot.user and bot.user.display_avatar
                 else "https://cdn.discordapp.com/emojis/1548061433521119343.png"
             ),
         ))
-        c.add_item(comp.separator())
-
-        c.add_item(comp.text(
-            f"**📊 Alcance Global**\n"
-            f"• Servidores: `{len(bot.guilds)}`\n"
-            f"• Usuários: `{_total_membros(bot)}`\n"
-            f"• Comandos: `{contar_comandos_folha(bot.tree, exclude=OWNER_ONLY)}`"
-        ))
-        c.add_item(comp.text(
-            f"**⚡ Desempenho**\n"
-            f"• Latência: `{round(bot.latency * 1000) if bot.latency else 0} ms`\n"
-            f"• Uptime: `{_formatar_uptime(up)}`\n"
-            f"• RAM: `{mem}`"
-        ))
-        c.add_item(comp.text(
-            f"**🛠️ Tecnologias**\n"
-            f"• Discord.py: `{discord.__version__}`\n"
-            f"• Python: `{platform.python_version()}`"
-        ))
-        c.add_item(comp.separator())
-        c.add_item(comp.text(
-            "**🔗 Links Úteis**\n"
-            "• [Servidor de Suporte](https://discord.gg/gYxQ292WGW)\n"
-            f"• [Adicionar o Poin]({BOT_INVITE})"
+        c.add_item(comp.row(
+            comp.link_button("Adicionar", BOT_INVITE, "➕"),
+            comp.link_button("Suporte", DISCORD_INVITE, "🛠️"),
+            comp.link_button("Site", WEBSITE_URL, "🌐"),
         ))
 
         view = ui.LayoutView()
@@ -139,7 +122,7 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="usuario",
-        description="Mostra o perfil detalhado, estatísticas de nível e cargos de um usuário.",
+        description="[Todos] Mostra o perfil detalhado, estatísticas de nível e cargos de um usuário.",
     )
     @app_commands.describe(membro="Usuário alvo (deixe vazio para consultar o seu próprio perfil)")
     async def user_info(
@@ -171,25 +154,13 @@ class InfoCog(commands.Cog):
         ))
         c.add_item(comp.separator())
 
-        c.add_item(comp.text(
-            f"**📋 Identidade**\n"
-            f"• **ID:** `{alvo.id}`\n"
-            f"• **Apelido:** {getattr(alvo, 'nick', None) or '`—`'}\n"
-            f"• **É um Bot?** {'Sim 🤖' if alvo.bot else 'Não 👤'}"
-        ))
-
-        datas_valor = f"**Conta criada:** <t:{int(alvo.created_at.timestamp())}:R>\n"
+        linhas = [f"`{alvo.id}`" + (" · 🤖 bot" if alvo.bot else "") + (f" · apelido **{alvo.nick}**" if getattr(alvo, "nick", None) else "")]
+        datas = f"Conta criada <t:{int(alvo.created_at.timestamp())}:R>"
         if isinstance(alvo, discord.Member) and alvo.joined_at:
-            datas_valor += (
-                f"**Entrou no Servidor:** "
-                f"<t:{int(alvo.joined_at.timestamp())}:R>\n"
-            )
+            datas += f" · entrou <t:{int(alvo.joined_at.timestamp())}:R>"
         if isinstance(alvo, discord.Member) and alvo.premium_since:
-            datas_valor += (
-                f"**Impulsionando desde:** "
-                f"<t:{int(alvo.premium_since.timestamp())}:R>"
-            )
-        c.add_item(comp.text(datas_valor))
+            datas += f" · impulsiona <t:{int(alvo.premium_since.timestamp())}:R>"
+        c.add_item(comp.text("\n".join([*linhas, datas])))
 
         if interaction.guild and dados and isinstance(alvo, discord.Member):
             dentro, necessario = xp_no_nivel(exp, nivel)
@@ -214,7 +185,7 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="servidor",
-        description="Exibe informações completas e estatísticas do servidor atual.",
+        description="[Todos] Exibe informações completas e estatísticas do servidor atual.",
     )
     @app_commands.guild_only()
     async def server_info(self, interaction: discord.Interaction):
@@ -269,7 +240,7 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="avatar",
-        description="Mostra o avatar em alta resolução com link de download.",
+        description="[Todos] Mostra o avatar em alta resolução com link de download.",
     )
     @app_commands.describe(membro="Membro (padrão: você)")
     async def avatar(self, interaction: discord.Interaction, membro: discord.Member = None):
@@ -284,7 +255,7 @@ class InfoCog(commands.Cog):
 
     @group.command(
         name="emoji",
-        description="Mostra detalhes e link de download de um emoji customizado.",
+        description="[Todos] Mostra detalhes e link de download de um emoji customizado.",
     )
     @app_commands.describe(emoji="O emoji (ex: <:poin_star:1553782200049336401>)")
     async def emoji_info(self, interaction: discord.Interaction, emoji: str):
@@ -311,32 +282,8 @@ class InfoCog(commands.Cog):
         await interaction.response.send_message(embed=emb)
 
     @group.command(
-        name="suporte",
-        description="Envia o link do servidor de suporte oficial.",
-    )
-    async def suporte(self, interaction: discord.Interaction):
-        emb = embeds.info(
-            "Precisa de ajuda? Junte-se ao nosso servidor oficial!\n\n"
-            "🔗 **[Clique aqui para entrar](https://discord.gg/gYxQ292WGW)**",
-            title="🛠️ Servidor de Suporte",
-        )
-        await interaction.response.send_message(embed=emb)
-
-    @group.command(
-        name="convite",
-        description="Gera o link para adicionar o Poin em outros servidores.",
-    )
-    async def convite(self, interaction: discord.Interaction):
-        emb = embeds.info(
-            "Compartilhe o Poin com outros servidores!\n\n"
-            f"🔗 **[Clique aqui para adicionar o bot]({BOT_INVITE})**",
-            title="➕ Convidar o Poin",
-        )
-        await interaction.response.send_message(embed=emb)
-
-    @group.command(
         name="votar",
-        description="Ajude o bot votando nas plataformas.",
+        description="[Todos] Ajude o bot votando nas plataformas.",
     )
     async def votar(self, interaction: discord.Interaction):
         emb = embeds.base(

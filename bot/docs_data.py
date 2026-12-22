@@ -218,18 +218,14 @@ Mostra o perfil completo de um membro em formato de embed (nível, XP, ranking, 
 ### /perfil rank
 Gera o card visual do seu rank em formato de imagem (PNG) altamente personalizável.
 
-> **💎 Premium:** Se você é o comprador do Premium no servidor, o card usa suas cores, fonte, moldura e fundo personalizados automaticamente. Para alterar, use os comandos abaixo (ou o Dashboard Web).
+> **💎 Premium:** Se você é o comprador do Premium no servidor, o card usa suas cores, fonte, moldura e fundo personalizados automaticamente. Para alterar, use `/perfil editar` (ou o Dashboard Web).
 
-### Comandos de Personalização (Premium)
-- `/perfil bio` — Altera sua biografia.
-- `/perfil badge` — Escolhe até 3 insígnias para exibir.
-- `/perfil cor` — Altera a cor principal do card (ex: `#FF5733`).
-- `/perfil fonte` — Altera a fonte do texto no card.
-- `/perfil moldura` — Adiciona uma moldura estilizada no avatar.
-- `/perfil opacidade` — Muda a transparência do plano de fundo.
-- `/perfil plano-de-fundo` — Define uma imagem de fundo (galeria ou URL própria).
-- `/perfil resetar` — Volta cor, fundo, opacidade, fonte e moldura para o padrão (bio e insígnias ficam).
-- `/perfil site` — Links para editar o card e o perfil global pelo site.
+### /perfil editar
+Abre um menu com tudo o que dá para mudar:
+- **Bio** e **Insígnias** (até 3) — para todos.
+- **Cor**, **Fonte**, **Fundo**, **Opacidade** e **Moldura** — Premium.
+- **Voltar ao padrão** — desfaz o visual (a bio e as insígnias ficam).
+- Links para editar o card e a página pública pelo site.
 
 > Toda mudança visual mostra uma **prévia do card** com os botões **Salvar** e **Cancelar**: nada muda até você confirmar.
 > O **perfil global** (página pública com links, URL personalizada, fonte, animação e cursor) é editado só pelo site.
@@ -298,19 +294,11 @@ Cria automaticamente cargos padrão, canais de logs e configurações base para 
 Configure os canais de auditoria do servidor. Você pode separar os logs por categoria:
 - 🛡️ Moderação · ✏️ Mensagens · 👥 Membros · ⚙️ Servidor · 📊 Níveis · 🔊 Voz
 
-### /niveis xp e /niveis cooldown
-- `/niveis xp` `minimo:` `maximo:` — Define a quantidade de XP dada por mensagem.
-- `/niveis cooldown` `segundos:` — Tempo de espera entre mensagens que dão XP.
+### /niveis xp
+`minimo:` `maximo:` `cooldown:` — XP por mensagem e o tempo de espera entre elas. Mude só o que quiser; sem nada, mostra os valores atuais.
 
-### /niveis visual
-Configura o visual do anúncio de level up.
-- `estilo:` Escolha entre Moderno (Components V2), Embed Clássico ou Texto Puro.
-- `cor:` Define a cor em HEX.
-- `imagem:` URL de uma imagem de fundo (banner).
-- `mostrar_avatar:` Se deve mostrar o avatar do usuário no anúncio.
-
-### /niveis mensagem
-Abre um Modal para você digitar o **Título** e a **Mensagem** customizada do level up (variáveis: `{mention}`, `{username}`, `{display_name}`, `{level}`, `{xp}`, `{server}`, `{membros}`, `{avatar}`). Autor, thumbnail, rodapé e campos ficam em `/painel` → Mensagens.
+### /niveis anuncio
+Abre o painel do aviso de level up: canal, estilo (Moderno, Embed ou Texto), cor, imagem, avatar, título, mensagem, autor, rodapé e campos. Variáveis: `{mention}`, `{username}`, `{display_name}`, `{level}`, `{xp}`, `{server}`, `{membros}`, `{avatar}`. O botão **Testar Anúncio** mostra como fica.
 
 ### /autorole
 Define o cargo automático que todos ganham ao entrar.
@@ -320,7 +308,7 @@ Define o cargo automático que todos ganham ao entrar.
 Abre o painel visual para bloquear XP para membros com cargos específicos (ex: @Muted, @Bot) ou em canais específicos.
 
 ### /travas
-Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Gerencie pelo `/travas painel`, pelo site (Painel → Travas) ou por subcomandos como `/travas adicionar` e `/travas cargo adicionar`. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
+Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Use `/travas` para abrir o painel (ou `/travas canal:` e `/travas cargo:` para ir direto) ou o site, em Painel → Travas. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
 
 ### /config temporada, /config prestigio e /config destaques
 Também ficam no painel do site, em **XP & Níveis**.
@@ -329,10 +317,16 @@ Também ficam no painel do site, em **XP & Níveis**.
 - **destaques** `canal:` `minimo:` — Mensagens com muitas ⭐ vão para o canal e rendem 50 XP ao autor. Mensagens de canais restritos ficam de fora.
 
 ### /sorteio
-Sorteios com botão, prazo e nível mínimo: `/sorteio criar`, `/sorteio encerrar` e `/sorteio refazer`.
+- **/sorteio criar** `premio:` `duracao:` `ganhadores:` — Mostra uma prévia só para você. Antes de publicar, dá para escolher:
+  - o canal, a descrição e a imagem;
+  - quem pode entrar: cargos, nível mínimo, XP feito na semana e dias no servidor;
+  - cargos com mais chance de ganhar (de 2x a 10x).
+- **/sorteio gerenciar** — Encerrar agora, mudar o prazo, ver participantes, cancelar ou sortear de novo sem repetir quem já ganhou.
 
-### /config ver e /config resetar
-Mostram ou resetam toda a configuração atual do servidor (XP, cooldown, boosters, etc). Ação irreversível.
+Só ganha quem ainda está no servidor e com o cargo exigido na hora do sorteio.
+
+### /painel (ver e resetar)
+A primeira tela mostra um resumo de toda a configuração. O botão **Resetar Configurações** volta tudo ao padrão (irreversível).
         """,
     },
     "utilidades": {
@@ -344,7 +338,7 @@ Comandos gerais para consultar informações e facilitar o dia a dia.
 > **Nota:** Todos os comandos de informação agora estão agrupados sob o comando `/info`.
 
 ### /info bot
-Mostra informações técnicas do bot (ping, uptime, servidores, memória).
+Mostra servidores, ping, tempo no ar e os botões de convite, suporte e site.
 
 ### /info usuario
 Mostra informações detalhadas de um usuário (ID, datas, cargos, nível, XP).
@@ -357,9 +351,6 @@ Mostra o avatar de um usuário em alta resolução (1024x1024) com link de downl
 
 ### /info emoji
 Mostra detalhes e link de download de um emoji customizado.
-
-### /info suporte e /info convite
-Receba o link do servidor oficial de suporte ou o link para adicionar o Poin em outros servidores.
 
 ### /info votar
 Recebe o link para votar no bot no top.gg e ganhar recompensas.
@@ -413,7 +404,7 @@ Cada vitória conta para as conquistas de mini-games (veja com `/conquistas`).
 ---
 
 ### Controle da moderação
-Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/travas adicionar` e informe `diversao` no campo do comando. Para bloquear só um, informe o nome dele (ex: `ship` ou `jogo forca`). Também dá para travar por cargo com `/travas cargo adicionar` ou pela página **Travas** do painel. Por padrão, administradores e PoinMod ignoram as travas (`/travas ignorar-admins`).
+Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/travas`, escolha o canal e adicione `diversao`. Para bloquear só um, informe o nome dele (ex: `ship` ou `jogo forca`). Também dá para travar por cargo, no mesmo painel ou na página **Travas** do site. Por padrão, administradores e PoinMod ignoram as travas (botão **Bypass de Admins**).
 
 O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
         """,
@@ -448,7 +439,7 @@ O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você aju
 - `/niveis multiplicador` `valor:` — Multiplica TODO o XP do servidor (ex: `2.0`).
 - `/boost cargo` `cargo:` `valor:` — Membros com o cargo específico ganham mais XP.
 - `/boost canal` `canal:` `valor:` — Mensagens em um canal específico valem mais XP.
-- Para remover: use `/boost remover-cargo` ou `/boost remover-canal`.
+- Para remover, use o mesmo comando com `valor:0`.
 
 ### Sistema de Voz (Para todos os membros)
 

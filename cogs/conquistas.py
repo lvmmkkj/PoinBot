@@ -164,7 +164,7 @@ class Conquistas(commands.Cog):
         await self.bot.wait_until_ready()
 
     # ─── Comando ───
-    @app_commands.command(name="conquistas", description="Veja as conquistas suas (ou de alguém) neste servidor.")
+    @app_commands.command(name="conquistas", description="[Todos] Veja as conquistas suas (ou de alguém) neste servidor.")
     @app_commands.guild_only()
     @app_commands.describe(membro="De quem ver (padrão: você)")
     async def conquistas(self, interaction: discord.Interaction, membro: discord.Member | None = None):

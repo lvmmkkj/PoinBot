@@ -78,7 +78,7 @@ class ShopCog(commands.Cog):
     def cog_unload(self):
         self.retirar_cargos.cancel()
 
-    @app_commands.command(name="loja", description="Abre a loja de itens do servidor.")
+    @app_commands.command(name="loja", description="[Todos] Abre a loja de itens do servidor.")
     @app_commands.guild_only()
     async def loja(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -274,7 +274,7 @@ class ShopCog(commands.Cog):
                 inter.guild_id, canal_id, e,
             )
 
-    @app_commands.command(name="inventario", description="Veja os itens que você comprou.")
+    @app_commands.command(name="inventario", description="[Todos] Veja os itens que você comprou.")
     @app_commands.guild_only()
     async def inventario(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)

@@ -21,7 +21,7 @@ class UtilitiesCog(commands.Cog):
 
     @app_commands.command(
         name="bug",
-        description="Reporta um bug para a equipe.",
+        description="[Todos] Reporta um bug para a equipe.",
     )
     @app_commands.describe(descricao="Descreva o bug com detalhes (10-1500 caracteres)")
     @app_commands.checks.cooldown(1, 60.0, key=lambda i: i.user.id)

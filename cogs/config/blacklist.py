@@ -245,32 +245,13 @@ class BlacklistCog(commands.Cog):
             roles, chans = valid_roles, valid_chans
 
         emb = embeds.base(
-            title="🚫 Blacklist de XP",
-            description="Bloqueie cargos ou canais de receberem XP no servidor.",
+            title="🚫 Lista negra de XP",
+            description=(
+                f"🛡️ **Cargos:** {_truncate_list(roles, '<@&{}>') if roles else 'nenhum'}\n"
+                f"📝 **Canais:** {_truncate_list(chans, '<#{}>') if chans else 'nenhum'}"
+            ),
             color=embeds.ERROR if (roles or chans) else embeds.NEUTRAL,
         )
-
-        # ─── FIX: trunca listas longas ───
-        if roles:
-            txt_roles = _truncate_list(roles, "<@&{}>")
-            emb.add_field(
-                name=f"🛡️ Cargos Bloqueados ({len(roles)})",
-                value=txt_roles,
-                inline=False,
-            )
-        else:
-            emb.add_field(name="🛡️ Cargos Bloqueados", value="`Nenhum cargo bloqueado`", inline=False)
-
-        if chans:
-            txt_chans = _truncate_list(chans, "<#{}>")
-            emb.add_field(
-                name=f"📝 Canais Bloqueados ({len(chans)})",
-                value=txt_chans,
-                inline=False,
-            )
-        else:
-            emb.add_field(name="📝 Canais Bloqueados", value="`Nenhum canal bloqueado`", inline=False)
-
         emb.set_footer(
             text="Poin · Gerenciamento de XP",
             icon_url=guild.icon.url if guild.icon else None,

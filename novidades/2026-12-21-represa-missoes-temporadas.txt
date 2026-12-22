@@ -27,7 +27,19 @@ Chegou a um nível alto? Com **/prestigio** você recomeça do nível 0 em troca
 Mensagens que recebem muitas ⭐ vão para um canal especial, e o autor ganha 50 de XP. Ligue com **/config destaques**.
 
 ### 🎉 Sorteios
-Crie sorteios com botão, prazo e nível mínimo usando **/sorteio criar**. O Poin escolhe os ganhadores, e dá para sortear de novo com **/sorteio refazer**.
+Com **/sorteio criar** você informa o prêmio e o prazo e vê uma prévia antes de publicar. Lá dá para escolher:
+- quem pode entrar: cargos, nível mínimo, XP feito na semana e dias no servidor;
+- cargos com até **10x mais chance** de ganhar;
+- canal, descrição e imagem.
+
+Depois, o **/sorteio gerenciar** encerra, muda o prazo, cancela ou sorteia de novo.
+
+### 🧹 Comandos mais simples
+Juntamos vários comandos parecidos, e os painéis ficaram bem menores:
+- **/perfil editar** reúne bio, insígnias, cor, fonte, fundo e moldura.
+- **/travas** virou um comando só, para canais e cargos.
+- **/niveis anuncio** cuida do canal, do texto e do visual do level up.
+- Cada comando mostra quem pode usar: `[Todos]`, `[Mod]`, `[Staff]` ou `[Admin]`.
 
 ### 📥 Vindo de outro bot?
 Com **/xp importar** você traz os níveis do MEE6 (com o ranking público) ou de um arquivo CSV ou JSON. Ninguém perde o XP que já tem.

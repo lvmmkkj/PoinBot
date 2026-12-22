@@ -409,6 +409,99 @@ class BackgroundSelectView(discord.ui.View):
             await self.cog.enviar_previa(interaction, {"background_url": escolha}, f"🖼️ Plano de fundo **{nome}**.")
 
 
+FONTES = {
+    "Segoe UI Gras 700.ttf": "🎮 Clássica (Segoe UI)", "Orbitron-Medium.ttf": "🚀 Futurista (Orbitron)",
+    "Montserrat-Medium.ttf": "💼 Moderna (Montserrat)", "Fredoka-Medium.ttf": "🎈 Divertida (Fredoka)",
+    "Orbitron-Black.ttf": "🌆 Cyberpunk (Orbitron Black)", "PlayfairDisplay-Bold.ttf": "👑 Elegante (Playfair)",
+    "MPLUSRounded1c-Bold.ttf": "🌸 Anime (M PLUS Rounded)", "Minecraftia-Regular.ttf": "⛏️ Minecraft (Minecraftia)",
+    "DancingScript-Bold.ttf": "✍️ Cursiva (Dancing Script)", "Poppins-Bold.ttf": "✨ Minimalista (Poppins)",
+    "PressStart2P-Regular.ttf": "👾 Retrô (Press Start 2P)", "UnifrakturCook-Bold.ttf": "🦇 Gótica (UnifrakturCook)",
+    "JetBrainsMono-Bold.ttf": "💻 Geek (JetBrains Mono)", "Baloo2-Bold.ttf": "🧸 Fofa (Baloo 2)",
+}
+
+
+async def _erro_editar(interaction: discord.Interaction, erro: Exception) -> None:
+    logger.error("Cog: Profile | /perfil editar | %s", interaction.user.id, exc_info=erro)
+    envio = interaction.followup.send if interaction.response.is_done() else interaction.response.send_message
+    try:
+        await envio(embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."), ephemeral=True)
+    except discord.HTTPException:
+        pass
+
+
+class CampoPerfilModal(discord.ui.Modal):
+    """Um campo de texto que chama o método do cog com o valor."""
+
+    def __init__(self, titulo: str, aplicar, **campo):
+        super().__init__(title=titulo)
+        self.aplicar = aplicar
+        self.campo = discord.ui.TextInput(label=titulo, **campo)
+        self.add_item(self.campo)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await self.aplicar(interaction, self.campo.value)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        await _erro_editar(interaction, error)
+
+
+class EditarPerfilView(discord.ui.View):
+    def __init__(self, cog, guild_id):
+        super().__init__(timeout=600)
+        self.cog = cog
+        for rotulo, emoji, destino in (("Card no site", "🖼️", guild_id), ("Página pública", "🌐", "global")):
+            self.add_item(discord.ui.Button(label=rotulo, emoji=emoji, url=f"{_BASE_URL}/meu-perfil?guild_id={destino}", row=2))
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item):
+        await _erro_editar(interaction, error)
+
+    @discord.ui.button(label="Bio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
+    async def bio(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(CampoPerfilModal(
+            "Sua biografia", self.cog.bio, max_length=120, style=discord.TextStyle.paragraph,
+        ))
+
+    @discord.ui.button(label="Insígnias", emoji="🏅", style=discord.ButtonStyle.primary, row=0)
+    async def badge(self, interaction: discord.Interaction, _):
+        await self.cog.badge(interaction)
+
+    @discord.ui.button(label="Voltar ao padrão", emoji="♻️", style=discord.ButtonStyle.secondary, row=0)
+    async def resetar(self, interaction: discord.Interaction, _):
+        await self.cog.resetar(interaction)
+
+    @discord.ui.button(label="💎 Cor", style=discord.ButtonStyle.secondary, row=1)
+    async def cor(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(CampoPerfilModal("Cor do card", self.cog.cor, placeholder="#FF5733", max_length=7))
+
+    @discord.ui.button(label="💎 Fonte", style=discord.ButtonStyle.secondary, row=1)
+    async def fonte(self, interaction: discord.Interaction, _):
+        menu = discord.ui.Select(placeholder="Escolha a fonte", options=[
+            discord.SelectOption(label=nome, value=arquivo) for arquivo, nome in FONTES.items()
+        ])
+
+        async def escolher(i: discord.Interaction):
+            await self.cog.fonte(i, menu.values[0])
+
+        menu.callback = escolher
+        view = discord.ui.View(timeout=300)
+        view.add_item(menu)
+        await interaction.response.send_message(view=view, ephemeral=True)
+
+    @discord.ui.button(label="💎 Fundo", style=discord.ButtonStyle.secondary, row=1)
+    async def fundo(self, interaction: discord.Interaction, _):
+        await self.cog.fundo(interaction)
+
+    @discord.ui.button(label="💎 Opacidade", style=discord.ButtonStyle.secondary, row=1)
+    async def opacidade(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(CampoPerfilModal(
+            "Opacidade do fundo (0 a 100)", self.cog.opacidade, placeholder="80", max_length=3,
+        ))
+
+    @discord.ui.button(label="💎 Moldura", style=discord.ButtonStyle.secondary, row=1)
+    async def moldura(self, interaction: discord.Interaction, _):
+        await self.cog.moldura(interaction)
+
+
 class ProfileCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -501,7 +594,7 @@ class ProfileCog(commands.Cog):
             "color": None, "background_url": None, "opacity": 100,
             "font_style": "Segoe UI Gras 700.ttf",
             "selected_badges": None,
-            "bio": "Use /perfil bio para alterar sua biografia.",
+            "bio": "Use /perfil editar para escrever sua biografia.",
             "avatar_decoration": None,
             "blur": 0,
         }
@@ -806,7 +899,7 @@ class ProfileCog(commands.Cog):
 
     @profile_group.command(
         name="ver",
-        description=locale_str("Mostra o perfil completo.", en="Shows the full profile."),
+        description=locale_str("[Todos] Nível, posição, sequência e insígnias de alguém.", en="[Everyone] Shows the full profile."),
     )
     @app_commands.guild_only()
     @app_commands.describe(membro=locale_str("Membro (padrão: você)", en="Member (default: you)"))
@@ -892,7 +985,7 @@ class ProfileCog(commands.Cog):
         # ─── Layout ───
         c = comp.container(accent=cor_int)
         c.add_item(comp.text(
-            f"## {alvo.display_name}\n{alvo.mention}\n\n*{bio}*"
+            f"## {alvo.display_name}\n*{bio}*"
         ))
 
         progresso_txt = (
@@ -907,23 +1000,9 @@ class ProfileCog(commands.Cog):
 
         c.add_item(comp.separator())
         c.add_item(comp.text(
-            f"**🏆 Rankings**\n"
-            f"Servidor: **#{rank_txt}** · XP Semanal: **{weekly} XP**"
-        ))
-
-        c.add_item(comp.text(
-            f"**🔥 Sequência Ativa**\n"
-            f"Você está há **{streak}** dias consecutivos ativo!"
-        ))
-
-        c.add_item(comp.text(
-            f"**🌎 Ranking Global**\n"
-            f"**#{global_rank_txt}** · Total Global: **{global_xp_txt} XP**"
-        ))
-
-        c.add_item(comp.text(
-            f"**🖼️ Moldura:** `{deco}`\n"
-            f"**🏅 Badges:** {badges_str}"
+            f"🏆 Servidor **#{rank_txt}** · 🌎 Global **#{global_rank_txt}** ({global_xp_txt} XP)\n"
+            f"📅 **{weekly}** XP na semana · 🔥 **{streak}** dia(s) seguidos\n"
+            f"🏅 {badges_str}" + (f" · 🖼️ {deco}" if deco != "Sem moldura" else "")
         ))
 
         bg = perfil.get("background_url")
@@ -936,13 +1015,6 @@ class ProfileCog(commands.Cog):
             except Exception as e:
                 print(f"[profile ver] gallery erro: {e}")
                 c.add_item(comp.text("*Erro ao carregar o plano de fundo.*"))
-        else:
-            c.add_item(comp.separator())
-            c.add_item(comp.text(
-                f"### 🖼️ Personalize o seu Perfil!\n"
-                f"Defina um plano de fundo incrível usando `/perfil plano-de-fundo`."
-            ))
-
         conq = self.bot.get_cog("Conquistas")
         if conq is not None:
             try:
@@ -959,7 +1031,7 @@ class ProfileCog(commands.Cog):
 
     @profile_group.command(
         name="rank",
-        description=locale_str("Mostra o card visual de rank.", en="Shows the visual rank card."),
+        description=locale_str("[Todos] Mostra o card visual de rank.", en="[Everyone] Shows the visual rank card."),
     )
     @app_commands.guild_only()
     @app_commands.describe(membro=locale_str("Membro (padrão: você)", en="Member (default: you)"))
@@ -1017,11 +1089,6 @@ class ProfileCog(commands.Cog):
             view=BadgeInfoView(interaction.locale),
         )
 
-    @profile_group.command(
-        name="badge",
-        description=locale_str("Seleciona badges para exibir.", en="Select badges to display."),
-    )
-    @app_commands.guild_only()
     async def badge(self, interaction):
         if not interaction.guild:
             return
@@ -1047,12 +1114,6 @@ class ProfileCog(commands.Cog):
             ephemeral=True,
         )
 
-    @profile_group.command(
-        name="bio",
-        description=locale_str("Altera sua biografia.", en="Changes your bio."),
-    )
-    @app_commands.guild_only()
-    @app_commands.describe(texto=locale_str("Sua biografia (máx 120)", en="Your bio (max 120)"))
     async def bio(self, interaction, texto: str):
         if not interaction.guild:
             return
@@ -1072,17 +1133,12 @@ class ProfileCog(commands.Cog):
                 ephemeral=True,
             )
         except Exception as e:
-            logger.error(f"Cog: Profile | /perfil bio | {uid}", exc_info=e)
+            logger.error(f"Cog: Profile | bio | {uid}", exc_info=e)
             await interaction.followup.send(
                 embed=embeds.error("Não foi possível concluir agora. Tente novamente em instantes."),
                 ephemeral=True,
             )
 
-    @profile_group.command(
-        name="moldura",
-        description=locale_str("[Premium] Moldura do avatar.", en="[Premium] Avatar frame."),
-    )
-    @app_commands.guild_only()
     async def moldura(self, interaction):
         if not interaction.guild:
             return
@@ -1104,12 +1160,6 @@ class ProfileCog(commands.Cog):
             ephemeral=True,
         )
 
-    @profile_group.command(
-        name="cor",
-        description=locale_str("[Premium] Cor do card em HEX.", en="[Premium] Card color in HEX."),
-    )
-    @app_commands.guild_only()
-    @app_commands.describe(cor=locale_str("Cor em HEX (ex: #FF5733)", en="HEX color"))
     async def cor(self, interaction, cor: str):
         if not interaction.guild:
             return
@@ -1134,28 +1184,7 @@ class ProfileCog(commands.Cog):
         cor = cor.upper()
         await self.enviar_previa(interaction, {"color": cor}, f"🎨 Cor do card **{cor}**.")
 
-    @profile_group.command(
-        name="fonte",
-        description=locale_str("[Premium] Fonte do card.", en="[Premium] Card font."),
-    )
-    @app_commands.guild_only()
-    @app_commands.choices(estilo=[
-        app_commands.Choice(name="🎮 Clássica (Segoe UI)", value="Segoe UI Gras 700.ttf"),
-        app_commands.Choice(name="🚀 Futurista (Orbitron)", value="Orbitron-Medium.ttf"),
-        app_commands.Choice(name="💼 Moderna (Montserrat)", value="Montserrat-Medium.ttf"),
-        app_commands.Choice(name="🎈 Divertida (Fredoka)", value="Fredoka-Medium.ttf"),
-        app_commands.Choice(name="🌆 Cyberpunk (Orbitron Black)", value="Orbitron-Black.ttf"),
-        app_commands.Choice(name="👑 Elegante (Playfair)", value="PlayfairDisplay-Bold.ttf"),
-        app_commands.Choice(name="🌸 Anime (M PLUS Rounded)", value="MPLUSRounded1c-Bold.ttf"),
-        app_commands.Choice(name="⛏️ Minecraft (Minecraftia)", value="Minecraftia-Regular.ttf"),
-        app_commands.Choice(name="✍️ Cursiva (Dancing Script)", value="DancingScript-Bold.ttf"),
-        app_commands.Choice(name="✨ Minimalista (Poppins)", value="Poppins-Bold.ttf"),
-        app_commands.Choice(name="👾 Retrô (Press Start 2P)", value="PressStart2P-Regular.ttf"),
-        app_commands.Choice(name="🦇 Gótica (UnifrakturCook)", value="UnifrakturCook-Bold.ttf"),
-        app_commands.Choice(name="💻 Geek (JetBrains Mono)", value="JetBrainsMono-Bold.ttf"),
-        app_commands.Choice(name="🧸 Fofa (Baloo 2)", value="Baloo2-Bold.ttf"),
-    ])
-    async def fonte(self, interaction, estilo: app_commands.Choice[str]):
+    async def fonte(self, interaction, valor: str):
         if not interaction.guild:
             return
         await interaction.response.defer(ephemeral=True)
@@ -1166,23 +1195,17 @@ class ProfileCog(commands.Cog):
                 ),
                 ephemeral=True,
             )
-        valor = estilo.value
+        nome = FONTES[valor]
         if not (_FONTS_DIR / valor).exists():
             return await interaction.followup.send(
                 embed=embeds.warn(
-                    f"A fonte **{estilo.name}** está indisponível no momento. Escolha outra."
+                    f"A fonte **{nome}** está indisponível no momento. Escolha outra."
                 ),
                 ephemeral=True,
             )
-        await self.enviar_previa(interaction, {"font_style": valor}, f"✍️ Fonte **{estilo.name}**.")
+        await self.enviar_previa(interaction, {"font_style": valor}, f"✍️ Fonte **{nome}**.")
 
-    @profile_group.command(
-        name="opacidade",
-        description=locale_str("[Premium] Opacidade (0-100).", en="[Premium] Opacity (0-100)."),
-    )
-    @app_commands.guild_only()
-    @app_commands.describe(valor=locale_str("Opacidade (0–100)", en="Opacity (0–100)"))
-    async def opacidade(self, interaction, valor: int):
+    async def opacidade(self, interaction, valor: str):
         if not interaction.guild:
             return
         await interaction.response.defer(ephemeral=True)
@@ -1193,18 +1216,13 @@ class ProfileCog(commands.Cog):
                 ),
                 ephemeral=True,
             )
-        if not 0 <= valor <= 100:
+        if not valor.strip().isdecimal() or not 0 <= int(valor) <= 100:
             return await interaction.followup.send(
                 embed=embeds.error("A opacidade deve estar entre 0 e 100."),
                 ephemeral=True,
             )
-        await self.enviar_previa(interaction, {"opacity": valor}, f"🌫️ Opacidade do fundo **{valor}%**.")
+        await self.enviar_previa(interaction, {"opacity": int(valor)}, f"🌫️ Opacidade do fundo **{int(valor)}%**.")
 
-    @profile_group.command(
-        name="plano-de-fundo",
-        description=locale_str("[Premium] Abre o menu de fundo.", en="[Premium] Background menu."),
-    )
-    @app_commands.guild_only()
     async def fundo(self, interaction):
         if not interaction.guild:
             return
@@ -1229,11 +1247,6 @@ class ProfileCog(commands.Cog):
             ephemeral=True,
         )
 
-    @profile_group.command(
-        name="resetar",
-        description=locale_str("Volta o visual do seu card para o padrão.", en="Resets your card look to default."),
-    )
-    @app_commands.guild_only()
     async def resetar(self, interaction):
         if not interaction.guild:
             return
@@ -1246,30 +1259,18 @@ class ProfileCog(commands.Cog):
         )
 
     @profile_group.command(
-        name="site",
-        description=locale_str("Links para editar seu perfil pelo site.", en="Links to edit your profile on the website."),
+        name="editar",
+        description=locale_str("[Todos] Muda bio, insígnias e o visual do seu card.", en="[Everyone] Changes your bio, badges and card look."),
     )
     @app_commands.guild_only()
-    async def site(self, interaction):
-        if not interaction.guild:
-            return
-        view = discord.ui.View()
-        view.add_item(discord.ui.Button(
-            label="Card deste servidor", emoji="🖼️",
-            url=f"{_BASE_URL}/meu-perfil?guild_id={interaction.guild.id}",
-        ))
-        view.add_item(discord.ui.Button(
-            label="Perfil global (página pública)", emoji="🌐",
-            url=f"{_BASE_URL}/meu-perfil?guild_id=global",
-        ))
+    async def editar(self, interaction: discord.Interaction):
         await interaction.response.send_message(
             embed=embeds.info(
-                "**Card deste servidor:** o mesmo que os comandos `/perfil` mudam, com prévia ao vivo.\n"
-                "**Perfil global:** só pelo site. É a sua página pública em poin.yngs.dev/perfil, "
-                "com links das redes, URL personalizada, fonte da página, animação, cursor e contador de visitas.",
-                title="✏️ Editar perfil pelo site",
+                "Escolha o que mudar. O visual mostra uma **prévia** antes de salvar.\n"
+                "-# 💎 = para quem comprou o Premium deste servidor. A página pública é editada pelo site.",
+                title="✏️ Editar perfil",
             ),
-            view=view, ephemeral=True,
+            view=EditarPerfilView(self, interaction.guild.id), ephemeral=True,
         )
 
     async def cog_app_command_error(

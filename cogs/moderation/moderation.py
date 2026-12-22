@@ -187,7 +187,7 @@ class ModeracaoCog(commands.Cog):
     # ═══════════════════════════════════════════════════════
     # Punições
     # ═══════════════════════════════════════════════════════
-    @app_commands.command(name="banir", description="Bane um membro do servidor.")
+    @app_commands.command(name="banir", description="[Mod] Bane um membro do servidor.")
     @app_commands.guild_only()
     @app_commands.describe(
         membro="Membro a ser banido",
@@ -226,7 +226,7 @@ class ModeracaoCog(commands.Cog):
             embeds.ERROR, membro.display_avatar.url,
         ))
 
-    @app_commands.command(name="desbanir", description="Desbane um usuário pelo ID.")
+    @app_commands.command(name="desbanir", description="[Mod] Desbane um usuário pelo ID.")
     @app_commands.guild_only()
     @app_commands.describe(user_id="ID ou menção do usuário banido", motivo="Motivo")
     @app_commands.rename(user_id="usuario")
@@ -268,7 +268,7 @@ class ModeracaoCog(commands.Cog):
             embeds.SUCCESS, user.display_avatar.url,
         ))
 
-    @app_commands.command(name="expulsar", description="Expulsa um membro do servidor.")
+    @app_commands.command(name="expulsar", description="[Mod] Expulsa um membro do servidor.")
     @app_commands.guild_only()
     @app_commands.describe(membro="Membro a ser expulso", motivo="Motivo")
     @app_commands.default_permissions(kick_members=True)
@@ -298,7 +298,7 @@ class ModeracaoCog(commands.Cog):
             embeds.WARN, membro.display_avatar.url,
         ))
 
-    @app_commands.command(name="silenciar", description="Aplica castigo (timeout) em um membro.")
+    @app_commands.command(name="silenciar", description="[Mod] Aplica castigo (timeout) em um membro.")
     @app_commands.guild_only()
     @app_commands.describe(
         membro="Membro a ser silenciado",
@@ -344,7 +344,7 @@ class ModeracaoCog(commands.Cog):
             embeds.WARN, membro.display_avatar.url,
         ))
 
-    @app_commands.command(name="desilenciar", description="Remove o castigo (timeout) de um membro.")
+    @app_commands.command(name="desilenciar", description="[Mod] Remove o castigo (timeout) de um membro.")
     @app_commands.guild_only()
     @app_commands.describe(membro="Membro", motivo="Motivo")
     @app_commands.default_permissions(moderate_members=True)
@@ -370,7 +370,7 @@ class ModeracaoCog(commands.Cog):
             embeds.SUCCESS, membro.display_avatar.url,
         ))
 
-    @app_commands.command(name="advertir", description="Aplica uma advertência a um membro.")
+    @app_commands.command(name="advertir", description="[Mod] Aplica uma advertência a um membro.")
     @app_commands.guild_only()
     @app_commands.describe(membro="Membro", motivo="Motivo")
     @app_commands.default_permissions(manage_messages=True)
@@ -419,7 +419,7 @@ class ModeracaoCog(commands.Cog):
             except Exception as e:
                 logger.warning("[warn] escalonamento falhou: %s", e)
 
-    @app_commands.command(name="remover-infracao", description="Remove uma infração pelo ID.")
+    @app_commands.command(name="remover-infracao", description="[Mod] Remove uma infração pelo ID.")
     @app_commands.guild_only()
     @app_commands.describe(id_infracao="ID da infração (veja em /advertencias)")
     @app_commands.default_permissions(manage_messages=True)
@@ -454,7 +454,7 @@ class ModeracaoCog(commands.Cog):
         view.add_item(c)
         await interaction.response.send_message(view=view, ephemeral=True)
 
-    @app_commands.command(name="advertencias", description="Mostra o histórico de advertências.")
+    @app_commands.command(name="advertencias", description="[Todos] Mostra o histórico de advertências.")
     @app_commands.guild_only()
     @app_commands.describe(membro="Membro (padrão: você)")
     async def warns(self, interaction: discord.Interaction, membro: discord.Member | None = None):
@@ -511,7 +511,7 @@ class ModeracaoCog(commands.Cog):
     # ═══════════════════════════════════════════════════════
     # Canal
     # ═══════════════════════════════════════════════════════
-    @app_commands.command(name="limpar", description="Apaga mensagens do canal (1-100).")
+    @app_commands.command(name="limpar", description="[Mod] Apaga mensagens do canal (1-100).")
     @app_commands.guild_only()
     @app_commands.describe(quantidade="Quantidade de mensagens", usuario="Apagar só deste usuário")
     @app_commands.default_permissions(manage_messages=True)
@@ -600,7 +600,7 @@ class ModeracaoCog(commands.Cog):
         view.add_item(c)
         await interaction.response.send_message(view=view)
 
-    @app_commands.command(name="canal", description="Bloqueia, desbloqueia ou ajusta o modo lento do canal atual.")
+    @app_commands.command(name="canal", description="[Mod] Bloqueia, desbloqueia ou ajusta o modo lento do canal atual.")
     @app_commands.guild_only()
     @app_commands.describe(acao="O que fazer no canal", segundos="Modo lento: segundos entre mensagens (0 desliga)")
     @app_commands.choices(acao=[
@@ -643,7 +643,7 @@ class ModeracaoCog(commands.Cog):
         view.add_item(c)
         await interaction.response.send_message(view=view)
 
-    @app_commands.command(name="historico-staff", description="Histórico de punições aplicadas por um membro da equipe.")
+    @app_commands.command(name="historico-staff", description="[Mod] Histórico de punições aplicadas por um membro da equipe.")
     @app_commands.guild_only()
     @app_commands.describe(staff="Staff a auditar")
     @app_commands.default_permissions(manage_messages=True)

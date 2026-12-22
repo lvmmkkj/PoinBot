@@ -176,7 +176,7 @@ class Missoes(commands.Cog):
                 await self._avancar(membro, membro.voice and membro.voice.channel, "voz", self._voz.pop(chave))
 
     # ─── Comando ───
-    @app_commands.command(name="missoes", description="Veja suas missões do dia e da semana e o progresso de cada uma.")
+    @app_commands.command(name="missoes", description="[Todos] Veja suas missões do dia e da semana e o progresso de cada uma.")
     @app_commands.guild_only()
     async def missoes(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)

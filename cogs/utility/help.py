@@ -51,119 +51,91 @@ CATEGORIAS = {
 
 COMANDOS = {
     "mod": [
-        ("banir", "Bane um membro do servidor", "🛡️"),
-        ("desbanir", "Desbane um usuário por ID", "🔓"),
-        ("expulsar", "Expulsa um membro", "👢"),
-        ("silenciar", "Aplica timeout temporário", "🔇"),
-        ("desilenciar", "Remove o timeout do membro", "🔊"),
-        ("advertir", "Aplica uma advertência formal", "⚠️"),
-        ("advertencias", "Mostra o histórico de warns", "📋"),
-        ("remover-infracao", "Remove uma infração pelo ID", "🗑️"),
-        ("limpar", "Apaga mensagens em massa", "🧹"),
-        ("canal", "Bloqueia, desbloqueia ou ativa modo lento", "🔒"),
-        ("historico-staff", "Punições aplicadas por um membro da equipe", "📜"),
-        ("massa", "Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
-        ("denunciar", "Abre um caso no tribunal da staff", "⚖️"),
+        ("banir", "[Mod] Bane um membro do servidor", "🛡️"),
+        ("desbanir", "[Mod] Desbane um usuário por ID", "🔓"),
+        ("expulsar", "[Mod] Expulsa um membro", "👢"),
+        ("silenciar", "[Mod] Aplica timeout temporário", "🔇"),
+        ("desilenciar", "[Mod] Remove o timeout do membro", "🔊"),
+        ("advertir", "[Mod] Aplica uma advertência formal", "⚠️"),
+        ("advertencias", "[Todos] Mostra o histórico de warns", "📋"),
+        ("remover-infracao", "[Mod] Remove uma infração pelo ID", "🗑️"),
+        ("limpar", "[Mod] Apaga mensagens em massa", "🧹"),
+        ("canal", "[Mod] Bloqueia, desbloqueia ou ativa modo lento", "🔒"),
+        ("historico-staff", "[Mod] Punições aplicadas por um membro da equipe", "📜"),
+        ("massa", "[Mod] Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
+        ("denunciar", "[Staff] Abre um caso no tribunal da staff", "⚖️"),
         ("tribunal", "[Admin] Painel do tribunal: fórum, cargos e motivos", "🏛️"),
     ],
     "xp": [
-        ("perfil ver", "Exibe o perfil completo em embed", "👤"),
-        ("perfil rank", "Gera o card visual de rank em PNG", "🖼️"),
-        ("perfil bio", "Altera a biografia do perfil", "📝"),
-        ("perfil badge", "Seleciona insígnias ativas", "🏅"),
-        ("perfil resetar", "Volta o visual do card para o padrão", "♻️"),
-        ("perfil site", "Links para editar o perfil pelo site", "✏️"),
-        ("ranking", "Ranking de XP do servidor (chat, voz, semanal, temporada)", "🏆"),
-        ("conquistas", "Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
+        ("perfil ver", "[Todos] Exibe o perfil completo em embed", "👤"),
+        ("perfil rank", "[Todos] Gera o card visual de rank em PNG", "🖼️"),
+        ("perfil editar", "[Todos] Bio, insígnias, cor, fonte, fundo e moldura do card", "📝"),
+        ("ranking", "[Todos] Ranking de XP do servidor (chat, voz, semanal, temporada)", "🏆"),
+        ("conquistas", "[Todos] Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
         ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
         ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
         ("xp remover", "[Admin] Tira XP de um membro", "➖"),
         ("xp resetar", "[Admin] Reseta XP de membro/geral", "🔄"),
         ("xp importar", "[Admin] Traz os níveis do MEE6 ou de um arquivo", "📥"),
-        ("prestigio", "Recomece do nível 0 em troca de um emblema permanente", "⭐"),
-        ("represa", "A represa que o servidor inteiro constrói junto na semana", "🦫"),
+        ("prestigio", "[Todos] Recomece do nível 0 em troca de um emblema permanente", "⭐"),
+        ("represa", "[Todos] A represa que o servidor inteiro constrói junto na semana", "🦫"),
     ],
     "config": [
-        ("painel", "Painel interativo de configuração", "🎛️"),
-        ("niveis xp", "XP mínimo e máximo por mensagem", "📊"),
-        ("niveis cooldown", "Tempo entre mensagens que dão XP", "⏱️"),
-        ("niveis canal", "Canal dos anúncios de level up", "📢"),
-        ("niveis mensagem", "Título e mensagem do level up", "💬"),
-        ("niveis visual", "Estilo, cor e imagem do level up", "🎨"),
-        ("autorole", "Define, remove ou mostra o cargo de entrada", "🤖"),
-        ("listanegra", "Painel para bloquear XP em cargos e canais", "🚫"),
-        ("travas painel", "Painel visual de bloqueios de comandos", "🎛️"),
-        ("travas adicionar", "Bloqueia comando num canal específico", "🚫"),
-        ("travas remover", "Desbloqueia comando num canal", "✅"),
-        ("travas listar", "Lista comandos bloqueados", "📋"),
-        ("travas limpar", "Remove todos os bloqueios de um canal", "🧹"),
-        ("travas ignorar-admins", "Alterna bypass de admins/PoinMod", "🔓"),
-        ("travas modo", "Alterna entre blacklist e whitelist num canal", "🔁"),
-        ("travas cargo adicionar", "Bloqueia ou libera comandos para um cargo", "🎭"),
-        ("travas cargo remover", "Tira comandos da lista de um cargo", "➖"),
-        ("travas cargo modo", "Blacklist ou whitelist para um cargo", "🔀"),
-        ("travas cargo limpar", "Remove todas as travas de um cargo", "🧹"),
-        ("config ver", "Mostra todas as configurações ativas", "📋"),
+        ("painel", "[Admin] Painel interativo de configuração", "🎛️"),
+        ("niveis xp", "[Admin] XP por mensagem e tempo de espera", "📊"),
+        ("niveis anuncio", "[Admin] Canal, texto e visual do aviso de level up", "📢"),
+        ("autorole", "[Admin] Define, remove ou mostra o cargo de entrada", "🤖"),
+        ("listanegra", "[Admin] Painel para bloquear XP em cargos e canais", "🚫"),
+        ("travas", "[Admin] Bloqueia ou libera comandos por canal e por cargo", "🎛️"),
         ("config temporada", "[Admin] Cargo para o top 3 de cada temporada", "🏁"),
         ("config prestigio", "[Admin] Nível para subir de prestígio (0 desliga)", "⭐"),
         ("config destaques", "[Admin] Canal que recebe as mensagens com muitas ⭐", "🌟"),
         ("config represa", "[Admin] Meta de XP do servidor inteiro, com prêmio para todos", "🦫"),
-        ("config resetar", "Volta todas as configurações ao padrão", "⚠️"),
-        ("logs", "Configura canais de auditoria de logs", "📋"),
-        ("setup", "Configuração guiada do bot em 1 clique", "⚡"),
+        ("logs", "[Admin] Configura canais de auditoria de logs", "📋"),
+        ("setup", "[Admin] Configuração guiada do bot em 1 clique", "⚡"),
     ],
     "economy": [
-        ("saldo", "Verifica seu saldo atual", "💳"),
-        ("daily", "Resgata sua recompensa diária", "📅"),
-        ("trabalhar", "Trabalhe para ganhar moedas", "💼"),
-        ("missoes", "Suas missões do dia e da semana, que valem moedas e XP", "🎯"),
-        ("pagar", "Transfira moedas para outro membro", "💸"),
-        ("loja", "Abre a loja de itens do servidor", "🛒"),
-        ("inventario", "Veja os itens que você comprou", "🎒"),
+        ("saldo", "[Todos] Verifica seu saldo atual", "💳"),
+        ("daily", "[Todos] Resgata sua recompensa diária", "📅"),
+        ("trabalhar", "[Todos] Trabalhe para ganhar moedas", "💼"),
+        ("missoes", "[Todos] Suas missões do dia e da semana, que valem moedas e XP", "🎯"),
+        ("pagar", "[Todos] Transfira moedas para outro membro", "💸"),
+        ("loja", "[Todos] Abre a loja de itens do servidor", "🛒"),
+        ("inventario", "[Todos] Veja os itens que você comprou", "🎒"),
     ],
     "util": [
-        ("ajuda", "Abre a central de ajuda interativa", "❓"),
-        ("info bot", "Informações técnicas e status", "🤖"),
-        ("info usuario", "Informações detalhadas de um usuário", "👤"),
-        ("info servidor", "Informações do servidor atual", "🏰"),
-        ("info avatar", "Mostra o avatar em alta resolução", "🖼️"),
-        ("info emoji", "Detalhes de um emoji personalizado", "😀"),
-        ("info suporte", "Link para o servidor de suporte", "🛠️"),
-        ("info convite", "Link para convidar o bot", "➕"),
-        ("info votar", "Ajude o bot votando nas plataformas", "❤️"),
-        ("afk", "Define o seu status como ausente", "💤"),
-        ("bug", "Reporta um bug diretamente à equipe", "🐛"),
-        ("testar-entrada", "[Admin] Simula mensagem de boas-vindas", "🧪"),
+        ("ajuda", "[Todos] Abre a central de ajuda interativa", "❓"),
+        ("info bot", "[Todos] Informações técnicas e status", "🤖"),
+        ("info usuario", "[Todos] Informações detalhadas de um usuário", "👤"),
+        ("info servidor", "[Todos] Informações do servidor atual", "🏰"),
+        ("info avatar", "[Todos] Mostra o avatar em alta resolução", "🖼️"),
+        ("info emoji", "[Todos] Detalhes de um emoji personalizado", "😀"),
+        ("info votar", "[Todos] Ajude o bot votando nas plataformas", "❤️"),
+        ("afk", "[Todos] Define o seu status como ausente", "💤"),
+        ("bug", "[Todos] Reporta um bug diretamente à equipe", "🐛"),
+        ("testar-entrada", "[Dev] Simula mensagem de boas-vindas", "🧪"),
     ],
     "fun": [
-        ("sorteio criar", "[Admin] Sorteio com botão, prazo e nível mínimo", "🎉"),
-        ("sorteio encerrar", "[Admin] Encerra um sorteio agora", "🏁"),
-        ("sorteio refazer", "[Admin] Sorteia novos ganhadores", "🔁"),
-        ("aura", "Mede a aura de hoje", "✨"),
-        ("mog", "Duelo de aura contra alguém", "🗿"),
-        ("medidor", "Sigma, rizz, gado, NPC e mais", "📏"),
-        ("ship", "Compatibilidade entre duas pessoas", "💗"),
-        ("f", "Aperte F para prestar respeito", "🫡"),
-        ("interagir", "Abrace, cutuque ou pague um café", "🤗"),
-        ("sorte", "Bola 8, dado, moeda ou escolher", "🎲"),
-        ("jogo quiz", "Pergunta de conhecimentos gerais (dá XP)", "🧠"),
-        ("jogo forca", "Jogo da forca no chat (dá XP)", "🪢"),
-        ("jogo adivinhar", "Adivinhe o número de 1 a 100 (dá XP)", "🔢"),
+        ("sorteio criar", "[Admin] Sorteio com prévia, regras e chance extra por cargo", "🎉"),
+        ("sorteio gerenciar", "[Admin] Encerra, cancela, muda o prazo ou sorteia de novo", "🔁"),
+        ("aura", "[Todos] Mede a aura de hoje", "✨"),
+        ("mog", "[Todos] Duelo de aura contra alguém", "🗿"),
+        ("medidor", "[Todos] Sigma, rizz, gado, NPC e mais", "📏"),
+        ("ship", "[Todos] Compatibilidade entre duas pessoas", "💗"),
+        ("f", "[Todos] Aperte F para prestar respeito", "🫡"),
+        ("interagir", "[Todos] Abrace, cutuque ou pague um café", "🤗"),
+        ("sorte", "[Todos] Bola 8, dado, moeda ou escolher", "🎲"),
+        ("jogo quiz", "[Todos] Pergunta de conhecimentos gerais (dá XP)", "🧠"),
+        ("jogo forca", "[Todos] Jogo da forca no chat (dá XP)", "🪢"),
+        ("jogo adivinhar", "[Todos] Adivinhe o número de 1 a 100 (dá XP)", "🔢"),
     ],
     "prem": [
-        ("premium status", "Verifica o estado da assinatura", "📊"),
-        ("premium comprar", "Gera o pagamento para ativar o Premium", "💳"),
-        ("niveis multiplicador", "Multiplicador global de XP", "🌟"),
-        ("niveis voz", "Ganho de XP por tempo em call", "🎙️"),
-        ("boost cargo", "Multiplicador de XP por cargo", "🛡️"),
-        ("boost canal", "Multiplicador de XP por canal", "📝"),
-        ("boost remover-cargo", "Remove o boost de cargo", "🗑️"),
-        ("boost remover-canal", "Remove o boost de canal", "🗑️"),
-        ("perfil cor", "Define a cor em HEX do card", "🎨"),
-        ("perfil fonte", "Altera a fonte tipográfica do card", "✍️"),
-        ("perfil moldura", "Escolhe a moldura especial do avatar", "🖼️"),
-        ("perfil opacidade", "Ajusta a transparência do fundo", "🌫️"),
-        ("perfil plano-de-fundo", "Define imagem ou URL de fundo", "🌄"),
+        ("premium status", "[Todos] Verifica o estado da assinatura", "📊"),
+        ("premium comprar", "[Admin] Gera o pagamento para ativar o Premium", "💳"),
+        ("niveis multiplicador", "[Admin · Premium] Multiplicador global de XP", "🌟"),
+        ("niveis voz", "[Admin · Premium] Ganho de XP por tempo em call", "🎙️"),
+        ("boost cargo", "[Admin · Premium] Multiplicador de XP por cargo (0 remove)", "🛡️"),
+        ("boost canal", "[Admin · Premium] Multiplicador de XP por canal (0 remove)", "📝"),
     ],
 }
 
@@ -172,10 +144,10 @@ PAIS: dict[str, str] = {
     "premium": "Gerencie o Premium do servidor (ativar, renovar, estado).",
     "boost": "Aplique multiplicadores de XP personalizados por cargo ou canal.",
     "listanegra": "Bloqueie a obtenção de XP em cargos e canais específicos.",
-    "travas": "Bloqueie ou libere comandos por canal e por cargo (blacklist/whitelist).",
     "xp": "Gerencie o nível e o XP dos membros manualmente.",
     "niveis": "Configure como o servidor ganha XP e como o level up aparece.",
-    "config": "Veja ou volte ao padrão todas as configurações do servidor.",
+    "config": "Recursos extras: temporada, prestígio, represa e destaques.",
+    "sorteio": "Crie sorteios com regras, chance extra por cargo e prévia, e gerencie os abertos.",
     "info": "Consulte informações detalhadas e links úteis.",
 }
 
@@ -247,17 +219,12 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/perfil rank", "desc": "Gera seu card de rank."}],
         "notas": "Se você tem **Premium**, o card usa suas cores, fonte e fundo personalizados automaticamente.",
     },
-    "perfil resetar": {
-        "resumo": "Volta o visual do seu card para o padrão.",
-        "explicacao": "Mostra uma prévia do card com cor, fundo, opacidade, fonte e moldura padrão. Só muda se você clicar em **Salvar**. Bio e insígnias continuam iguais.",
+    "perfil editar": {
+        "resumo": "Muda bio, insígnias e o visual do seu card.",
+        "explicacao": "Abre um menu com bio, insígnias, cor, fonte, fundo, opacidade e moldura, além dos links para editar pelo site. Mudanças no visual mostram uma prévia e só valem depois de clicar em **Salvar**.",
         "args": [],
-        "exemplos": [{"cmd": "/perfil resetar", "desc": "Mostra a prévia do card padrão para confirmar."}],
-    },
-    "perfil site": {
-        "resumo": "Links para editar o perfil pelo site.",
-        "explicacao": "Abre o editor do card deste servidor (com prévia ao vivo) e o editor do perfil global, a sua página pública com links, URL personalizada e efeitos.",
-        "args": [],
-        "exemplos": [{"cmd": "/perfil site", "desc": "Recebe os links dos editores."}],
+        "exemplos": [{"cmd": "/perfil editar", "desc": "Abre o menu de edição."}],
+        "notas": "Cor, fonte, fundo, opacidade e moldura são de quem comprou o Premium do servidor.",
     },
     "xp importar": {
         "resumo": "[Admin] Traz os níveis de outro bot para o Poin.",
@@ -295,15 +262,20 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/config destaques canal:#destaques minimo:5", "desc": "Liga com 5 estrelas."}],
     },
     "sorteio criar": {
-        "resumo": "[Admin] Cria um sorteio no canal atual.",
-        "explicacao": "As pessoas entram pelo botão e o Poin escolhe os ganhadores no fim do prazo. Use `/sorteio encerrar` para terminar antes e `/sorteio refazer` para sortear de novo.",
+        "resumo": "[Admin] Cria um sorteio, com prévia antes de publicar.",
+        "explicacao": "Informe o prêmio e a duração. Aparece uma prévia só para você, onde dá para escolher o canal, os cargos que podem participar, cargos com mais chance, descrição, imagem, nível mínimo, XP da semana e dias no servidor. Se não precisar de nada disso, é só publicar.",
         "args": [
             {"nome": "premio", "tipo": "Texto", "obrigatorio": True, "desc": "O que será sorteado."},
             {"nome": "duracao", "tipo": "Texto", "obrigatorio": True, "desc": "Ex.: 30m, 2h, 1d 12h."},
             {"nome": "ganhadores", "tipo": "Número", "obrigatorio": False, "desc": "Padrão 1, até 20."},
-            {"nome": "nivel_minimo", "tipo": "Número", "obrigatorio": False, "desc": "Nível para participar."},
         ],
-        "exemplos": [{"cmd": "/sorteio criar premio:Nitro duracao:2d nivel_minimo:10", "desc": "Sorteio de 2 dias para nível 10+."}],
+        "exemplos": [{"cmd": "/sorteio criar premio:Nitro duracao:2d", "desc": "Abre a prévia de um sorteio de 2 dias."}],
+    },
+    "sorteio gerenciar": {
+        "resumo": "[Admin] Cuida dos sorteios abertos e encerrados.",
+        "explicacao": "Escolha um sorteio no menu para encerrar agora, mudar o prazo, ver os participantes ou cancelar. Nos encerrados, dá para sortear de novo sem repetir quem já ganhou.",
+        "args": [],
+        "exemplos": [{"cmd": "/sorteio gerenciar", "desc": "Abre a lista de sorteios."}],
     },
     "missoes": {
         "resumo": "Mostra as suas missões do dia e da semana.",
@@ -375,15 +347,15 @@ DETALHES: dict[str, dict] = {
         "notas": "Requer ser **Admin** ou **PoinMod**.",
     },
     "travas": {
-        "resumo": "[Admin] Bloqueia comandos em canais específicos.",
-        "explicacao": "Controla onde cada comando do bot pode ou não ser usado. Tem um **painel visual** com menu de canais, botões pra adicionar/remover bloqueios e confirmação pra operações destrutivas.",
-        "args": [],
+        "resumo": "[Admin] Bloqueia ou libera comandos por canal e por cargo.",
+        "explicacao": "Abre um painel. Escolha um canal ou cargo, clique em **Adicionar** e escreva os comandos. Em blacklist, os listados ficam bloqueados; em whitelist, só os listados funcionam. Use `diversao` para todos os comandos de diversão e `*` para tudo.",
+        "args": [
+            {"nome": "canal", "tipo": "Canal", "obrigatorio": False, "desc": "Abre direto as travas do canal."},
+            {"nome": "cargo", "tipo": "Cargo", "obrigatorio": False, "desc": "Abre direto as travas do cargo."},
+        ],
         "exemplos": [
-            {"cmd": "/travas painel", "desc": "Abre o painel visual de bloqueios."},
-            {"cmd": "/travas adicionar canal:#geral comando:banir", "desc": "Bloqueia `/banir` no canal."},
-            {"cmd": "/travas adicionar canal:#só-leitura comando:*", "desc": "Bloqueia TUDO."},
-            {"cmd": "/travas cargo adicionar cargo:@Membro comando:diversao", "desc": "Bloqueia a diversão para o cargo."},
-            {"cmd": "/travas cargo modo cargo:@VIP modo:whitelist", "desc": "Cargo passa a usar só os comandos liberados (e eles valem até em canais travados)."},
+            {"cmd": "/travas", "desc": "Abre o painel com todas as travas."},
+            {"cmd": "/travas canal:#geral", "desc": "Abre as travas do canal."},
         ],
     },
     "ajuda": {
@@ -412,7 +384,7 @@ DETALHES: dict[str, dict] = {
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mede a sua."},
         ],
         "exemplos": [{"cmd": "/aura @Amigo", "desc": "Mede a aura de alguém."}],
-        "notas": "Para desligar a diversão em um canal: `/travas adicionar` com o comando `diversao`.",
+        "notas": "Para desligar a diversão em um canal: `/travas`, escolha o canal e adicione `diversao`.",
     },
     "afk": {
         "resumo": "Marca você como ausente.",
@@ -536,13 +508,13 @@ class HelpCog(commands.Cog):
         c = comp.container(accent=info["cor"])
         c.add_item(comp.text(
             f"## {info['emoji']} Categoria: {info['nome']}\n"
-            f"*{info['desc']}* · **{total_cmd}** comandos disponíveis."
+            f"-# {total_cmd} comandos. Detalhes de um deles: `/ajuda comando`"
         ))
         c.add_item(comp.separator())
 
         if lista:
             formatados = [
-                f"{emoji} **`/{nome}`**\n> └ {desc}"
+                f"{emoji} **/{nome}** · {desc}"
                 for nome, desc, emoji in lista
             ]
             c.add_item(comp.text(_truncate("\n".join(formatados))))
@@ -554,46 +526,21 @@ class HelpCog(commands.Cog):
                 "Ative o nível Premium no seu servidor executando `/premium comprar`."
             ))
 
-        c.add_item(comp.separator())
-        c.add_item(comp.text(
-            "-# Utilize /ajuda `comando` para saber mais a respeito"
-        ))
         return c
 
     def _container_inicio(self, interaction: discord.Interaction) -> ui.Container:
         total = _cached_count(self.bot)
-        qtd_categorias = len([k for k in CATEGORIAS if k != "inicio"])
 
         c = comp.container(accent=embeds.CLEAN)
+        secoes = "\n".join(
+            f"{info['emoji']} **{info['nome']}** · {info['desc']} ({len(COMANDOS.get(key, []))})"
+            for key, info in CATEGORIAS.items() if key != "inicio"
+        )
         c.add_item(comp.text(
-            f"## 🦦 Central de Ajuda do Poin\n"
-            f"Olá, **{interaction.user.display_name}**! Bem-vindo(a) ao painel de ajuda.\n"
-            f"Utilize o seletor abaixo para explorar as minhas categorias.\n\n"
-            f"📊 **Estatísticas:** `{total}` comandos ativos "
-            f"distribuídos por `{qtd_categorias}` categorias."
+            f"## 🦦 Ajuda do Poin\nSão **{total}** comandos. Escolha uma categoria no menu abaixo.\n\n{secoes}"
         ))
-        c.add_item(comp.separator())
-
-        resumo_cats = []
-        for key, info in CATEGORIAS.items():
-            if key == "inicio":
-                continue
-            qtd = len(COMANDOS.get(key, []))
-            resumo_cats.append(f"{info['emoji']} **{info['nome']}** (`{qtd} cmds`)")
-
-        c.add_item(comp.text("**📂 Seções Disponíveis**\n" + " • ".join(resumo_cats)))
-        c.add_item(comp.separator())
         c.add_item(comp.text(
-            "💡 **Dicas úteis de navegação:**\n"
-            "• Pode consultar os detalhes completos de qualquer comando "
-            "escrevendo `/ajuda [nome_do_comando]`.\n"
-            "• Precisa de assistência técnica dedicada? Acesse o nosso "
-            "**Servidor de Suporte** através dos botões abaixo."
-        ))
-
-        c.add_item(comp.separator())
-        c.add_item(comp.text(
-            "-# Utilize /ajuda `comando` para saber mais a respeito"
+            "-# `[Todos]` qualquer pessoa · `[Mod]` moderação · `[Staff]` staff do tribunal · `[Admin]` admin ou PoinMod · `[Premium]` servidor Premium"
         ))
         return c
 
@@ -659,7 +606,7 @@ class HelpCog(commands.Cog):
 
     @app_commands.command(
         name="ajuda",
-        description="Abre a central de ajuda interativa do Poin.",
+        description="[Todos] Abre a central de ajuda interativa do Poin.",
     )
     @app_commands.describe(
         comando="Consulte os detalhes pormenorizados de um comando específico",

@@ -8,7 +8,7 @@ São um extra do Poin, então ficam propositalmente leves:
 - texto digitado pelo usuário nunca vira menção nem link na resposta do bot, e
   passa pelo filtro de palavras do AutoMod (senão serviria para driblá-lo).
 
-Para desligar tudo em um canal: `/travas adicionar comando:diversao`.
+Para desligar tudo em um canal: `/travas com:diversao`.
 """
 from __future__ import annotations
 
@@ -256,7 +256,7 @@ class FunCog(commands.Cog):
         self.bot = bot
 
     # ── Memes ───────────────────────────────────────────────
-    @app_commands.command(name="aura", description="Mede a sua aura de hoje (ou a de alguém).")
+    @app_commands.command(name="aura", description="[Todos] Mede a sua aura de hoje (ou a de alguém).")
     @app_commands.guild_only()
     @app_commands.describe(membro="De quem medir a aura (padrão: você)")
     @_cooldown()
@@ -275,7 +275,7 @@ class FunCog(commands.Cog):
             allowed_mentions=_SEM_PING,
         )
 
-    @app_commands.command(name="mog", description="Duelo de aura: quem está mogando quem hoje?")
+    @app_commands.command(name="mog", description="[Todos] Duelo de aura: quem está mogando quem hoje?")
     @app_commands.guild_only()
     @app_commands.describe(membro="Quem você quer desafiar")
     @_cooldown()
@@ -300,7 +300,7 @@ class FunCog(commands.Cog):
             allowed_mentions=_SEM_PING,
         )
 
-    @app_commands.command(name="medidor", description="Quão sigma, gado ou NPC alguém está hoje?")
+    @app_commands.command(name="medidor", description="[Todos] Quão sigma, gado ou NPC alguém está hoje?")
     @app_commands.guild_only()
     @app_commands.describe(tipo="O que medir", membro="Quem medir (padrão: você)")
     @app_commands.choices(tipo=[
@@ -323,7 +323,7 @@ class FunCog(commands.Cog):
             allowed_mentions=_SEM_PING,
         )
 
-    @app_commands.command(name="ship", description="Calcula a compatibilidade entre duas pessoas.")
+    @app_commands.command(name="ship", description="[Todos] Calcula a compatibilidade entre duas pessoas.")
     @app_commands.guild_only()
     @app_commands.describe(pessoa="Primeira pessoa", outra="Segunda pessoa (padrão: você)")
     @_cooldown()
@@ -355,7 +355,7 @@ class FunCog(commands.Cog):
             allowed_mentions=_SEM_PING,
         )
 
-    @app_commands.command(name="f", description="Aperte F para prestar respeito.")
+    @app_commands.command(name="f", description="[Todos] Aperte F para prestar respeito.")
     @app_commands.guild_only()
     @app_commands.describe(motivo="Pelo que (ou por quem) prestar respeito")
     @_cooldown()
@@ -370,7 +370,7 @@ class FunCog(commands.Cog):
         await interaction.response.send_message(view=view, allowed_mentions=_SEM_PING)
 
     # ── Interações ──────────────────────────────────────────
-    @app_commands.command(name="interagir", description="Abrace, cutuque ou pague um café para alguém.")
+    @app_commands.command(name="interagir", description="[Todos] Abrace, cutuque ou pague um café para alguém.")
     @app_commands.guild_only()
     @app_commands.describe(acao="O que você quer fazer", membro="Com quem")
     @app_commands.choices(acao=[
@@ -406,7 +406,7 @@ class FunCog(commands.Cog):
         )
 
     # ── Sorteios ────────────────────────────────────────────
-    @app_commands.command(name="sorte", description="Deixe o Poin decidir por você.")
+    @app_commands.command(name="sorte", description="[Todos] Deixe o Poin decidir por você.")
     @app_commands.guild_only()
     @app_commands.describe(
         jogo="Bola 8, dado, moeda ou escolher",

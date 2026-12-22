@@ -174,7 +174,7 @@ class MiniGames(commands.Cog):
     jogo = app_commands.Group(name="jogo", description="Mini-games que dão XP", guild_only=True)
 
     # ─── Quiz ───
-    @jogo.command(name="quiz", description="Responda uma pergunta de conhecimentos gerais.")
+    @jogo.command(name="quiz", description="[Todos] Responda uma pergunta de conhecimentos gerais.")
     @app_commands.checks.cooldown(1, 30.0)
     async def quiz(self, interaction: discord.Interaction):
         pergunta, certa, erradas = random.choice(PERGUNTAS)
@@ -198,7 +198,7 @@ class MiniGames(commands.Cog):
             await interaction.followup.send(embed=embeds.error(f"Errou! A resposta era **{certa}**.", title="🧠 Quiz"))
 
     # ─── Forca ───
-    @jogo.command(name="forca", description="Jogo da forca: digite letras no chat.")
+    @jogo.command(name="forca", description="[Todos] Jogo da forca: digite letras no chat.")
     @app_commands.checks.cooldown(1, 60.0)
     async def forca(self, interaction: discord.Interaction):
         if self._ocupado(interaction):
@@ -248,7 +248,7 @@ class MiniGames(commands.Cog):
             self._jogando.discard(chave)
 
     # ─── Adivinhação ───
-    @jogo.command(name="adivinhar", description="Adivinhe o número de 1 a 100 em 7 tentativas.")
+    @jogo.command(name="adivinhar", description="[Todos] Adivinhe o número de 1 a 100 em 7 tentativas.")
     @app_commands.checks.cooldown(1, 60.0)
     async def adivinhar(self, interaction: discord.Interaction):
         if self._ocupado(interaction):

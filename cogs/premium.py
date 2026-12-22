@@ -381,7 +381,7 @@ class PremiumCommands(commands.Cog):
 
     @group.command(
         name="status",
-        description="Verifica o status premium do servidor.",
+        description="[Todos] Verifica o status premium do servidor.",
     )
     async def status(self, interaction: discord.Interaction):
         if not interaction.guild:

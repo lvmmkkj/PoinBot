@@ -40,7 +40,7 @@ class Represa(commands.Cog):
         self.bot = bot
         self.db = bot.db
 
-    @app_commands.command(name="represa", description="A represa que o servidor inteiro constrói junto na semana.")
+    @app_commands.command(name="represa", description="[Todos] A represa que o servidor inteiro constrói junto na semana.")
     @app_commands.guild_only()
     @app_commands.checks.cooldown(1, 10.0)
     async def represa(self, interaction: discord.Interaction):

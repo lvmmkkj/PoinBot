@@ -140,7 +140,7 @@ class MassActions(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="massa", description="Aplica uma ação em vários membros de uma vez.")
+    @app_commands.command(name="massa", description="[Mod] Aplica uma ação em vários membros de uma vez.")
     @app_commands.guild_only()
     @app_commands.describe(
         acao="O que fazer com os membros",

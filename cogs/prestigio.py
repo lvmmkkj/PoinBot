@@ -59,7 +59,7 @@ class Prestigio(commands.Cog):
         )
         return novo if res.data else None
 
-    @app_commands.command(name="prestigio", description="Recomece do nível 0 em troca de um emblema permanente.")
+    @app_commands.command(name="prestigio", description="[Todos] Recomece do nível 0 em troca de um emblema permanente.")
     @app_commands.guild_only()
     async def prestigio(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)

@@ -53,7 +53,7 @@ _RESPOSTAS = {
     "suporte": f"Aqui está o convite do **servidor de suporte**: {DISCORD_INVITE}",
     "convite": f"Para me adicionar ao seu servidor, use [este link]({BOT_INVITE}). ➕",
     "premium": f"O **Premium** é ativado por servidor: use `/premium comprar` lá ou veja em {WEBSITE_URL}/premium 💎",
-    "votar": "Para votar em mim, use `/info votar`. Obrigado pela força! ❤️",
+    "votar": "Para votar em mim, use `/info votar` no servidor. Obrigado pela força! ❤️",
     "site": f"Painel e documentação: {WEBSITE_URL} 🌐",
     "xp": "XP, níveis e perfil são por servidor: use `/perfil rank` ou `/ranking` no servidor. 📊",
     "ajuda": "Posso receber sugestões e bugs ou te passar os links. Para a lista de comandos, use `/ajuda`.",

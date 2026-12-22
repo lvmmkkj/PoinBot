@@ -438,19 +438,14 @@ class TribunalPanelCog(commands.Cog):
             linhas_motivos.append(f"• **{r['label']}** — `{acao_txt}` · **{r['votes']}** voto(s)")
 
         emb = discord.Embed(
-            title="⚖️ Configuração do Tribunal",
-            description="Gerencie o status, fórum, cargos, prazo e motivos de denúncia sem precisar do site.",
+            title="⚖️ Tribunal",
+            description="\n".join([
+                f"{'🟢 Ligado' if cfg['enabled'] else '🔴 Desligado'} · fórum {forum_str} · prazo de **{cfg.get('vote_hours', 24)}h**",
+                f"**Votam:** {staff_str[:1000]}",
+                f"**Superiores:** {sup_str[:1000]}",
+                f"\n**Motivos**\n{chr(10).join(linhas_motivos)[:1800] or 'Nenhum'}",
+            ]),
             color=embeds.SUCCESS if cfg["enabled"] else embeds.NEUTRAL,
-        )
-        emb.add_field(name="Status", value="🟢 Ativado" if cfg["enabled"] else "🔴 Desativado", inline=True)
-        emb.add_field(name="Fórum", value=forum_str, inline=True)
-        emb.add_field(name="Prazo", value=f"`{cfg.get('vote_hours', 24)}h`", inline=True)
-        emb.add_field(name="Cargos Staff", value=staff_str[:1024], inline=False)
-        emb.add_field(name="Cargos Superiores", value=sup_str[:1024], inline=False)
-        emb.add_field(
-            name="Motivos Configurados",
-            value="\n".join(linhas_motivos)[:1024] or "`Nenhum`",
-            inline=False,
         )
         emb.set_footer(text="Poin · Tribunal")
         return emb

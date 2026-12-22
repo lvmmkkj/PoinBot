@@ -17,7 +17,7 @@ from shared.travas import (
     avaliar, normalizar_cmds, regras_cargos, poinmod_role_id,
 )
 from utils.checks import is_admin_or_poinmod, is_poinmod
-from utils import embeds, components as comp
+from utils import embeds
 
 logger = logging.getLogger(__name__)
 
@@ -290,37 +290,28 @@ class PainelPrincipal(_PainelBase):
         regras = regras_cargos(settings)
         ignore = settings.get("cmd_block_ignore_admins", True)
 
-        emb = embeds.base(
-            "🚫 Central de Travas",
-            "Bloqueie ou libere comandos por **canal** e por **cargo**.\n"
-            "-# Cargo com whitelist libera os comandos listados até em canais travados.",
-            color=embeds.PRIMARY,
-        )
-        emb.add_field(
-            name="📊 Resumo",
-            value=f"• Canais: **{len(blocked) + len(wl)}**\n• Cargos: **{len(regras)}**",
-            inline=True,
-        )
-        emb.add_field(
-            name="🛡️ Admins / PoinMod",
-            value="`Ignoram as travas`" if ignore else "`Sujeitos às travas`",
-            inline=True,
-        )
+        def resumo(linhas: List[str]) -> str:
+            return "\n".join(linhas[:8]) + (f"\n…e mais {len(linhas) - 8}" if len(linhas) > 8 else "")
 
-        linhas = []
-        for cid, lista in list(blocked.items())[:5]:
-            linhas.append(f"• <#{cid}> — Blacklist" + (" total (`*`)" if "*" in lista else f" (`{len(lista)}`)"))
-        for cid, lista in list(wl.items())[:5]:
-            linhas.append(f"• <#{cid}> — Whitelist (`{len(lista)}`)")
-        emb.add_field(name="📢 Canais", value="\n".join(linhas) or "Nenhum.", inline=False)
-
-        linhas = []
-        for rid, r in list(regras.items())[:8]:
+        canais = [f"🚫 <#{cid}> · " + ("tudo" if "*" in lista else f"{len(lista)} bloqueado(s)") for cid, lista in blocked.items()]
+        canais += [f"✅ <#{cid}> · só {len(lista)} liberado(s)" for cid, lista in wl.items()]
+        cargos = []
+        for rid, r in regras.items():
             role = self.guild.get_role(int(rid))
             nome = "@everyone" if role and role.is_default() else (role.mention if role else f"`{rid}`")
-            extra = " total (`*`)" if "*" in r["commands"] else f" (`{len(r['commands'])}`)"
-            linhas.append(f"• {nome} — {r['mode'].title()}{extra}")
-        emb.add_field(name="🎭 Cargos", value="\n".join(linhas) or "Nenhum.", inline=False)
+            qtd = len(r["commands"])
+            if r["mode"] == "whitelist":
+                cargos.append(f"✅ {nome} · só {qtd} liberado(s)")
+            else:
+                cargos.append(f"🚫 {nome} · " + ("tudo" if "*" in r["commands"] else f"{qtd} bloqueado(s)"))
+        partes = [f"-# Admins e PoinMod {'ignoram as travas' if ignore else 'também seguem as travas'}."]
+        if canais:
+            partes.append(f"**Canais**\n{resumo(canais)}")
+        if cargos:
+            partes.append(f"**Cargos**\n{resumo(cargos)}")
+        if not canais and not cargos:
+            partes.append("Nenhuma trava ainda. Escolha um canal ou cargo abaixo.")
+        emb = embeds.base("🚫 Travas de comandos", "\n\n".join(partes), color=embeds.PRIMARY)
         emb.set_footer(text="Poin · Travas", icon_url=self.guild.icon.url if self.guild.icon else None)
         return emb
 
@@ -405,17 +396,10 @@ class PainelAlvo(_PainelBase):
 # ═══════════════════════════════════════════════════════════
 # Cog principal
 # ═══════════════════════════════════════════════════════════
-_MODO_CHOICES = [
-    app_commands.Choice(name="🚫 Blacklist (bloqueia os listados)", value="blacklist"),
-    app_commands.Choice(name="✅ Whitelist (só os listados)", value="whitelist"),
-]
-
-
 class CommandBlockCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self.db = bot.db
-        self._nomes_cache: Optional[List[str]] = None
 
     async def cog_load(self) -> None:
         global _ORIGINAL_TREE_CHECK
@@ -535,222 +519,30 @@ class CommandBlockCog(commands.Cog):
             pass
         return False
 
-    # ─── helpers dos comandos ───
-    def _nomes_comandos(self) -> List[str]:
-        if self._nomes_cache is None:
-            nomes = {"diversao", "*"}
-            for c in self.bot.tree.walk_commands():
-                if c.root_parent is None and c.name in RESERVED_COMMANDS:
-                    continue
-                if c.qualified_name.split()[0] in RESERVED_COMMANDS:
-                    continue
-                nomes.add(c.qualified_name)
-            self._nomes_cache = sorted(nomes)
-        return self._nomes_cache
-
-    async def _auto_comando(self, interaction: discord.Interaction, atual: str) -> List[app_commands.Choice[str]]:
-        partes = atual.split(",")
-        prefixo = ",".join(p.strip() for p in partes[:-1])
-        ultimo = partes[-1].strip().lower().lstrip("/")
-        out = []
-        for n in self._nomes_comandos():
-            if ultimo in n:
-                valor = f"{prefixo}, {n}" if prefixo else n
-                out.append(app_commands.Choice(name=valor[:100], value=valor[:100]))
-            if len(out) >= 25:
-                break
-        return out
-
-    async def _adicionar(self, interaction: discord.Interaction, alvo: Alvo, comando: str) -> None:
-        gid = str(alvo.guild.id)
-        settings = await self.db.get_guild_settings(gid, use_cache=False)
-        mode, atual = alvo.estado(settings)
-        novos, invalidos = normalizar_cmds(comando.split(","), permitir_asterisco=mode == "blacklist")
-        adicionados = [c for c in novos if c not in atual]
-        if not adicionados:
-            msg = "Nada novo para adicionar."
-            if invalidos:
-                msg += f"\n❌ Inválidos/reservados: {', '.join(f'`{c}`' for c in invalidos)}"
-            return await interaction.response.send_message(embed=embeds.error(msg), ephemeral=True)
-        await self.db.upsert_guild_settings(gid, alvo.payload(settings, mode, atual + adicionados))
-        verbo = "bloqueado(s)" if mode == "blacklist" else "permitido(s)"
-        chips = ", ".join(f"`/{c}`" for c in adicionados)
-        msg = f"{chips} {verbo} para {alvo.mention} (modo **{mode}**)."
-        if invalidos:
-            msg += f"\n❌ Ignorados: {', '.join(f'`{c}`' for c in invalidos)}"
-        await interaction.response.send_message(embed=embeds.success(msg), ephemeral=True)
-
-    async def _remover(self, interaction: discord.Interaction, alvo: Alvo, comando: str) -> None:
-        gid = str(alvo.guild.id)
-        settings = await self.db.get_guild_settings(gid, use_cache=False)
-        mode, atual = alvo.estado(settings)
-        alvos = {" ".join(c.strip().lower().lstrip("/").split()) for c in comando.split(",")}
-        removidos = [c for c in atual if c in alvos]
-        if not removidos:
-            return await interaction.response.send_message(
-                embed=embeds.error(f"Nenhum desses comandos está na lista de {alvo.mention}."), ephemeral=True,
-            )
-        await self.db.upsert_guild_settings(gid, alvo.payload(settings, mode, [c for c in atual if c not in alvos]))
-        await interaction.response.send_message(
-            embed=embeds.success(f"{', '.join(f'`/{c}`' for c in removidos)} removido(s) de {alvo.mention}."),
-            ephemeral=True,
-        )
-
-    async def _modo(self, interaction: discord.Interaction, alvo: Alvo, modo: app_commands.Choice[str]) -> None:
-        settings = await self.db.get_guild_settings(str(alvo.guild.id), use_cache=False)
-        atual, lista = alvo.estado(settings)
-        if atual == modo.value and alvo.configurado(settings):
-            return await interaction.response.send_message(embed=embeds.info(f"{alvo.mention} já está em **{modo.value}**."), ephemeral=True)
-        await interaction.response.send_message(
-            embed=_confirmar_modo_embed(alvo, modo.value, len(lista)),
-            view=ConfirmModeChangeView(self, interaction.user.id, alvo, modo.value), ephemeral=True,
-        )
-
-    async def _limpar(self, interaction: discord.Interaction, alvo: Alvo) -> None:
-        gid = str(alvo.guild.id)
-        settings = await self.db.get_guild_settings(gid, use_cache=False)
-        if not alvo.configurado(settings):
-            return await interaction.response.send_message(embed=embeds.error(f"{alvo.mention} não tem travas."), ephemeral=True)
-        await self.db.upsert_guild_settings(gid, alvo.payload_limpar(settings))
-        await interaction.response.send_message(embed=embeds.success(f"Travas removidas de {alvo.mention}."), ephemeral=True)
-
-    async def _checar_cargo(self, interaction: discord.Interaction, cargo: discord.Role) -> bool:
-        if (erro := _erro_cargo(interaction.user, cargo)):
-            await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
-            return False
-        return True
-
     # ═══ /travas ═══
-    group = app_commands.Group(
+    @app_commands.command(
         name=CMD_GROUP_NAME,
-        description=locale_str("Bloqueio de comandos por canal e por cargo", en="Command locks per channel and role"),
-        guild_only=True,
+        description=locale_str("[Admin] Bloqueia ou libera comandos por canal e por cargo.", en="[Admin] Locks or allows commands per channel and role."),
     )
-    cargo_group = app_commands.Group(
-        name="cargo", parent=group,
-        description=locale_str("Travas por cargo", en="Per-role locks"),
-    )
-
-    @group.command(name="painel", description=locale_str("[Admin] Abre o painel visual.", en="[Admin] Opens the visual panel."))
-    @app_commands.check(is_admin_or_poinmod)
-    async def painel(self, interaction: discord.Interaction) -> None:
-        view = PainelPrincipal(self, interaction.user.id, interaction.guild)
-        await interaction.response.send_message(embed=await view.build_embed(), view=view, ephemeral=True)
-
-    @group.command(name="adicionar", description=locale_str("[Admin] Adiciona comandos à lista do canal.", en="[Admin] Adds commands to the channel's list."))
+    @app_commands.guild_only()
     @app_commands.describe(
-        canal=locale_str("Canal alvo", en="Target channel"),
-        comando=locale_str("Comando(s) separados por vírgula, 'diversao' ou *", en="Command(s), comma separated, or *"),
+        canal=locale_str("Abre direto as travas deste canal", en="Opens this channel's locks"),
+        cargo=locale_str("Abre direto as travas deste cargo", en="Opens this role's locks"),
     )
     @app_commands.check(is_admin_or_poinmod)
-    async def adicionar(self, interaction: discord.Interaction, canal: CanalTrava, comando: str) -> None:
-        await self._adicionar(interaction, Alvo(canal), comando)
-
-    @group.command(name="remover", description=locale_str("[Admin] Remove comandos da lista do canal.", en="[Admin] Removes commands from the channel's list."))
-    @app_commands.describe(canal=locale_str("Canal alvo", en="Target channel"), comando=locale_str("Comando(s)", en="Command(s)"))
-    @app_commands.check(is_admin_or_poinmod)
-    async def remover(self, interaction: discord.Interaction, canal: CanalTrava, comando: str) -> None:
-        await self._remover(interaction, Alvo(canal), comando)
-
-    @group.command(name="modo", description=locale_str("[Admin] Alterna blacklist/whitelist num canal.", en="[Admin] Toggles blacklist/whitelist on a channel."))
-    @app_commands.describe(canal=locale_str("Canal alvo", en="Target channel"), modo=locale_str("Modo", en="Mode"))
-    @app_commands.choices(modo=_MODO_CHOICES)
-    @app_commands.check(is_admin_or_poinmod)
-    async def modo(self, interaction: discord.Interaction, canal: CanalTrava, modo: app_commands.Choice[str]) -> None:
-        await self._modo(interaction, Alvo(canal), modo)
-
-    @group.command(name="limpar", description=locale_str("[Admin] Remove TODAS as travas de um canal.", en="[Admin] Removes ALL locks from a channel."))
-    @app_commands.describe(canal=locale_str("Canal a ser limpo", en="Channel to clean"))
-    @app_commands.check(is_admin_or_poinmod)
-    async def limpar(self, interaction: discord.Interaction, canal: CanalTrava) -> None:
-        await self._limpar(interaction, Alvo(canal))
-
-    @cargo_group.command(name="adicionar", description=locale_str("[Admin] Adiciona comandos à lista do cargo.", en="[Admin] Adds commands to the role's list."))
-    @app_commands.describe(
-        cargo=locale_str("Cargo alvo", en="Target role"),
-        comando=locale_str("Comando(s) separados por vírgula, 'diversao' ou *", en="Command(s), comma separated, or *"),
-    )
-    @app_commands.check(is_admin_or_poinmod)
-    async def cargo_adicionar(self, interaction: discord.Interaction, cargo: discord.Role, comando: str) -> None:
-        if await self._checar_cargo(interaction, cargo):
-            await self._adicionar(interaction, Alvo(cargo), comando)
-
-    @cargo_group.command(name="remover", description=locale_str("[Admin] Remove comandos da lista do cargo.", en="[Admin] Removes commands from the role's list."))
-    @app_commands.describe(cargo=locale_str("Cargo alvo", en="Target role"), comando=locale_str("Comando(s)", en="Command(s)"))
-    @app_commands.check(is_admin_or_poinmod)
-    async def cargo_remover(self, interaction: discord.Interaction, cargo: discord.Role, comando: str) -> None:
-        if await self._checar_cargo(interaction, cargo):
-            await self._remover(interaction, Alvo(cargo), comando)
-
-    @cargo_group.command(name="modo", description=locale_str("[Admin] Blacklist ou whitelist para um cargo.", en="[Admin] Blacklist or whitelist for a role."))
-    @app_commands.describe(cargo=locale_str("Cargo alvo", en="Target role"), modo=locale_str("Modo", en="Mode"))
-    @app_commands.choices(modo=_MODO_CHOICES)
-    @app_commands.check(is_admin_or_poinmod)
-    async def cargo_modo(self, interaction: discord.Interaction, cargo: discord.Role, modo: app_commands.Choice[str]) -> None:
-        if await self._checar_cargo(interaction, cargo):
-            await self._modo(interaction, Alvo(cargo), modo)
-
-    @cargo_group.command(name="limpar", description=locale_str("[Admin] Remove TODAS as travas de um cargo.", en="[Admin] Removes ALL locks from a role."))
-    @app_commands.describe(cargo=locale_str("Cargo alvo", en="Target role"))
-    @app_commands.check(is_admin_or_poinmod)
-    async def cargo_limpar(self, interaction: discord.Interaction, cargo: discord.Role) -> None:
-        if await self._checar_cargo(interaction, cargo):
-            await self._limpar(interaction, Alvo(cargo))
-
-    @adicionar.autocomplete("comando")
-    @remover.autocomplete("comando")
-    @cargo_adicionar.autocomplete("comando")
-    @cargo_remover.autocomplete("comando")
-    async def _ac(self, interaction: discord.Interaction, atual: str):
-        return await self._auto_comando(interaction, atual)
-
-    @group.command(name="listar", description=locale_str("[Admin] Lista as travas.", en="[Admin] Lists locks."))
-    @app_commands.check(is_admin_or_poinmod)
-    async def listar(self, interaction: discord.Interaction) -> None:
-        guild = interaction.guild
-        settings = await self._limpar_fantasmas(guild)
-        blocked = settings.get("blocked_commands") or {}
-        wl = settings.get("whitelisted_channels") or {}
-        regras = regras_cargos(settings)
-        if not blocked and not wl and not regras:
-            return await interaction.response.send_message(embed=embeds.info("Nenhuma trava configurada."), ephemeral=True)
-
-        c = comp.container(accent=embeds.PRIMARY)
-        c.add_item(comp.text("## 📋 Travas do Servidor"))
-        bypass = settings.get("cmd_block_ignore_admins", True)
-        c.add_item(comp.text(f"-# Admins/PoinMod: {'ignoram as travas' if bypass else 'sujeitos às travas'}"))
-        linhas = []
-        for cid, lista in sorted(blocked.items()):
-            linhas.append(f"**<#{cid}>** — `blacklist`\n> {_desc_lista('blacklist', lista, 'canal')}")
-        for cid, lista in sorted(wl.items()):
-            linhas.append(f"**<#{cid}>** — `whitelist`\n> {_desc_lista('whitelist', lista, 'canal')}")
-        if linhas:
-            c.add_item(comp.separator())
-            c.add_item(comp.text("### 📢 Canais\n" + "\n".join(linhas)[:3500]))
-        linhas = []
-        for rid, r in regras.items():
-            role = guild.get_role(int(rid))
-            nome = "@everyone" if role and role.is_default() else (role.mention if role else f"`{rid}`")
-            linhas.append(f"**{nome}** — `{r['mode']}`\n> {_desc_lista(r['mode'], r['commands'], 'cargo')}")
-        if linhas:
-            c.add_item(comp.separator())
-            c.add_item(comp.text("### 🎭 Cargos\n" + "\n".join(linhas)[:3500]))
-        view = ui.LayoutView(timeout=None)
-        view.add_item(c)
-        await interaction.response.send_message(view=view, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-
-    @group.command(name="ignorar-admins", description=locale_str("[Admin] Alterna se Admins/PoinMod ignoram as travas.", en="[Admin] Toggles admin bypass."))
-    async def ignorar_admins(self, interaction: discord.Interaction) -> None:
-        if not _eh_admin(interaction.user):
-            return await interaction.response.send_message(
-                embed=embeds.error("Só administradores podem mudar isso."), ephemeral=True,
-            )
-        gid = str(interaction.guild.id)
-        settings = await self.db.get_guild_settings(gid, use_cache=False)
-        novo = not settings.get("cmd_block_ignore_admins", True)
-        await self.db.upsert_guild_settings(gid, {"cmd_block_ignore_admins": novo})
-        state = "ignoram as travas" if novo else "estão sujeitos às travas"
-        await interaction.response.send_message(embed=embeds.success(f"Administradores e PoinMods agora **{state}**."), ephemeral=True)
+    async def travas(
+        self, interaction: discord.Interaction,
+        canal: Optional[CanalTrava] = None, cargo: Optional[discord.Role] = None,
+    ) -> None:
+        if cargo and (erro := _erro_cargo(interaction.user, cargo)):
+            return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
+        if alvo := cargo or canal:
+            view = PainelAlvo(self, interaction.user.id, Alvo(alvo))
+            embed = await view.preparar()
+        else:
+            view = PainelPrincipal(self, interaction.user.id, interaction.guild)
+            embed = await view.build_embed()
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     async def cog_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
         original = getattr(error, "original", error)

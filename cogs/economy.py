@@ -62,7 +62,7 @@ class EconomyCog(commands.Cog):
     # ═══════════════════════════════════════════════════════
     # Comandos
     # ═══════════════════════════════════════════════════════
-    @app_commands.command(name="saldo", description="Verifica o seu saldo (ou o de outro membro).")
+    @app_commands.command(name="saldo", description="[Todos] Verifica o seu saldo (ou o de outro membro).")
     @app_commands.guild_only()
     @app_commands.describe(membro="Membro para consultar (padrão: você)")
     async def saldo(self, interaction: discord.Interaction, membro: discord.Member | None = None):
@@ -105,7 +105,7 @@ class EconomyCog(commands.Cog):
                 embed=embeds.error(ERRO_GENERICO), ephemeral=True,
             )
 
-    @app_commands.command(name="daily", description="Resgatar sua recompensa diária.")
+    @app_commands.command(name="daily", description="[Todos] Resgatar sua recompensa diária.")
     @app_commands.guild_only()
     async def daily(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -167,7 +167,7 @@ class EconomyCog(commands.Cog):
                 embed=embeds.error(ERRO_GENERICO), ephemeral=True,
             )
 
-    @app_commands.command(name="trabalhar", description="Trabalhe para ganhar moedas.")
+    @app_commands.command(name="trabalhar", description="[Todos] Trabalhe para ganhar moedas.")
     @app_commands.guild_only()
     async def trabalhar(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -219,7 +219,7 @@ class EconomyCog(commands.Cog):
                 embed=embeds.error(ERRO_GENERICO), ephemeral=True,
             )
 
-    @app_commands.command(name="pagar", description="Transfira moedas para outro membro.")
+    @app_commands.command(name="pagar", description="[Todos] Transfira moedas para outro membro.")
     @app_commands.guild_only()
     @app_commands.describe(membro="Quem vai receber", valor="Quantidade de moedas (mínimo 2)")
     @app_commands.checks.cooldown(3, 15.0)

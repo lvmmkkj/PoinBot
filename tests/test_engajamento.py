@@ -1,11 +1,14 @@
 """Rodar na raiz: python -m unittest tests.test_engajamento"""
 import json
+import re
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
+from discord.ext import commands
 
 from cogs import destaques, missoes, prestigio, sorteios
 from cogs.commands.leaderboard import LeaderboardCog
@@ -72,8 +75,36 @@ class Sorteio(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorteios.ler_duracao("1d 12h"), timedelta(hours=36))
         for ruim in ("", "0m", "abc", "2x", "99999d", "10"):
             self.assertIsNone(sorteios.ler_duracao(ruim), ruim)
-        self.assertEqual(sorted(sorteios.sortear(["1", "2", "3"], 5, {"2"})), ["1", "3"])
-        self.assertEqual(sorteios.sortear([], 1), [])
+        self.assertEqual(sorted(sorteios.sortear({"1": 1, "2": 1, "3": 5}, 5, {"2"})), ["1", "3"])
+        self.assertEqual(sorteios.sortear({}, 1), [])
+        vitorias = sum(sorteios.sortear({"1": 1, "2": 9}, 1) == ["2"] for _ in range(3000))
+        self.assertTrue(2550 < vitorias < 2850, vitorias)  # 9 em 10
+
+    def test_regras_para_entrar(self):
+        ontem = datetime.now(timezone.utc) - timedelta(days=1)
+        ana = NS(roles=[NS(id=7)], joined_at=ontem)
+        base = {"min_level": 0}
+        self.assertIsNone(sorteios.impedimento(base, ana, {}))  # sorteio antigo, sem opções
+        for opcoes, dados, barra in (
+            ({"cargos": ["7", "8"]}, {}, False), ({"cargos": ["8"]}, {}, True),
+            ({"xp_semana": 50}, {"weekly_exp": 50}, False), ({"xp_semana": 50}, {}, True),
+            ({"dias": 1}, {}, False), ({"dias": 2}, {}, True),
+        ):
+            self.assertEqual(bool(sorteios.impedimento({**base, "options": opcoes}, ana, dados)), barra, opcoes)
+
+    async def test_paineis_cabem_no_discord(self):
+        cog, _, _ = self.cog()
+        s = {"id": 1, "guild_id": "2", "channel_id": "3", "message_id": "4", "host_id": "5", "prize": "P" * 200, "winners": 1,
+             "min_level": 3, "ends_at": "2026-01-01T00:00:00+00:00", "winner_ids": [], "ended": False,
+             "options": {"descricao": "d" * 1000, "cargos": ["7"], "bonus_cargos": ["8"], "xp_semana": 1, "dias": 1, "imagem": "https://x/a.png"}}
+        r = sorteios.Rascunho(cog, s, "2h", NS(mention="#a"))
+        self.assertLess(len(r.embed()), 4000)
+        self.assertEqual(len(r.to_components()), 4)
+        for modal in (sorteios.ModalRegras(r), sorteios.ModalTextos(r), sorteios.ModalPrazo(r), sorteios.ModalRefazer(r)):
+            self.assertLessEqual(len(modal.to_dict()["components"]), 5)
+        rotulos = lambda ended: [b.label for b in sorteios.Gerenciar(cog, [s], {**s, "ended": ended}).children if hasattr(b, "label")]
+        self.assertEqual(rotulos(True), ["Sortear de novo", "Participantes"])
+        self.assertEqual(rotulos(False), ["Encerrar agora", "Mudar prazo", "Participantes", "Cancelar sorteio"])
 
     def cog(self, *respostas):
         bot, t = banco(*respostas)
@@ -82,13 +113,14 @@ class Sorteio(unittest.IsolatedAsyncioTestCase):
 
     async def test_nivel_minimo(self):
         s = {"id": 1, "ended": False, "min_level": 10, "ends_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
+        ana = NS(id=5, guild=NS(id=2), roles=[], joined_at=None)
         for dados, entra in (({"level": 9}, False), ({"level": 10}, True), ({"level": 0, "prestige": 1}, True)):
             cog, bot, t = self.cog([s], [], [])
             bot.db.get_user_level = AsyncMock(return_value=dados)
-            await cog.participar(1, NS(id=5, guild=NS(id=2)))
+            await cog.participar(1, ana)
             self.assertEqual(t.upsert.called, entra)
         cog, _, t = self.cog([{**s, "ends_at": "2020-01-01T00:00:00+00:00"}])
-        await cog.participar(1, NS(id=5, guild=NS(id=2)))
+        await cog.participar(1, ana)
         t.upsert.assert_not_called()
 
     async def test_sorteia_uma_vez_so_entre_quem_esta_no_servidor(self):
@@ -96,12 +128,39 @@ class Sorteio(unittest.IsolatedAsyncioTestCase):
              "host_id": "4", "ends_at": "2026-01-01T00:00:00+00:00"}
         cog, bot, t = self.cog([{"user_id": "7"}, {"user_id": "8"}], [s], [{"user_id": "7"}], [])
         guild = bot.get_guild.return_value
-        guild.unavailable, guild.get_member = False, lambda i: i == 7
+        guild.unavailable, guild.get_member = False, lambda i: NS(roles=[]) if i == 7 else None
         canal = guild.get_channel_or_thread.return_value = AsyncMock()
         self.assertTrue(await cog.encerrar(s))
         self.assertEqual(t.update.call_args.args[0]["winner_ids"], ["7"])
         self.assertFalse(await cog.encerrar(s))  # já encerrado por outro caminho
         canal.send.assert_awaited_once()
+
+
+class Tags(unittest.IsolatedAsyncioTestCase):
+    async def test_tag_bate_com_quem_pode_usar(self):
+        """A tag da descrição, a da /ajuda e a checagem de permissão precisam concordar."""
+        from cogs.utility.help import COMANDOS
+        bot = commands.Bot("!", intents=discord.Intents.default())
+        bot.db, bot.supabase = MagicMock(), MagicMock()
+        texto = (Path(__file__).parent.parent / "bot" / "bootstrap.py").read_text(encoding="utf-8")
+        with patch.object(sorteios.tasks.Loop, "start"):
+            for ext in re.findall(r'"(cogs\.[\w.]+)"', texto):
+                await bot.load_extension(ext)
+        ajuda = {nome: desc for itens in COMANDOS.values() for nome, desc, _ in itens}
+        nomes = set()
+        for c in bot.tree.walk_commands():
+            if not isinstance(c, discord.app_commands.Command):
+                continue
+            nomes.add(c.qualified_name)
+            tag = re.match(r"\[(Todos|Mod|Staff|Admin|Admin · Premium|Dev)\] ", c.description)
+            self.assertIsNotNone(tag, c.qualified_name)
+            admin = any(k.__name__ == "is_admin_or_poinmod" for k in c.checks)
+            self.assertEqual(tag[1].startswith("Admin"), admin, c.qualified_name)
+            if c.default_permissions and c.root_parent is None:
+                self.assertEqual(tag[1], "Mod", c.qualified_name)
+            if not c.qualified_name.startswith("dev "):
+                self.assertTrue(ajuda[c.qualified_name].startswith(tag[0]), c.qualified_name)
+        self.assertEqual(set(ajuda) - nomes, set())
 
 
 class Destaque(unittest.IsolatedAsyncioTestCase):

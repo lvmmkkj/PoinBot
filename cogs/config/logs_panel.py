@@ -274,26 +274,12 @@ class LogsPanelCog(commands.Cog):
             cfg = await self.db.get_guild_settings(str(guild.id))
             logs = cfg.get("log_channels") or {}
         labels = _cat_labels(lang)
-        disabled = "`Desativado`"
 
-        emb = discord.Embed(
-            title="📋 Configuração de Logs",
-            description=(
-                "Configure um canal para cada tipo de evento.\n"
-                "Clique nos botões abaixo para alterar ou pesquisar um canal."
-            ),
-            color=embeds.NEUTRAL,
-        )
-
-        def _fmt(cid):
-            return disabled if not cid else f"<#{cid}>"
-
-        emb.add_field(name=labels["mod"], value=_fmt(_get_current_category_channel(logs, "mod")), inline=True)
-        emb.add_field(name=labels["messages"], value=_fmt(_get_current_category_channel(logs, "messages")), inline=True)
-        emb.add_field(name=labels["members"], value=_fmt(_get_current_category_channel(logs, "members")), inline=True)
-        emb.add_field(name=labels["server"], value=_fmt(_get_current_category_channel(logs, "server")), inline=True)
-        emb.add_field(name=labels["leveling"], value=_fmt(_get_current_category_channel(logs, "leveling")), inline=True)
-        emb.add_field(name=labels["voice"], value=_fmt(_get_current_category_channel(logs, "voice")), inline=True)
+        linhas = []
+        for cat in ("mod", "messages", "members", "server", "leveling", "voice"):
+            canal = _get_current_category_channel(logs, cat)
+            linhas.append(f"{labels[cat]}: " + (f"<#{canal}>" if canal else "desligado"))
+        emb = discord.Embed(title="📋 Logs", description="\n".join(linhas), color=embeds.NEUTRAL)
         return emb
 
     async def voltar_ao_painel(self, interaction: discord.Interaction, lang=None, aviso: str | None = None) -> None:

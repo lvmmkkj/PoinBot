@@ -40,12 +40,14 @@
         {% for cat_key, cards in grupos.items() %}
           {% for cmd in cards %}
           {% set subs_join = (cmd.subcommands | map(attribute='name') | join(' ')) | lower if cmd.subcommands else '' %}
+          {% set partes = (cmd.desc or '').split('] ', 1) %}
+          {% set tag = partes[0][1:] if partes|length == 2 and partes[0][:1] == '[' else '' %}
           <article class="cmd-card" data-category="{{ cat_key }}" data-name="{{ cmd.name|lower }}" data-desc="{{ (cmd.desc or '')|lower }}" data-subs="{{ subs_join }}">
             <button class="cmd-head" type="button" aria-expanded="false">
               <span class="cmd-emoji" aria-hidden="true">{{ cmd.emoji }}</span>
               <span class="cmd-head-info">
-                <h3 class="cmd-title">/{{ cmd.name }}</h3>
-                <p>{{ cmd.desc }}</p>
+                <h3 class="cmd-title">/{{ cmd.name }}{% if tag %} <span class="cmd-arg-type">{{ tag }}</span>{% endif %}</h3>
+                <p>{{ partes[1] if tag else cmd.desc }}</p>
               </span>
               {% if cmd.subcommands %}<span class="cmd-meta hide-sm">{{ cmd.subcommands|length }} subcomandos</span>{% endif %}
               <span class="cmd-chev" aria-hidden="true"><i data-lucide="chevron-down"></i></span>
@@ -56,8 +58,9 @@
               {% set usos = cmd.subcommands if cmd.subcommands else [cmd] %}
               {% for u in usos %}
                 <div class="cmd-use">
-                  <p class="cmd-use-desc">{{ u.explicacao or u.resumo or u.desc }}</p>
+                  <p class="cmd-use-desc">{{ u.explicacao or u.resumo or u.desc.split("] ", 1)[-1] }}</p>
                   <code class="cmd-use-syntax">{{ u.uso or ('/' ~ (u.full or u.name)) }}</code>
+                  {% if cmd.subcommands and u.desc[:1] == '[' %}<span class="cmd-arg-type">{{ u.desc[1:].split(']')[0] }}</span>{% endif %}
                   {% if u.args %}
                     <ul class="cmd-use-args">
                       {% for arg in u.args %}

@@ -193,7 +193,7 @@ class TribunalCog(commands.Cog):
             for r in cfg["reasons"] if atual in r["label"].lower()
         ][:25]
 
-    @app_commands.command(name="denunciar", description="Abre um caso no tribunal da staff.")
+    @app_commands.command(name="denunciar", description="[Staff] Abre um caso no tribunal da staff.")
     @app_commands.guild_only()
     @app_commands.describe(
         membro="Membro denunciado",
