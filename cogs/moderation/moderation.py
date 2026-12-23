@@ -137,8 +137,12 @@ class ModeracaoCog(commands.Cog):
 
     def _checar_alvo(
         self, interaction: discord.Interaction, membro: discord.Member, acao: str,
+        *, bot_age: bool = True,
     ) -> str | None:
-        """Valida hierarquia. Retorna mensagem de erro ou None se pode punir."""
+        """Valida hierarquia. Retorna mensagem de erro ou None se pode punir.
+
+        `bot_age=False`: o bot não mexe no membro, então o cargo dele não importa.
+        """
         guild = interaction.guild
         assert guild is not None
         autor = interaction.user
@@ -152,7 +156,7 @@ class ModeracaoCog(commands.Cog):
             return f"Não é possível {acao} o dono do servidor."
         if autor.id != guild.owner_id and membro.top_role >= autor.top_role:
             return "Você não pode punir alguém com cargo **maior ou igual** ao seu."
-        if membro.top_role >= guild.me.top_role:
+        if bot_age and membro.top_role >= guild.me.top_role:
             return (
                 f"Não consigo {acao} este membro: o cargo dele está **acima ou no mesmo "
                 f"nível** do meu. Mova meu cargo para cima nas configurações do servidor."
@@ -385,10 +389,9 @@ class ModeracaoCog(commands.Cog):
             return await interaction.response.send_message(
                 embed=embeds.error("Não é possível advertir bots."), ephemeral=True,
             )
-        if membro.id == interaction.user.id:
-            return await interaction.response.send_message(
-                embed=embeds.error("Você não pode advertir a si mesmo(a)."), ephemeral=True,
-            )
+        # Sem isto, um cargo baixo adverte um superior e dispara o ban do escalonamento
+        if erro := self._checar_alvo(interaction, membro, "advertir", bot_age=False):
+            return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
 
         await interaction.response.defer()
         infracao_id = await self._registrar_infracao(

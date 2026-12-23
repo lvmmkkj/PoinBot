@@ -43,6 +43,6 @@ O bônus do **/daily** agora conta os dias seguidos de daily (antes ele usava a 
 ### 🔗 Acesse agora
 - **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
 - **Adicione o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
-- **</> Comunidade yngs.dev (suporte):** [Entre no servidor](https://discord.gg/gYxQ292WGW)
+- **</> Comunidade yngs.dev (suporte):** [Entre no servidor](https://discord.gg/snGDwy79Rs)
 
 Até a próxima atualização! 🦦🤎

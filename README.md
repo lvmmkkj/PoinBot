@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://poin.yngs.dev">Site</a> ·
-  <a href="https://discord.gg/gYxQ292WGW">Servidor de suporte</a>
+  <a href="https://discord.gg/snGDwy79Rs">Servidor de suporte</a>
 </p>
 
 ---
@@ -19,4 +19,4 @@
 
 O Poin **não é open-source**. Todos os direitos reservados: não é permitido copiar, modificar, redistribuir nem hospedar este código, no todo ou em parte, sem autorização por escrito.
 
-Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte](https://discord.gg/gYxQ292WGW).
+Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte](https://discord.gg/snGDwy79Rs).

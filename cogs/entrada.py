@@ -13,7 +13,7 @@ from utils.rate_limiter import rate_limiter
 
 logger = logging.getLogger(__name__)
 
-SUPPORT_URL = "https://discord.gg/gYxQ292WGW"
+SUPPORT_URL = "https://discord.gg/snGDwy79Rs"
 OTTER_EMOJI_URL = "https://cdn.discordapp.com/emojis/1548061433521119343.png"
 
 CANAL_PRIORITARIO = (

@@ -17,7 +17,8 @@ _REGEX_CACHE: TTLCache = TTLCache(ttl=3600, max_size=1_000)
 _MISSING = object()
 _MAX_REGEX_LEN = 300
 
-_URL_RE = re.compile(r"https?://([^\s/?#<>]+)", re.IGNORECASE)
+# "\" vale como "/" no navegador: "site-ruim.com\@youtube.com" abre o site-ruim
+_URL_RE = re.compile(r"https?://([^\s/\\?#<>]+)", re.IGNORECASE)
 _INVITE_RE = re.compile(
     r"(?:discord(?:app)?\.com/invite|discord\.(?:gg|io|me|li))/[\w-]+", re.IGNORECASE,
 )
@@ -44,7 +45,8 @@ def _ids(values) -> set[str]:
 
 def _host_permitido(host: str, whitelist: list[str]) -> bool:
     """True se o domínio (ou um subdomínio dele) está na whitelist."""
-    host = host.lower().split("@")[-1].split(":")[0]
+    # tira pontuação/markdown colados no link: "(https://youtube.com)." não é outro site
+    host = host.lower().split("@")[-1].split(":")[0].rstrip(".,;!)]}*_~|`\"'")
     for w in whitelist:
         w = w.lower().removeprefix("https://").removeprefix("http://").strip("/")
         w = w.removeprefix("www.")
