@@ -1,0 +1,20 @@
+titulo: ⚡ Site do Poin mais rápido e de cara nova
+---
+Olá a todos!
+
+Demos um trato no site para ele abrir e responder melhor.
+
+### ⚡ Mais rápido
+- As imagens ficaram muito mais leves, então as páginas carregam mais rápido.
+- A página de **Ranking** não faz mais você esperar ela ser montada a cada visita.
+- O painel perdeu os efeitos pesados que faziam a tela travar.
+
+### 🎨 Página inicial
+- A aba de **Parceiros** foi arrumada: ícones certos, descrições inteiras e animação sem buracos.
+- O bloco do **Premium** agora mostra o que você leva e quanto custa.
+
+### 🛠️ Correção no /setup
+- O `@everyone` não pode mais ser escolhido como cargo de gestão.
+- Clicar duas vezes em aplicar não cria mais cargos e canais repetidos.
+
+Até a próxima! 🦦🤎
