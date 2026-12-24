@@ -7,6 +7,7 @@ import hmac
 import logging
 import os
 import re
+import threading
 import uuid
 import markdown  # type: ignore
 import bleach  # type: ignore
@@ -30,7 +31,7 @@ from flask import (
 from shared.command_utils import contar_comandos_folha, OWNER_ONLY
 from bot.docs_data import DOCS_DB
 from bot.rate_limit import _rate_limit
-from bot.rbac import require_guild_access
+from bot.rbac import list_user_guilds, require_guild_access
 from cogs.leveling.rewards import testar_anuncio
 
 logger = logging.getLogger(__name__)
@@ -595,17 +596,18 @@ def index():
         except Exception as e:
             logger.exception("[web] erro montando stats: %s", e)
 
-    latest_posts = []
-    if bot:
+    latest_posts = _posts_home_cache.get("posts")
+    if latest_posts is None and bot:
         try:
             res = bot.supabase.table("blog_posts") \
                 .select("title, slug, cover_url") \
                 .order("created_at", desc=True).limit(3).execute()
             latest_posts = res.data or []
+            _posts_home_cache.set("posts", latest_posts)
         except Exception as e:
             logger.exception("[web] erro buscando posts da home: %s", e)
 
-    return render_template("index.html", stats=stats, latest_posts=latest_posts)
+    return render_template("index.html", stats=stats, latest_posts=latest_posts or [])
 
 
 @web_bp.route("/deco/<path:filename>")
@@ -878,7 +880,9 @@ def _resolver_usuarios_ranking(bot, ids: list[int], timeout: float = 6.0) -> dic
     return resultado
 
 
-_ranking_cache = TTLCache(ttl=60, max_size=1)
+_ranking_cache: dict = {"ts": 0.0, "pagina": None}
+_ranking_lock = threading.Lock()
+_posts_home_cache = TTLCache(ttl=60, max_size=1)
 
 
 @web_bp.route("/ranking")
@@ -887,10 +891,26 @@ def ranking():
     if not bot:
         return render_template("ranking.html", top_users=[], top_servers=[], total_servers=0, total_users=0)
 
-    # Página pública e cara (mais de 10 consultas): monta no máximo uma vez por minuto
-    if pronto := _ranking_cache.get("pagina"):
-        return render_template("ranking.html", **pronto)
+    # Página pública e cara (mais de 10 consultas): só a 1ª visita espera;
+    # depois entrega a última versão e atualiza em segundo plano (no máximo 1x/min)
+    pagina = _ranking_cache["pagina"]
+    if pagina is None:
+        pagina = _montar_ranking(bot)
+    elif _time.time() - _ranking_cache["ts"] > 60 and _ranking_lock.acquire(blocking=False):
+        app = current_app._get_current_object()
 
+        def _atualizar():
+            try:
+                with app.app_context():
+                    _montar_ranking(bot)
+            finally:
+                _ranking_lock.release()
+
+        threading.Thread(target=_atualizar, daemon=True, name="ranking-refresh").start()
+    return render_template("ranking.html", **pagina)
+
+
+def _montar_ranking(bot) -> dict:
     limite = 10
     try:
         # Folga para repor quem apagou a conta
@@ -975,8 +995,8 @@ def ranking():
         total_users=total_users,
     )
     if top_users:  # falha do banco não fica presa no cache
-        _ranking_cache.set("pagina", pagina)
-    return render_template("ranking.html", **pagina)
+        _ranking_cache.update(ts=_time.time(), pagina=pagina)
+    return pagina
 
 
 _DISCLOUD_CACHE: dict = {"ts": 0.0, "apps": [], "erro": None}
@@ -1250,7 +1270,6 @@ def premium_sucesso():
 
 @web_bp.route("/meus-servidores")
 def meus_servidores():
-    from bot.auth import _get_candidatas
     user = session.get("discord_user")
     token = session.get("discord_token")
 
@@ -1260,11 +1279,8 @@ def meus_servidores():
     if not bot:
         return render_template("premium.html", erro="Bot indisponível."), 500
 
-    try:
-        candidatas = _get_candidatas(token, bot)
-    except Exception as e:
-        logger.exception("[meus-servidores] erro: %s", e)
-        return redirect("/auth/discord")
+    # Busca sempre fresco e já deixa em cache: abrir o painel em seguida não chama o Discord de novo
+    candidatas = list_user_guilds(use_cache=False)
 
     return render_template("premium_escolher_servidor.html", user=user, guilds=candidatas)
 

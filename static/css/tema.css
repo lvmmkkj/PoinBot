@@ -19,7 +19,6 @@ body {
     radial-gradient(1100px 650px at 80% -12%, rgba(240, 135, 66, .13) 0%, transparent 60%),
     radial-gradient(900px 600px at -10% 20%, rgba(251, 191, 36, .06) 0%, transparent 60%),
     var(--bg);
-  background-attachment: fixed;
 }
 ::selection { background: rgba(240, 135, 66, .35); }
 
@@ -36,12 +35,10 @@ body {
     radial-gradient(1px 1px at 6% 62%, #fff 50%, transparent 51%),
     radial-gradient(1px 1px at 44% 46%, #ffe2c4 50%, transparent 51%);
   background-size: 640px 640px;
-  animation: brilho 8s ease-in-out infinite alternate;
 }
-@keyframes brilho { from { opacity: .35; } to { opacity: .6; } }
 
 /* Navegação de vidro */
-.nav { background: rgba(14, 10, 8, .74) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.nav { background: rgba(14, 10, 8, .95) !important; border-bottom: 1px solid var(--line); }
 .nav-links a.active-nav { background: var(--primary-soft); }
 .nav-more-menu, .user-dropdown-menu { background: var(--card) !important; border: 1px solid var(--border) !important; box-shadow: var(--shadow); }
 
@@ -65,6 +62,7 @@ body {
   background: var(--primary-soft); color: #ffb37a; border: 1px solid var(--primary-border);
   padding: .3em .9em; border-radius: 999px; font-size: .86rem; font-weight: 600;
 }
+a.pill:hover { border-color: var(--primary); text-decoration: none; }
 .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #5fe3a1; box-shadow: 0 0 8px #5fe3a1; animation: pulso 2s ease-in-out infinite; }
 @keyframes pulso { 50% { opacity: .45; } }
 .eyebrow, .kicker { color: var(--primary); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: .76rem; }
@@ -110,7 +108,7 @@ body {
 .reveal.in { opacity: 1; transform: none; }
 
 /* ── Painel ─────────────────────────────────────────────── */
-.dx-side { background: rgba(21, 16, 13, .88) !important; backdrop-filter: blur(10px); }
+.dx-side { background: rgba(21, 16, 13, .96) !important; }
 .dx-link.active { background: var(--primary-soft) !important; color: var(--text) !important; box-shadow: inset 3px 0 0 var(--primary) !important; }
 .dx-link.active svg { color: var(--primary); }
 .dx-main .card, .dx-main .control-card, .dx-main .am-section, .dx-main .tb-card {
@@ -125,7 +123,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .stars { animation: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .card, .srv, .dc-window, .btn, .pill .dot { transition: none; animation: none; }
 }

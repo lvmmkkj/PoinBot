@@ -190,6 +190,9 @@ def create_flask_app(bot) -> Flask:
 
     @app.before_request
     def _ensure_csrf():
+        # Arquivos não levam cookie: Set-Cookie/Vary: Cookie impede o cache da CDN
+        if request.endpoint in ("web.static", "web.serve_fonts", "web.serve_deco"):
+            return
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(32)
 

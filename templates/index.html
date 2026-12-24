@@ -8,7 +8,7 @@
 <section class="lp-hero">
   <div class="wrap">
     <div>
-      <span class="pill"><span class="dot"></span> Online e de graça</span>
+      <a class="pill" href="/status"><span class="dot"></span> Online e de graça</a>
       <h1 class="h-display">Níveis, economia e moderação para o seu <span class="accent">servidor do Discord</span></h1>
       <p class="lead-text">
         XP por mensagem, cargos por nível, loja, AutoMod e logs são de graça. XP por voz e multiplicadores vêm no Premium.
@@ -250,32 +250,22 @@
       <p class="lead-text">Bots, projetos e comunidades que andam junto com o Poin.</p>
     </header>
   </div>
+  {% set parceiros = [
+    ('Bot', 'Red Study', 'RPG no Discord com classes, torre e chefes.', 'https://redstudy.yngs.dev', 'red-study.png'),
+    ('Projeto', 'Yin Client', 'Client de Minecraft leve e próprio.', 'https://yin.yngs.dev/', 'yin-client.svg'),
+    ('Servidor', 'Respawn-Point?', 'Comunidade parceira no Discord.', 'https://discord.gg/PgwWs6Jb6j', 'respawn-point.png'),
+  ] %}
   <div class="parc-marquee">
     <div class="parc-track">
-        <a class="parc-card" href="https://redstudy.yngs.dev" target="_blank" rel="noopener">
-          <img src="https://i.ibb.co/r2GP0Mjn/Uma30.png" alt="" width="48" height="48" loading="lazy">
-          <div><span class="parc-tipo">Bot</span><strong>Red Study</strong><p>RPG no Discord com classes, torre e chefes.</p></div>
+      {# 2 metades iguais (a animação anda 50%); cada uma com 3 voltas para cobrir telas largas sem buraco #}
+      {% for volta in range(6) %}
+        {% for tipo, nome, texto, url, img in parceiros %}
+        <a class="parc-card" href="{{ url }}" target="_blank" rel="noopener"{% if volta %} aria-hidden="true" tabindex="-1"{% endif %}>
+          <img src="{{ static_url('img/parceiros/' ~ img) }}" alt="" width="48" height="48">
+          <div><span class="parc-tipo">{{ tipo }}</span><strong>{{ nome }}</strong><p>{{ texto }}</p></div>
         </a>
-        <a class="parc-card" href="https://yin.yngs.dev/" target="_blank" rel="noopener">
-          <img src="https://yin.yngs.dev/assets/simbolo.svg" alt="" width="48" height="48" loading="lazy">
-          <div><span class="parc-tipo">Projeto</span><strong>Yin Client</strong><p>Client de Minecraft leve e próprio.</p></div>
-        </a>
-        <a class="parc-card" href="https://discord.gg/PgwWs6Jb6j" target="_blank" rel="noopener">
-          <img src="{{ static_url('img/parceiros/respawn-point.png') }}" alt="" width="48" height="48" loading="lazy">
-          <div><span class="parc-tipo">Servidor</span><strong>Respawn-Point?</strong><p>Comunidade parceira no Discord.</p></div>
-        </a>
-        <a class="parc-card" href="https://redstudy.yngs.dev" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">
-          <img src="https://i.ibb.co/r2GP0Mjn/Uma30.png" alt="" width="48" height="48" loading="lazy">
-          <div><span class="parc-tipo">Bot</span><strong>Red Study</strong><p>RPG no Discord com classes, torre e chefes.</p></div>
-        </a>
-        <a class="parc-card" href="https://yin.yngs.dev/" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">
-          <img src="https://yin.yngs.dev/assets/simbolo.svg" alt="" width="48" height="48" loading="lazy">
-          <div><span class="parc-tipo">Projeto</span><strong>Yin Client</strong><p>Client de Minecraft leve e próprio.</p></div>
-        </a>
-        <a class="parc-card" href="https://discord.gg/PgwWs6Jb6j" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">
-          <img src="{{ static_url('img/parceiros/respawn-point.png') }}" alt="" width="48" height="48" loading="lazy">
-          <div><span class="parc-tipo">Servidor</span><strong>Respawn-Point?</strong><p>Comunidade parceira no Discord.</p></div>
-        </a>
+        {% endfor %}
+      {% endfor %}
     </div>
   </div>
 </section>
@@ -283,8 +273,23 @@
 {# ─────────────── PREMIUM ─────────────── #}
 <section class="lp-section">
   <div class="wrap">
-    <h2 class="h-section">Premium</h2>
-    <p class="lead-text">XP por voz, multiplicadores e perfil completo por <strong>R$ {{ premium_price|brl }}</strong> por servidor, pagamento único. <a href="/premium">Ver o que muda</a>.</p>
+    <div class="lp-premium">
+      <div>
+        <span class="eyebrow">Premium</span>
+        <h2 class="h-section">Mais XP, mais controle, pagando uma vez só</h2>
+        <ul class="feat-list">
+          <li><i data-lucide="check-circle-2"></i> XP por tempo em call</li>
+          <li><i data-lucide="check-circle-2"></i> Multiplicadores por cargo e canal</li>
+          <li><i data-lucide="check-circle-2"></i> Perfil público e card personalizado</li>
+          <li><i data-lucide="check-circle-2"></i> Suporte prioritário</li>
+        </ul>
+      </div>
+      <div class="lp-premium-preco">
+        <strong>R$ {{ premium_price|brl }}</strong>
+        <span>por servidor · pagamento único</span>
+        <a href="/premium" class="btn btn-primary btn-lg">Ver o Premium</a>
+      </div>
+    </div>
   </div>
 </section>
 
