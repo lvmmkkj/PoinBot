@@ -290,7 +290,7 @@ class AutoMod(commands.Cog):
         if target_channel:
             try:
                 msg = await target_channel.send(
-                    f"⚠️ {member.mention}, sua mensagem "
+                    f"<:y_aviso:1585488768666705960> {member.mention}, sua mensagem "
                     f"{'foi removida' if 'delete' in actions else 'quebrou uma regra do servidor'}. "
                     f"Motivo: *{reason}*"
                 )
@@ -309,7 +309,7 @@ class AutoMod(commands.Cog):
                 translated = [action_names.get(a, a) for a in actions]
 
                 emb = discord.Embed(
-                    title="🛡️ AutoMod — Infração",
+                    title="<:y_mod:1585486258589802517> AutoMod — Infração",
                     color=discord.Color.red(),
                     timestamp=discord.utils.utcnow(),
                 )

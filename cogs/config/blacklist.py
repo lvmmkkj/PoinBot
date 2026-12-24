@@ -39,6 +39,16 @@ class BlacklistPanel(ui.View):
         super().__init__(timeout=300)
         self.cog = cog
         self.author_id = author_id
+        self.message = None
+
+    async def _atualizar(self, guild: discord.Guild):
+        """Atualiza o painel em si: a resposta original do botão é o seletor, não o painel."""
+        if self.message is None:
+            return
+        try:
+            await self.message.edit(embed=await self.cog.build_main_embed(guild), view=self)
+        except discord.HTTPException:
+            pass
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
@@ -51,7 +61,7 @@ class BlacklistPanel(ui.View):
             return False
         return True
 
-    @ui.button(label="Gerenciar Cargos", emoji="🛡️", style=discord.ButtonStyle.primary, row=0)
+    @ui.button(label="Gerenciar Cargos", emoji="<:y_mod:1585486258589802517>", style=discord.ButtonStyle.primary, row=0)
     async def btn_roles(self, interaction: discord.Interaction, button: ui.Button):
         view = ui.View(timeout=120)
         select = ui.RoleSelect(
@@ -84,30 +94,26 @@ class BlacklistPanel(ui.View):
 
             msg = []
             if adicionados:
-                msg.append(f"🚫 **Bloqueados:** {', '.join(adicionados)}")
+                msg.append(f"<:y_ban_x:1585486248389247067> **Bloqueados:** {', '.join(adicionados)}")
             if removidos:
-                msg.append(f"✅ **Desbloqueados:** {', '.join(removidos)}")
+                msg.append(f"<:y_acesso_total:1585486243397902376> **Desbloqueados:** {', '.join(removidos)}")
 
             await select_interaction.response.send_message(
                 embed=embeds.success("\n".join(msg), title="Blacklist Atualizada"),
                 ephemeral=True,
             )
 
-            new_embed = await self.cog.build_main_embed(select_interaction.guild)
-            try:
-                await interaction.edit_original_response(embed=new_embed, view=self)
-            except Exception:
-                pass
+            await self._atualizar(select_interaction.guild)
 
         select.callback = callback
         view.add_item(select)
         await interaction.response.send_message(
-            embed=embeds.info("Selecione os cargos que deseja alternar na blacklist.", title="🛡️ Cargos"),
+            embed=embeds.info("Selecione os cargos que deseja alternar na blacklist.", title="<:y_mod:1585486258589802517> Cargos"),
             view=view,
             ephemeral=True,
         )
 
-    @ui.button(label="Gerenciar Canais", emoji="📝", style=discord.ButtonStyle.primary, row=0)
+    @ui.button(label="Gerenciar Canais", emoji="<:y_editar:1585488781035708517>", style=discord.ButtonStyle.primary, row=0)
     async def btn_channels(self, interaction: discord.Interaction, button: ui.Button):
         view = ui.View(timeout=120)
         select = ui.ChannelSelect(
@@ -141,25 +147,21 @@ class BlacklistPanel(ui.View):
 
             msg = []
             if adicionados:
-                msg.append(f"🚫 **Bloqueados:** {', '.join(adicionados)}")
+                msg.append(f"<:y_ban_x:1585486248389247067> **Bloqueados:** {', '.join(adicionados)}")
             if removidos:
-                msg.append(f"✅ **Desbloqueados:** {', '.join(removidos)}")
+                msg.append(f"<:y_acesso_total:1585486243397902376> **Desbloqueados:** {', '.join(removidos)}")
 
             await select_interaction.response.send_message(
                 embed=embeds.success("\n".join(msg), title="Blacklist Atualizada"),
                 ephemeral=True,
             )
 
-            new_embed = await self.cog.build_main_embed(select_interaction.guild)
-            try:
-                await interaction.edit_original_response(embed=new_embed, view=self)
-            except Exception:
-                pass
+            await self._atualizar(select_interaction.guild)
 
         select.callback = callback
         view.add_item(select)
         await interaction.response.send_message(
-            embed=embeds.info("Selecione os canais que deseja alternar na blacklist.", title="📝 Canais"),
+            embed=embeds.info("Selecione os canais que deseja alternar na blacklist.", title="<:y_editar:1585488781035708517> Canais"),
             view=view,
             ephemeral=True,
         )
@@ -245,10 +247,10 @@ class BlacklistCog(commands.Cog):
             roles, chans = valid_roles, valid_chans
 
         emb = embeds.base(
-            title="🚫 Lista negra de XP",
+            title="<:y_ban_x:1585486248389247067> Lista negra de XP",
             description=(
-                f"🛡️ **Cargos:** {_truncate_list(roles, '<@&{}>') if roles else 'nenhum'}\n"
-                f"📝 **Canais:** {_truncate_list(chans, '<#{}>') if chans else 'nenhum'}"
+                f"<:y_mod:1585486258589802517> **Cargos:** {_truncate_list(roles, '<@&{}>') if roles else 'nenhum'}\n"
+                f"<:y_editar:1585488781035708517> **Canais:** {_truncate_list(chans, '<#{}>') if chans else 'nenhum'}"
             ),
             color=embeds.ERROR if (roles or chans) else embeds.NEUTRAL,
         )
@@ -274,6 +276,7 @@ class BlacklistCog(commands.Cog):
             emb = await self.build_main_embed(interaction.guild)
             view = BlacklistPanel(self, interaction.user.id)
             await interaction.response.send_message(embed=emb, view=view, ephemeral=True)
+            view.message = await interaction.original_response()
         except Exception as e:
             logger.error(f"Cog: Blacklist | /listanegra | {interaction.user.id}", exc_info=e)
             await interaction.response.send_message(

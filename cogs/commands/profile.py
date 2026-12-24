@@ -117,16 +117,16 @@ class BadgeSelectView(discord.ui.View):
         self.lang = lang
 
         all_badges = {
-            "Staff": discord.SelectOption(label="Staff", value="Staff", emoji="🛡️"),
+            "Staff": discord.SelectOption(label="Staff", value="Staff", emoji="<:y_mod:1585486258589802517>"),
             "Bug": discord.SelectOption(label="Bug", value="Bug", emoji="🐛"),
-            "Beta": discord.SelectOption(label="Beta", value="Beta", emoji="🧪"),
-            "Premium": discord.SelectOption(label="Premium", value="Premium", emoji="💎"),
+            "Beta": discord.SelectOption(label="Beta", value="Beta", emoji="<:y_pocao:1585488825839394957>"),
+            "Premium": discord.SelectOption(label="Premium", value="Premium", emoji="<:y_gema:1585488812648173610>"),
             "Dev": discord.SelectOption(label="Dev", value="Dev", emoji="👨‍💻"),
-            "Apoiador": discord.SelectOption(label="Apoiador", value="Apoiador", emoji="⭐"),
+            "Apoiador": discord.SelectOption(label="Apoiador", value="Apoiador", emoji="<:y_parceiro:1585486266441662474>"),
         }
         opcoes = [all_badges[b] for b in allowed if b in all_badges]
         if not opcoes:
-            opcoes = [discord.SelectOption(label="Nenhuma", value="none", emoji="❌")]
+            opcoes = [discord.SelectOption(label="Nenhuma", value="none", emoji="<:y_ban_x:1585486248389247067>")]
 
         menu = discord.ui.Select(
             placeholder="Selecione até 3 badges para exibir...",
@@ -181,7 +181,7 @@ class AvatarDecorationView(discord.ui.View):
         self.lang = lang
         self.pagina = 0
 
-        none = discord.SelectOption(label="Nenhuma Moldura", value="none", emoji="❌")
+        none = discord.SelectOption(label="Nenhuma Moldura", value="none", emoji="<:y_ban_x:1585486248389247067>")
         self.pagina_1 = [
             none,
             discord.SelectOption(label="Anjinho", value="anjinho_deco", emoji="😇"),
@@ -190,7 +190,7 @@ class AvatarDecorationView(discord.ui.View):
             discord.SelectOption(label="RGB", value="rgb_deco", emoji="🌈"),
             discord.SelectOption(label="Gato com Fome", value="gato_fome_deco", emoji="😼"),
             discord.SelectOption(label="Caveiras Azuis", value="caveiras_azul_deco", emoji="💀"),
-            discord.SelectOption(label="Caveiras Vermelhas", value="caveiras_vermelho_deco", emoji="🔥"),
+            discord.SelectOption(label="Caveiras Vermelhas", value="caveiras_vermelho_deco", emoji="<:y_fogo:1585488804310032395>"),
             discord.SelectOption(label="Vampiro", value="vampiro_deco", emoji="🧛"),
             discord.SelectOption(label="Olho Místico", value="olho_deco", emoji="👁️"),
             discord.SelectOption(label="Fantasma", value="fantasma_deco", emoji="👻"),
@@ -203,7 +203,7 @@ class AvatarDecorationView(discord.ui.View):
             none,
             discord.SelectOption(label="Dragão Rosa", value="dragao_rosa_deco", emoji="🐉"),
             discord.SelectOption(label="Nuvem", value="nuvem_deco", emoji="☁️"),
-            discord.SelectOption(label="Louros de Vitória", value="louros_deco", emoji="🏆"),
+            discord.SelectOption(label="Louros de Vitória", value="louros_deco", emoji="<:y_trofeu:1585488801344528384>"),
             discord.SelectOption(label="Rosas Brancas", value="rosas_brancas_deco", emoji="🤍"),
             discord.SelectOption(label="Rosas Pretas", value="rosas_pretas_deco", emoji="🖤"),
             discord.SelectOption(label="Outono", value="outono_deco", emoji="🍂"),
@@ -212,9 +212,9 @@ class AvatarDecorationView(discord.ui.View):
             discord.SelectOption(label="Gatinho Listrado", value="gatinho_listrado_deco", emoji="🐱"),
             discord.SelectOption(label="Gatinha de Lacinho", value="gatinha_lacinho_deco", emoji="🎀"),
             discord.SelectOption(label="Gatinho Rosa", value="gatinho_rosa_deco", emoji="🐈"),
-            discord.SelectOption(label="Corações Pixelated", value="coracoes_pixel_deco", emoji="❤️"),
+            discord.SelectOption(label="Corações Pixelated", value="coracoes_pixel_deco", emoji="<:y_apoiador:1585486245927059456>"),
             discord.SelectOption(label="Raiva", value="raiva_deco", emoji="💢"),
-            discord.SelectOption(label="Skill Issue", value="skill_issue_deco", emoji="💬"),
+            discord.SelectOption(label="Skill Issue", value="skill_issue_deco", emoji="<:y_suporte:1585486277640200262>"),
         ]
         self._montar_menu()
         btn_a = discord.ui.Button(label="Página Anterior", style=discord.ButtonStyle.secondary, row=1)
@@ -273,7 +273,7 @@ class AvatarDecorationView(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         await self.cog.enviar_previa(
             interaction, {"avatar_decoration": valor},
-            f"🎨 Moldura **{label}**." if valor else "❌ Remover a moldura.",
+            f"🎨 Moldura **{label}**." if valor else "<:y_ban_x:1585486248389247067> Remover a moldura.",
         )
 
 
@@ -308,11 +308,11 @@ class PreviaPerfilView(discord.ui.View):
         self.stop()
         await interaction.response.edit_message(embed=embed, attachments=[], view=None)
 
-    @discord.ui.button(label="Salvar", style=discord.ButtonStyle.success, emoji="✅")
+    @discord.ui.button(label="Salvar", style=discord.ButtonStyle.success, emoji="<:y_acesso_total:1585486243397902376>")
     async def salvar(self, interaction: discord.Interaction, button):
         if self.exige_premium and not await self.cog._is_premium_buyer(self.guild_id, self.user_id):
             return await self._fechar(interaction, embeds.error(
-                "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+                "<:y_gema:1585488812648173610> Este recurso é exclusivo para quem comprou o Premium para este servidor."
             ))
         try:
             perfil = await self.cog._get_profile(self.guild_id, self.user_id)
@@ -328,7 +328,7 @@ class PreviaPerfilView(discord.ui.View):
             f"{self.descricao}\n\nSalvo! Veja o resultado com `/perfil rank`."
         ))
 
-    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="✖️")
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="<:y_ban_x:1585486248389247067>")
     async def cancelar(self, interaction: discord.Interaction, button):
         await self._fechar(interaction, embeds.info("Nada foi alterado.", title="Cancelado"))
 
@@ -380,7 +380,7 @@ class BackgroundSelectView(discord.ui.View):
             for nome, url in DEFAULT_BACKGROUNDS.items()
         ]
         opcoes.append(discord.SelectOption(label="Personalizado (URL)", value="custom", emoji="🔗"))
-        opcoes.append(discord.SelectOption(label="Remover fundo", value="none", emoji="❌"))
+        opcoes.append(discord.SelectOption(label="Remover fundo", value="none", emoji="<:y_ban_x:1585486248389247067>"))
 
         menu = discord.ui.Select(placeholder="Escolha um plano de fundo...", options=opcoes)
         menu.callback = self._callback
@@ -404,7 +404,7 @@ class BackgroundSelectView(discord.ui.View):
 
         await interaction.response.defer(ephemeral=True, thinking=True)
         if escolha == "none":
-            await self.cog.enviar_previa(interaction, {"background_url": None}, "❌ Remover o plano de fundo.")
+            await self.cog.enviar_previa(interaction, {"background_url": None}, "<:y_ban_x:1585486248389247067> Remover o plano de fundo.")
         else:
             nome = next((n for n, u in DEFAULT_BACKGROUNDS.items() if u == escolha), "Fundo")
             await self.cog.enviar_previa(interaction, {"background_url": escolha}, f"🖼️ Plano de fundo **{nome}**.")
@@ -450,13 +450,13 @@ class EditarPerfilView(discord.ui.View):
     def __init__(self, cog, guild_id):
         super().__init__(timeout=600)
         self.cog = cog
-        for rotulo, emoji, destino in (("Card no site", "🖼️", guild_id), ("Página pública", "🌐", "global")):
+        for rotulo, emoji, destino in (("Card no site", "🖼️", guild_id), ("Página pública", "<:y_site:1585486273995481158>", "global")):
             self.add_item(discord.ui.Button(label=rotulo, emoji=emoji, url=f"{_BASE_URL}/meu-perfil?guild_id={destino}", row=2))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item):
         await _erro_editar(interaction, error)
 
-    @discord.ui.button(label="Bio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
+    @discord.ui.button(label="Bio", emoji="<:y_editar:1585488781035708517>", style=discord.ButtonStyle.primary, row=0)
     async def bio(self, interaction: discord.Interaction, _):
         await interaction.response.send_modal(CampoPerfilModal(
             "Sua biografia", self.cog.bio, max_length=120, style=discord.TextStyle.paragraph,
@@ -1017,8 +1017,8 @@ class ProfileCog(commands.Cog):
 
         c.add_item(comp.separator())
         c.add_item(comp.text(
-            f"🏆 Servidor **#{rank_txt}** · 🌎 Global **#{global_rank_txt}** ({global_xp_txt} XP)\n"
-            f"📅 **{weekly}** XP na semana · 🔥 **{streak}** dia(s) seguidos\n"
+            f"<:y_trofeu:1585488801344528384> Servidor **#{rank_txt}** · 🌎 Global **#{global_rank_txt}** ({global_xp_txt} XP)\n"
+            f"📅 **{weekly}** XP na semana · <:y_fogo:1585488804310032395> **{streak}** dia(s) seguidos\n"
             f"🏅 {badges_str}" + (f" · 🖼️ {deco}" if deco != "Sem moldura" else "")
         ))
 
@@ -1163,7 +1163,7 @@ class ProfileCog(commands.Cog):
         if not await self._is_premium_buyer(interaction.guild.id, interaction.user.id):
             return await interaction.followup.send(
                 embed=embeds.error(
-                    "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+                    "<:y_gema:1585488812648173610> Este recurso é exclusivo para quem comprou o Premium para este servidor."
                 ),
                 ephemeral=True,
             )
@@ -1184,7 +1184,7 @@ class ProfileCog(commands.Cog):
         if not await self._is_premium_buyer(interaction.guild.id, interaction.user.id):
             return await interaction.followup.send(
                 embed=embeds.error(
-                    "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+                    "<:y_gema:1585488812648173610> Este recurso é exclusivo para quem comprou o Premium para este servidor."
                 ),
                 ephemeral=True,
             )
@@ -1208,7 +1208,7 @@ class ProfileCog(commands.Cog):
         if not await self._is_premium_buyer(interaction.guild.id, interaction.user.id):
             return await interaction.followup.send(
                 embed=embeds.error(
-                    "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+                    "<:y_gema:1585488812648173610> Este recurso é exclusivo para quem comprou o Premium para este servidor."
                 ),
                 ephemeral=True,
             )
@@ -1229,7 +1229,7 @@ class ProfileCog(commands.Cog):
         if not await self._is_premium_buyer(interaction.guild.id, interaction.user.id):
             return await interaction.followup.send(
                 embed=embeds.error(
-                    "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+                    "<:y_gema:1585488812648173610> Este recurso é exclusivo para quem comprou o Premium para este servidor."
                 ),
                 ephemeral=True,
             )
@@ -1247,7 +1247,7 @@ class ProfileCog(commands.Cog):
         if not await self._is_premium_buyer(interaction.guild.id, interaction.user.id):
             return await interaction.followup.send(
                 embed=embeds.error(
-                    "💎 Este recurso é exclusivo para quem comprou o Premium para este servidor."
+                    "<:y_gema:1585488812648173610> Este recurso é exclusivo para quem comprou o Premium para este servidor."
                 ),
                 ephemeral=True,
             )
@@ -1284,8 +1284,8 @@ class ProfileCog(commands.Cog):
         await interaction.response.send_message(
             embed=embeds.info(
                 "Escolha o que mudar. O visual mostra uma **prévia** antes de salvar.\n"
-                "-# 💎 = para quem comprou o Premium deste servidor. A página pública é editada pelo site.",
-                title="✏️ Editar perfil",
+                "-# <:y_gema:1585488812648173610> = para quem comprou o Premium deste servidor. A página pública é editada pelo site.",
+                title="<:y_editar:1585488781035708517> Editar perfil",
             ),
             view=EditarPerfilView(self, interaction.guild.id), ephemeral=True,
         )

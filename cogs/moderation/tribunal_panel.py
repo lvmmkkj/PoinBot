@@ -311,19 +311,19 @@ class TribunalPanelView(ui.View):
         forum_btn.callback = self._set_forum
         self.add_item(forum_btn)
 
-        prazo_btn = ui.Button(label="Prazo (h)", emoji="⏳", style=discord.ButtonStyle.secondary, row=0)
+        prazo_btn = ui.Button(label="Prazo (h)", emoji="<:y_tempo:1585488774459039787>", style=discord.ButtonStyle.secondary, row=0)
         prazo_btn.callback = self._set_prazo
         self.add_item(prazo_btn)
 
-        staff_btn = ui.Button(label="Cargos Staff", emoji="🛡️", style=discord.ButtonStyle.primary, row=1)
+        staff_btn = ui.Button(label="Cargos Staff", emoji="<:y_mod:1585486258589802517>", style=discord.ButtonStyle.primary, row=1)
         staff_btn.callback = self._set_staff
         self.add_item(staff_btn)
 
-        sup_btn = ui.Button(label="Cargos Superiores", emoji="👑", style=discord.ButtonStyle.primary, row=1)
+        sup_btn = ui.Button(label="Cargos Superiores", emoji="<:y_owner:1585486263920754801>", style=discord.ButtonStyle.primary, row=1)
         sup_btn.callback = self._set_superiores
         self.add_item(sup_btn)
 
-        add_reason_btn = ui.Button(label="+ Motivo", emoji="➕", style=discord.ButtonStyle.success, row=2)
+        add_reason_btn = ui.Button(label="+ Motivo", emoji="<:y_helper:1585486256023011338>", style=discord.ButtonStyle.success, row=2)
         add_reason_btn.callback = self._add_reason
         self.add_item(add_reason_btn)
 
@@ -368,7 +368,7 @@ class TribunalPanelView(ui.View):
 
     async def _set_staff(self, interaction: discord.Interaction):
         await interaction.response.send_message(
-            embed=embeds.info("Selecione os cargos que podem abrir denúncias e votar:", title="🛡️ Cargos da Staff"),
+            embed=embeds.info("Selecione os cargos que podem abrir denúncias e votar:", title="<:y_mod:1585486258589802517> Cargos da Staff"),
             view=RolesSelectView(self.cog, "staff_role_ids", "Selecione cargos da staff...", self.origem),
             ephemeral=True,
         )
@@ -377,7 +377,7 @@ class TribunalPanelView(ui.View):
         await interaction.response.send_message(
             embed=embeds.info(
                 "Selecione os cargos superiores (podem punir direto mesmo com o tribunal ligado):",
-                title="👑 Cargos Superiores",
+                title="<:y_owner:1585486263920754801> Cargos Superiores",
             ),
             view=RolesSelectView(
                 self.cog, "superior_role_ids", "Selecione cargos superiores...", self.origem

@@ -369,7 +369,7 @@ class ModeracaoCog(commands.Cog):
             str(interaction.guild.id), str(membro.id), str(interaction.user.id), "UNTIMEOUT", motivo,
         )
         await interaction.response.send_message(view=self._card(
-            "## 🔊 Castigo Removido",
+            "## <:y_som:1585488837625520163> Castigo Removido",
             f"{membro.mention} não está mais silenciado(a).\n**Motivo:** {_fmt_reason(motivo)}",
             embeds.SUCCESS, membro.display_avatar.url,
         ))
@@ -403,9 +403,9 @@ class ModeracaoCog(commands.Cog):
                 ephemeral=True,
             )
 
-        dm_ok = await self._avisar_dm(membro, interaction.guild, "⚠️ Advertência Recebida", motivo)
+        dm_ok = await self._avisar_dm(membro, interaction.guild, "<:y_aviso:1585488768666705960> Advertência Recebida", motivo)
         await interaction.followup.send(view=self._card(
-            "## ⚠️ Advertência Aplicada",
+            "## <:y_aviso:1585488768666705960> Advertência Aplicada",
             f"**Usuário:** {membro.mention}\n"
             f"**Motivo:** {_fmt_reason(motivo)}\n"
             f"**ID:** `#{infracao_id}`\n"
@@ -449,7 +449,7 @@ class ModeracaoCog(commands.Cog):
         removida = res.data[0]
         c = comp.container(accent=embeds.SUCCESS)
         c.add_item(comp.text(
-            f"## ✅ Infração Removida\n"
+            f"## <:y_acesso_total:1585486243397902376> Infração Removida\n"
             f"`#{id_infracao}` · **{removida.get('type', '?')}** de <@{removida.get('user_id')}>\n"
             f"**Motivo original:** {_fmt_reason(removida.get('reason'))[:200]}"
         ))
@@ -504,7 +504,7 @@ class ModeracaoCog(commands.Cog):
             tamanho += len(linha) + 1
 
         emb = embeds.base(
-            f"⚠️ Advertências de {alvo.display_name} ({len(res.data)})",
+            f"<:y_aviso:1585488768666705960> Advertências de {alvo.display_name} ({len(res.data)})",
             "\n".join(linhas),
             color=embeds.WARN,
         )
@@ -595,7 +595,7 @@ class ModeracaoCog(commands.Cog):
 
         c = comp.container(accent=embeds.ERROR if bloquear else embeds.SUCCESS)
         c.add_item(comp.text(
-            "## 🔒 Canal Bloqueado\nOs membros não podem mais enviar mensagens aqui."
+            "## <:y_cadeado:1585488777357295759> Canal Bloqueado\nOs membros não podem mais enviar mensagens aqui."
             if bloquear else
             "## 🔓 Canal Desbloqueado\nOs membros podem voltar a conversar."
         ))
@@ -679,7 +679,7 @@ class ModeracaoCog(commands.Cog):
         )
         description = linhas + (f"\n*+ {total - len(res.data)} mais*" if total > len(res.data) else "")
 
-        emb = embeds.base(f"🛡️ Histórico de {staff.display_name}", description, color=embeds.ERROR)
+        emb = embeds.base(f"<:y_mod:1585486258589802517> Histórico de {staff.display_name}", description, color=embeds.ERROR)
         emb.set_footer(text=f"Total de {total} punições aplicadas.")
         await interaction.followup.send(embed=emb, ephemeral=True)
 

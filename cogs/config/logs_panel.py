@@ -25,11 +25,11 @@ _CAT_MAP: dict[str, list[str]] = {
 def _cat_labels(lang=None):
     return {
         "mod":      "🛡️ Moderação",
-        "messages": "✏️ Mensagens",
-        "members":  "👥 Membros",
+        "messages": "<:y_editar:1585488781035708517> Mensagens",
+        "members":  "<:y_usuario:1585488784206594089> Membros",
         "server":   "⚙️ Servidor",
-        "leveling": "📊 Níveis",
-        "voice":    "🔊 Voz",
+        "leveling": "<:y_grafico:1585488787985797170> Níveis",
+        "voice":    "<:y_som:1585488837625520163> Voz",
     }
 
 
@@ -123,7 +123,7 @@ class DisableCategoryButton(discord.ui.Button):
     ):
         super().__init__(
             label="Desativar categoria",
-            emoji="❌",
+            emoji="<:y_ban_x:1585486248389247067>",
             style=discord.ButtonStyle.danger,
         )
         self.tipo = tipo
@@ -244,12 +244,12 @@ class LogsPanelView(discord.ui.View):
         labels = _cat_labels(lang)
 
         categories = [
-            ("mod", "🛡️"),
-            ("messages", "✏️"),
-            ("members", "👥"),
-            ("server", "⚙️"),
-            ("leveling", "📊"),
-            ("voice", "🔊"),
+            ("mod", "<:y_mod:1585486258589802517>"),
+            ("messages", "<:y_editar:1585488781035708517>"),
+            ("members", "<:y_usuario:1585488784206594089>"),
+            ("server", "<:y_dev:1585486250889056326>"),
+            ("leveling", "<:y_grafico:1585488787985797170>"),
+            ("voice", "<:y_som:1585488837625520163>"),
         ]
         for cat_key, emoji in categories:
             clean_label = labels[cat_key].split(" ", 1)[-1]
@@ -288,7 +288,7 @@ class LogsPanelCog(commands.Cog):
         logs = cfg.get("log_channels") or {}
         emb = await self.build_embed(interaction.guild, logs=logs, lang=lang)
         if aviso:
-            emb.description = f"✅ {aviso}\n\n{emb.description}"
+            emb.description = f"<:y_acesso_total:1585486243397902376> {aviso}\n\n{emb.description}"
         await interaction.response.edit_message(embed=emb, view=LogsPanelView(interaction.guild, logs=logs, lang=lang))
 
     async def refresh_panel_message(

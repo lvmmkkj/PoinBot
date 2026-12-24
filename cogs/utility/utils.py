@@ -66,7 +66,7 @@ class UtilitiesCog(commands.Cog):
             embed=embeds.success(
                 "Obrigado por nos ajudar a melhorar o bot! "
                 "Sua mensagem foi enviada para a equipe de desenvolvimento.",
-                title="✅ Bug reportado com sucesso",
+                title="<:y_acesso_total:1585486243397902376> Bug reportado com sucesso",
             ),
             ephemeral=True,
         )
@@ -91,7 +91,7 @@ class UtilitiesCog(commands.Cog):
         if isinstance(original, app_commands.CommandOnCooldown):
             return await _avisar(embeds.warn(
                 f"Comando em cooldown. Tente em **{original.retry_after:.1f}s**.",
-                title="⏳ Calma aí",
+                title="<:y_tempo:1585488774459039787> Calma aí",
             ))
 
         await _avisar(embeds.error("Ocorreu um erro. A equipe já foi notificada."))

@@ -123,9 +123,9 @@ def _erro_cargo(member, role: discord.Role) -> Optional[str]:
 
 def _desc_lista(mode: str, lista: List[str], tipo: str) -> str:
     if mode == "whitelist" and not lista:
-        return "⚠️ Whitelist vazia — **nenhum** comando liberado" + (" para este cargo." if tipo == "cargo" else " neste canal.")
+        return "<:y_aviso:1585488768666705960> Whitelist vazia — **nenhum** comando liberado" + (" para este cargo." if tipo == "cargo" else " neste canal.")
     if "*" in lista:
-        return "🚫 **Todos os comandos bloqueados** (`*`)."
+        return "<:y_ban_x:1585486248389247067> **Todos os comandos bloqueados** (`*`)."
     if not lista:
         return "Nenhuma trava."
     chips = " ".join(f"`/{c}`" for c in lista[:20])
@@ -157,14 +157,14 @@ class AddComandoModal(ui.Modal):
         if not adicionados:
             msg = "Nenhum comando novo foi adicionado."
             if invalidos:
-                msg += f"\n❌ Inválidos/reservados: {', '.join(f'`{c}`' for c in invalidos)}"
+                msg += f"\n<:y_ban_x:1585486248389247067> Inválidos/reservados: {', '.join(f'`{c}`' for c in invalidos)}"
             return await interaction.response.send_message(embed=embeds.warn(msg, title="Nada a fazer"), ephemeral=True)
 
         await self.cog.db.upsert_guild_settings(gid, self.alvo.payload(settings, mode, atual + adicionados))
         verbo = "bloqueado(s)" if mode == "blacklist" else "permitido(s)"
-        res = f"✅ **{len(adicionados)}** comando(s) {verbo} para {self.alvo.mention}."
+        res = f"<:y_acesso_total:1585486243397902376> **{len(adicionados)}** comando(s) {verbo} para {self.alvo.mention}."
         if invalidos:
-            res += f"\n❌ Ignorados: {', '.join(f'`{c}`' for c in invalidos)}"
+            res += f"\n<:y_ban_x:1585486248389247067> Ignorados: {', '.join(f'`{c}`' for c in invalidos)}"
         # O painel é efêmero: só dá para atualizá-lo respondendo à própria interação.
         view = PainelAlvo(self.cog, interaction.user.id, self.alvo)
         await interaction.response.edit_message(embed=await view.preparar(), view=view)
@@ -182,7 +182,7 @@ class _Confirmacao(ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.author_id
 
-    @ui.button(label="Cancelar", emoji="✖️", style=discord.ButtonStyle.secondary, row=1)
+    @ui.button(label="Cancelar", emoji="<:y_ban_x:1585486248389247067>", style=discord.ButtonStyle.secondary, row=1)
     async def cancel(self, interaction: discord.Interaction, _: ui.Button) -> None:
         await interaction.response.edit_message(embed=embeds.info("Ação cancelada."), view=None)
 
@@ -192,7 +192,7 @@ class ConfirmModeChangeView(_Confirmacao):
         super().__init__(author_id)
         self.cog, self.alvo, self.novo_mode = cog, alvo, novo_mode
 
-    @ui.button(label="Sim, alterar modo", emoji="✅", style=discord.ButtonStyle.success, row=0)
+    @ui.button(label="Sim, alterar modo", emoji="<:y_acesso_total:1585486243397902376>", style=discord.ButtonStyle.success, row=0)
     async def confirm(self, interaction: discord.Interaction, _: ui.Button) -> None:
         gid = str(self.alvo.guild.id)
         settings = await self.cog.db.get_guild_settings(gid, use_cache=False)
@@ -200,7 +200,7 @@ class ConfirmModeChangeView(_Confirmacao):
         await self.cog.db.upsert_guild_settings(gid, self.alvo.payload(settings, self.novo_mode, lista))
         msg = f"{self.alvo.mention} agora está em **{self.novo_mode.title()}**."
         if self.novo_mode == "whitelist" and "*" in lista:
-            msg += "\n⚠️ O `*` foi removido (não existe em whitelist)."
+            msg += "\n<:y_aviso:1585488768666705960> O `*` foi removido (não existe em whitelist)."
         await interaction.response.edit_message(embed=embeds.success(msg), view=None)
 
 
@@ -209,7 +209,7 @@ class ConfirmLimpar(_Confirmacao):
         super().__init__(author_id)
         self.cog, self.alvo = cog, alvo
 
-    @ui.button(label="Confirmar", emoji="✅", style=discord.ButtonStyle.danger, row=0)
+    @ui.button(label="Confirmar", emoji="<:y_acesso_total:1585486243397902376>", style=discord.ButtonStyle.danger, row=0)
     async def confirm(self, interaction: discord.Interaction, _: ui.Button) -> None:
         gid = str(self.alvo.guild.id)
         settings = await self.cog.db.get_guild_settings(gid, use_cache=False)
@@ -293,17 +293,17 @@ class PainelPrincipal(_PainelBase):
         def resumo(linhas: List[str]) -> str:
             return "\n".join(linhas[:8]) + (f"\n…e mais {len(linhas) - 8}" if len(linhas) > 8 else "")
 
-        canais = [f"🚫 <#{cid}> · " + ("tudo" if "*" in lista else f"{len(lista)} bloqueado(s)") for cid, lista in blocked.items()]
-        canais += [f"✅ <#{cid}> · só {len(lista)} liberado(s)" for cid, lista in wl.items()]
+        canais = [f"<:y_ban_x:1585486248389247067> <#{cid}> · " + ("tudo" if "*" in lista else f"{len(lista)} bloqueado(s)") for cid, lista in blocked.items()]
+        canais += [f"<:y_acesso_total:1585486243397902376> <#{cid}> · só {len(lista)} liberado(s)" for cid, lista in wl.items()]
         cargos = []
         for rid, r in regras.items():
             role = self.guild.get_role(int(rid))
             nome = "@everyone" if role and role.is_default() else (role.mention if role else f"`{rid}`")
             qtd = len(r["commands"])
             if r["mode"] == "whitelist":
-                cargos.append(f"✅ {nome} · só {qtd} liberado(s)")
+                cargos.append(f"<:y_acesso_total:1585486243397902376> {nome} · só {qtd} liberado(s)")
             else:
-                cargos.append(f"🚫 {nome} · " + ("tudo" if "*" in r["commands"] else f"{qtd} bloqueado(s)"))
+                cargos.append(f"<:y_ban_x:1585486248389247067> {nome} · " + ("tudo" if "*" in r["commands"] else f"{qtd} bloqueado(s)"))
         partes = [f"-# Admins e PoinMod {'ignoram as travas' if ignore else 'também seguem as travas'}."]
         if canais:
             partes.append(f"**Canais**\n{resumo(canais)}")
@@ -311,7 +311,7 @@ class PainelPrincipal(_PainelBase):
             partes.append(f"**Cargos**\n{resumo(cargos)}")
         if not canais and not cargos:
             partes.append("Nenhuma trava ainda. Escolha um canal ou cargo abaixo.")
-        emb = embeds.base("🚫 Travas de comandos", "\n\n".join(partes), color=embeds.PRIMARY)
+        emb = embeds.base("<:y_ban_x:1585486248389247067> Travas de comandos", "\n\n".join(partes), color=embeds.PRIMARY)
         emb.set_footer(text="Poin · Travas", icon_url=self.guild.icon.url if self.guild.icon else None)
         return emb
 
@@ -331,7 +331,7 @@ class PainelAlvo(_PainelBase):
         if self.lista:
             sel = ui.Select(
                 placeholder="Selecione comandos para remover...",
-                options=[discord.SelectOption(label=f"/{c}"[:100], value=c, emoji="🚫" if c == "*" else "▪️")
+                options=[discord.SelectOption(label=f"/{c}"[:100], value=c, emoji="<:y_ban_x:1585486248389247067>" if c == "*" else "▪️")
                          for c in self.lista[:25]],
                 min_values=1, max_values=min(len(self.lista), 25), row=1,
             )
@@ -343,15 +343,15 @@ class PainelAlvo(_PainelBase):
         white = self.mode == "whitelist"
         tipo = self.alvo.tipo
         emb = embeds.base(
-            f"{'🎭 Cargo' if tipo == 'cargo' else '📢 Canal'}: {self.alvo.nome}",
+            f"{'<:y_cargo:1585488831858352309> Cargo' if tipo == 'cargo' else '<:y_novidades:1585486261278212207> Canal'}: {self.alvo.nome}",
             f"Travas de {self.alvo.mention}.",
             color=embeds.SUCCESS if white else (embeds.ERROR if self.lista else embeds.NEUTRAL),
         )
         if tipo == "cargo":
-            modo_txt = ("✅ Whitelist — o cargo só usa os listados (e eles passam por cima das travas de canal)"
-                        if white else "🚫 Blacklist — o cargo não pode usar os listados")
+            modo_txt = ("<:y_acesso_total:1585486243397902376> Whitelist — o cargo só usa os listados (e eles passam por cima das travas de canal)"
+                        if white else "<:y_ban_x:1585486248389247067> Blacklist — o cargo não pode usar os listados")
         else:
-            modo_txt = "✅ Whitelist — só os listados funcionam aqui" if white else "🚫 Blacklist — os listados não funcionam aqui"
+            modo_txt = "<:y_acesso_total:1585486243397902376> Whitelist — só os listados funcionam aqui" if white else "<:y_ban_x:1585486248389247067> Blacklist — os listados não funcionam aqui"
         emb.add_field(name="Modo", value=modo_txt, inline=False)
         titulo = ("Permitidos" if white else "Bloqueados") + f" ({len(self.lista)})"
         emb.add_field(name=titulo, value=_desc_lista(self.mode, self.lista, tipo), inline=False)
@@ -368,7 +368,7 @@ class PainelAlvo(_PainelBase):
         await interaction.response.edit_message(embed=await view.preparar(), view=view)
         await interaction.followup.send(embed=embeds.success(f"**{len(remover)}** comando(s) removido(s)."), ephemeral=True)
 
-    @ui.button(label="Adicionar", emoji="➕", style=discord.ButtonStyle.danger, row=0)
+    @ui.button(label="Adicionar", emoji="<:y_helper:1585486256023011338>", style=discord.ButtonStyle.danger, row=0)
     async def btn_add(self, interaction: discord.Interaction, _: ui.Button) -> None:
         await interaction.response.send_modal(AddComandoModal(cog=self.cog, alvo=self.alvo, mode=self.mode))
 
@@ -498,18 +498,18 @@ class CommandBlockCog(commands.Cog):
         motivo = b["motivo"]
         if motivo == "cargo_whitelist":
             emb = embeds.error(f"Seu cargo só pode usar comandos liberados, e `/{cmd}` não está entre eles.",
-                               title="🎭 Comando Não Liberado")
+                               title="<:y_cargo:1585488831858352309> Comando Não Liberado")
         elif motivo == "cargo":
             txt = "Seu cargo não pode usar comandos neste servidor." if b.get("tudo") else \
                 f"Seu cargo não pode usar o comando `/{cmd}`."
-            emb = embeds.error(txt, title="🎭 Comando Bloqueado")
+            emb = embeds.error(txt, title="<:y_cargo:1585488831858352309> Comando Bloqueado")
         elif motivo == "canal_whitelist":
             emb = embeds.error(f"Este canal só aceita comandos liberados, e `/{cmd}` não está entre eles.",
-                               title="✅ Comando Não Permitido")
+                               title="<:y_acesso_total:1585486243397902376> Comando Não Permitido")
         elif b.get("tudo"):
-            emb = embeds.error("A execução de comandos está desativada neste canal.", title="🚫 Canal Bloqueado")
+            emb = embeds.error("A execução de comandos está desativada neste canal.", title="<:y_ban_x:1585486248389247067> Canal Bloqueado")
         else:
-            emb = embeds.error(f"O comando `/{cmd}` está bloqueado neste canal.", title="🚫 Comando Bloqueado")
+            emb = embeds.error(f"O comando `/{cmd}` está bloqueado neste canal.", title="<:y_ban_x:1585486248389247067> Comando Bloqueado")
         try:
             if interaction.response.is_done():
                 await interaction.followup.send(embed=emb, ephemeral=True)

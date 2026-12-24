@@ -69,14 +69,14 @@ class EconomyCog(commands.Cog):
         alvo = membro or interaction.user
         if alvo.bot:
             return await interaction.response.send_message(
-                embed=embeds.error("Bots não têm carteira. 🦦"), ephemeral=True,
+                embed=embeds.error("Bots não têm carteira. <:y_poin:1585486269125886153>"), ephemeral=True,
             )
         await interaction.response.defer(ephemeral=True)
         try:
             carteira = await self.service.get_wallet(alvo.id, interaction.guild_id)
             bal = int(carteira.get("balance") or 0)
             cfg = await self.service.get_config(interaction.guild_id)
-            sym = cfg.get("currency_symbol", "🪙")
+            sym = cfg.get("currency_symbol", "💰")
 
             proprio = alvo.id == interaction.user.id
             titulo = "Seu Saldo" if proprio else f"Saldo de {alvo.display_name}"
@@ -85,7 +85,7 @@ class EconomyCog(commands.Cog):
 
             streak = int(carteira.get("daily_streak") or 0)
             if streak > 1:
-                texto += f"\n🔥 Sequência do daily: **{streak} dias**"
+                texto += f"\n<:y_fogo:1585488804310032395> Sequência do daily: **{streak} dias**"
             mult = multiplicador(cfg, alvo)
             if mult > 1:
                 texto += f"\n⚡ Multiplicador por cargo: **{_fmt_mult(mult)}**"
@@ -114,7 +114,7 @@ class EconomyCog(commands.Cog):
                 interaction.user.id, interaction.guild_id, "daily", interaction.user,
             )
             cfg = await self.service.get_config(interaction.guild_id)
-            sym = cfg.get("currency_symbol", "🪙")
+            sym = cfg.get("currency_symbol", "💰")
 
             if not res.get("ok"):
                 if not res.get("remaining_seconds"):
@@ -124,12 +124,12 @@ class EconomyCog(commands.Cog):
                     )
                 rem = int(res.get("remaining_seconds", 0))
                 streak = int(res.get("streak") or 0)
-                extra = f"\n🔥 Sua sequência está em **{streak} dias**. Não perca!" if streak > 1 else ""
+                extra = f"\n<:y_fogo:1585488804310032395> Sua sequência está em **{streak} dias**. Não perca!" if streak > 1 else ""
                 return await interaction.followup.send(
                     embed=embeds.warn(
-                        f"Você já pegou o seu daily.\n⏳ Volte <t:{int(discord.utils.utcnow().timestamp()) + rem}:R> "
+                        f"Você já pegou o seu daily.\n<:y_tempo:1585488774459039787> Volte <t:{int(discord.utils.utcnow().timestamp()) + rem}:R> "
                         f"(em **{_fmt_espera(rem)}**).{extra}",
-                        title="⏳ Calma aí!"
+                        title="<:y_tempo:1585488774459039787> Calma aí!"
                     ),
                     ephemeral=True
                 )
@@ -145,14 +145,14 @@ class EconomyCog(commands.Cog):
             if mult > 1:
                 texto += f"> ⚡ Multiplicador do seu cargo: **{_fmt_mult(mult)}**\n"
             if bonus > 0:
-                texto += f"> 🔥 Bônus de sequência ({streak} dias, +{int(res.get('bonus_pct') or 0)}%): +{bonus:,} {sym}\n"
+                texto += f"> <:y_fogo:1585488804310032395> Bônus de sequência ({streak} dias, +{int(res.get('bonus_pct') or 0)}%): +{bonus:,} {sym}\n"
             elif streak == 1 and int(cfg.get("daily_streak_pct") or 0) > 0:
-                texto += "> 🔥 Volte amanhã para começar uma sequência e ganhar bônus.\n"
+                texto += "> <:y_fogo:1585488804310032395> Volte amanhã para começar uma sequência e ganhar bônus.\n"
 
             texto += f"\n*Saldo atual:* **{int(res.get('new_balance', 0)):,}** {sym}"
 
             c = comp.container(accent=embeds.SUCCESS)
-            c.add_item(comp.text("## 🪙 Recompensa Diária Resgatada!"))
+            c.add_item(comp.text("## <:y_moeda:1585488807715803316> Recompensa Diária Resgatada!"))
             c.add_item(comp.section(texto, accessory=comp.thumb(interaction.user.display_avatar.url)))
 
             view = ui.LayoutView()
@@ -176,7 +176,7 @@ class EconomyCog(commands.Cog):
                 interaction.user.id, interaction.guild_id, "work", interaction.user,
             )
             cfg = await self.service.get_config(interaction.guild_id)
-            sym = cfg.get("currency_symbol", "🪙")
+            sym = cfg.get("currency_symbol", "💰")
 
             if not res.get("ok"):
                 if not res.get("remaining_seconds"):
@@ -236,7 +236,7 @@ class EconomyCog(commands.Cog):
         await interaction.response.defer()
         gid = interaction.guild.id
         cfg = await self.service.get_config(interaction.guild_id)
-        sym = cfg.get("currency_symbol", "🪙")
+        sym = cfg.get("currency_symbol", "💰")
         pct = taxa_pagamento(cfg)
 
         async with _pay_lock(gid, interaction.user.id):

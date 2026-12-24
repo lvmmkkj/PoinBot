@@ -17,7 +17,7 @@ class BotaoConquistas(discord.ui.DynamicItem[discord.ui.Button], template=r"conq
 
     def __init__(self, uid: int, label: str = "Conquistas") -> None:
         super().__init__(discord.ui.Button(
-            label=label, emoji="🏆", style=discord.ButtonStyle.secondary, custom_id=f"conq:{uid}",
+            label=label, emoji="<:y_trofeu:1585488801344528384>", style=discord.ButtonStyle.secondary, custom_id=f"conq:{uid}",
         ))
         self.uid = uid
 
@@ -98,7 +98,7 @@ class Conquistas(commands.Cog):
         try:
             await canal.send(
                 content=membro.mention,
-                embed=embeds.success(linhas, title="🏆 Conquista desbloqueada!"),
+                embed=embeds.success(linhas, title="<:y_trofeu:1585488801344528384> Conquista desbloqueada!"),
                 allowed_mentions=discord.AllowedMentions(users=[membro]),
             )
         except (discord.Forbidden, discord.HTTPException):
@@ -186,12 +186,12 @@ class Conquistas(commands.Cog):
         linhas = []
         for cid, emoji, nome, desc, campo, meta in CONQUISTAS:
             if cid in ja:
-                linhas.append(f"{emoji} **{nome}** — {desc} ✅")
+                linhas.append(f"{emoji} **{nome}** — {desc} <:y_acesso_total:1585486243397902376>")
             else:
                 atual = min(valor_campo(row, campo), meta)
-                linhas.append(f"🔒 {nome} — {desc} `{atual}/{meta}`")
+                linhas.append(f"<:y_cadeado:1585488777357295759> {nome} — {desc} `{atual}/{meta}`")
 
-        e = embeds.info("\n".join(linhas), title=f"🏆 Conquistas de {membro.display_name} — {len(ja)}/{len(CONQUISTAS)}")
+        e = embeds.info("\n".join(linhas), title=f"<:y_trofeu:1585488801344528384> Conquistas de {membro.display_name} — {len(ja)}/{len(CONQUISTAS)}")
         e.set_thumbnail(url=membro.display_avatar.url)
         return e
 

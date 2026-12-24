@@ -72,13 +72,13 @@ class OwnerSlash(commands.Cog):
         try:
             await self.bot.reload_extension(ext_name)
             await interaction.followup.send(
-                f"✅ Cog `{ext_name}` recarregado com sucesso!", ephemeral=True,
+                f"<:y_acesso_total:1585486243397902376> Cog `{ext_name}` recarregado com sucesso!", ephemeral=True,
             )
         except commands.ExtensionNotLoaded:
             try:
                 await self.bot.load_extension(ext_name)
                 await interaction.followup.send(
-                    f"✅ Cog `{ext_name}` carregado com sucesso!",
+                    f"<:y_acesso_total:1585486243397902376> Cog `{ext_name}` carregado com sucesso!",
                     ephemeral=True,
                 )
             except Exception as e:
@@ -86,7 +86,7 @@ class OwnerSlash(commands.Cog):
                     "OwnerSlash.reload_cog | load falhou ext=%s: %s", ext_name, e,
                 )
                 await interaction.followup.send(
-                    f"❌ Erro ao carregar `{ext_name}`:\n`{e}`",
+                    f"<:y_ban_x:1585486248389247067> Erro ao carregar `{ext_name}`:\n`{e}`",
                     ephemeral=True,
                 )
         except Exception as e:
@@ -94,7 +94,7 @@ class OwnerSlash(commands.Cog):
                 "OwnerSlash.reload_cog | reload falhou ext=%s: %s", ext_name, e,
             )
             await interaction.followup.send(
-                f"❌ Erro ao recarregar `{ext_name}`:\n`{e}`",
+                f"<:y_ban_x:1585486248389247067> Erro ao recarregar `{ext_name}`:\n`{e}`",
                 ephemeral=True,
             )
 
@@ -116,9 +116,9 @@ class OwnerSlash(commands.Cog):
                     "OwnerSlash.reload_all | falhou ext=%s: %s", ext_name, e,
                 )
                 falhas.append(f"`{ext_name}`: {e}")
-        res = f"✅ {sucesso} Cogs recarregados com sucesso!"
+        res = f"<:y_acesso_total:1585486243397902376> {sucesso} Cogs recarregados com sucesso!"
         if falhas:
-            res += "\n\n❌ **Falhas:**\n" + "\n".join(falhas)
+            res += "\n\n<:y_ban_x:1585486248389247067> **Falhas:**\n" + "\n".join(falhas)
         await interaction.followup.send(res, ephemeral=True)
 
     @group.command(
@@ -131,12 +131,12 @@ class OwnerSlash(commands.Cog):
         try:
             synced = await self.bot.tree.sync()
             await interaction.followup.send(
-                f"✅ {len(synced)} comandos sincronizados!", ephemeral=True,
+                f"<:y_acesso_total:1585486243397902376> {len(synced)} comandos sincronizados!", ephemeral=True,
             )
         except Exception as e:
             logger.exception("OwnerSlash.sync_tree falhou: %s", e)
             await interaction.followup.send(
-                f"❌ Ocorreu um erro: {e}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Ocorreu um erro: {e}", ephemeral=True,
             )
 
     @group.command(
@@ -151,7 +151,7 @@ class OwnerSlash(commands.Cog):
         total_members = sum((g.member_count or 0) for g in guilds)
 
         emb = discord.Embed(
-            title="🌐 Servidores",
+            title="<:y_site:1585486273995481158> Servidores",
             description=f"Total: {total_guilds} servidores | {total_members:,} membros",
             color=embeds.CLEAN,
         )
@@ -180,8 +180,8 @@ class OwnerSlash(commands.Cog):
             server_block = (
                 f"**{g.name}**\n"
                 f"┣ 🆔 `{g.id}`\n"
-                f"┣ 👑 {owner}\n"
-                f"┣ 👥 `{g.member_count or 0}` membros"
+                f"┣ <:y_owner:1585486263920754801> {owner}\n"
+                f"┣ <:y_usuario:1585488784206594089> `{g.member_count or 0}` membros"
                 f"{convite}\n"
                 f"┗ 📅 Entrou em: {joined}"
             )
@@ -196,7 +196,7 @@ class OwnerSlash(commands.Cog):
                 await interaction.followup.send(embed=emb, ephemeral=True)
                 embed_index += 1
                 emb = discord.Embed(
-                    title="🌐 Servidores (continuação)",
+                    title="<:y_site:1585486273995481158> Servidores (continuação)",
                     color=embeds.CLEAN,
                 )
                 lines = [server_block]
@@ -224,19 +224,19 @@ class OwnerSlash(commands.Cog):
     ):
         if not guild_id.isdigit():
             return await interaction.response.send_message(
-                "❌ ID do servidor inválido.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> ID do servidor inválido.", ephemeral=True,
             )
 
         if user_id and not user_id.isdigit():
             return await interaction.response.send_message(
-                "❌ ID do usuário inválido.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> ID do usuário inválido.", ephemeral=True,
             )
 
         try:
             expira = expiracao(tempo)
         except ValueError:
             return await interaction.response.send_message(
-                "❌ Duração inválida. Use permanent, 30_days, 6_months ou 1_year.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> Duração inválida. Use permanent, 30_days, 6_months ou 1_year.", ephemeral=True,
             )
 
         try:
@@ -246,9 +246,9 @@ class OwnerSlash(commands.Cog):
 
             await self.db.set_premium(guild_id, dados_premium)
 
-            msg = f"✅ Premium ativado para o servidor `{guild_id}` (Duração: {tempo})."
+            msg = f"<:y_acesso_total:1585486243397902376> Premium ativado para o servidor `{guild_id}` (Duração: {tempo})."
             if user_id:
-                msg += f"\n👤 Usuário ID: `{user_id}`"
+                msg += f"\n<:y_usuario:1585488784206594089> Usuário ID: `{user_id}`"
 
             await interaction.response.send_message(msg, ephemeral=True)
         except Exception as e:
@@ -257,7 +257,7 @@ class OwnerSlash(commands.Cog):
                 guild_id, user_id, e,
             )
             await interaction.response.send_message(
-                f"❌ Ocorreu um erro: {e}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Ocorreu um erro: {e}", ephemeral=True,
             )
 
     @group.command(
@@ -269,19 +269,19 @@ class OwnerSlash(commands.Cog):
     async def rm_premium(self, interaction, guild_id: str):
         if not guild_id.isdigit():
             return await interaction.response.send_message(
-                "❌ ID inválido.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> ID inválido.", ephemeral=True,
             )
         try:
             await self.db.remove_premium(guild_id)
             await interaction.response.send_message(
-                f"✅ Premium removido do servidor `{guild_id}`.", ephemeral=True,
+                f"<:y_acesso_total:1585486243397902376> Premium removido do servidor `{guild_id}`.", ephemeral=True,
             )
         except Exception as e:
             logger.exception(
                 "OwnerSlash.rm_premium falhou guild=%s: %s", guild_id, e,
             )
             await interaction.response.send_message(
-                f"❌ Ocorreu um erro: {e}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Ocorreu um erro: {e}", ephemeral=True,
             )
 
     @group.command(
@@ -301,7 +301,7 @@ class OwnerSlash(commands.Cog):
         nome = badge.value
         if nome not in BADGES_VALIDAS:
             return await interaction.response.send_message(
-                f"❌ Badge inválida: {nome}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Badge inválida: {nome}", ephemeral=True,
             )
 
         # ─── FIX: getattr defensivo (bot pode não ter os atributos setados) ───
@@ -323,7 +323,7 @@ class OwnerSlash(commands.Cog):
             )
             if check.data:
                 return await interaction.response.send_message(
-                    f"⚠️ O membro {membro.mention} já possui a badge {emoji} **{nome}**.",
+                    f"<:y_aviso:1585488768666705960> O membro {membro.mention} já possui a badge {emoji} **{nome}**.",
                     ephemeral=True,
                 )
             await self.db._run(
@@ -332,7 +332,7 @@ class OwnerSlash(commands.Cog):
                 }).execute(),
             )
             await interaction.response.send_message(
-                f"✅ Badge {emoji} **{nome}** concedida para {membro.mention}.",
+                f"<:y_acesso_total:1585486243397902376> Badge {emoji} **{nome}** concedida para {membro.mention}.",
                 ephemeral=True,
             )
         except Exception as e:
@@ -341,7 +341,7 @@ class OwnerSlash(commands.Cog):
                 membro.id, nome, e,
             )
             await interaction.response.send_message(
-                f"❌ Ocorreu um erro: {e}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Ocorreu um erro: {e}", ephemeral=True,
             )
 
     @group.command(
@@ -358,7 +358,7 @@ class OwnerSlash(commands.Cog):
         nome = badge.value
         if nome not in BADGES_VALIDAS:
             return await interaction.response.send_message(
-                f"❌ Badge inválida: {nome}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Badge inválida: {nome}", ephemeral=True,
             )
         try:
             res = await self.db._run(
@@ -368,11 +368,11 @@ class OwnerSlash(commands.Cog):
             )
             if not res.data:
                 return await interaction.response.send_message(
-                    f"❌ O membro {membro.mention} não possui a badge **{nome}**.",
+                    f"<:y_ban_x:1585486248389247067> O membro {membro.mention} não possui a badge **{nome}**.",
                     ephemeral=True,
                 )
             await interaction.response.send_message(
-                f"✅ Badge **{nome}** removida de {membro.mention}.", ephemeral=True,
+                f"<:y_acesso_total:1585486243397902376> Badge **{nome}** removida de {membro.mention}.", ephemeral=True,
             )
         except Exception as e:
             logger.exception(
@@ -380,7 +380,7 @@ class OwnerSlash(commands.Cog):
                 membro.id, nome, e,
             )
             await interaction.response.send_message(
-                f"❌ Ocorreu um erro: {e}", ephemeral=True,
+                f"<:y_ban_x:1585486248389247067> Ocorreu um erro: {e}", ephemeral=True,
             )
 
     @group.command(
@@ -392,7 +392,7 @@ class OwnerSlash(commands.Cog):
     async def hide_featured(self, interaction: discord.Interaction, guild_id: str):
         if not guild_id.isdigit():
             return await interaction.response.send_message(
-                "❌ ID inválido.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> ID inválido.", ephemeral=True,
             )
         try:
             await self.db._run(
@@ -400,14 +400,14 @@ class OwnerSlash(commands.Cog):
                 .upsert({"guild_id": guild_id}).execute(),
             )
             await interaction.response.send_message(
-                f"✅ Servidor `{guild_id}` **ocultado** da vitrine do site.",
+                f"<:y_acesso_total:1585486243397902376> Servidor `{guild_id}` **ocultado** da vitrine do site.",
                 ephemeral=True,
             )
         except Exception as e:
             logger.exception(
                 "OwnerSlash.hide_featured falhou guild=%s: %s", guild_id, e,
             )
-            await interaction.response.send_message(f"❌ Erro: {e}", ephemeral=True)
+            await interaction.response.send_message(f"<:y_ban_x:1585486248389247067> Erro: {e}", ephemeral=True)
 
     @group.command(
         name="feature-mostrar",
@@ -418,7 +418,7 @@ class OwnerSlash(commands.Cog):
     async def show_featured(self, interaction: discord.Interaction, guild_id: str):
         if not guild_id.isdigit():
             return await interaction.response.send_message(
-                "❌ ID inválido.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> ID inválido.", ephemeral=True,
             )
         try:
             await self.db._run(
@@ -426,14 +426,14 @@ class OwnerSlash(commands.Cog):
                 .delete().eq("guild_id", guild_id).execute(),
             )
             await interaction.response.send_message(
-                f"✅ Servidor `{guild_id}` **visível** na vitrine novamente.",
+                f"<:y_acesso_total:1585486243397902376> Servidor `{guild_id}` **visível** na vitrine novamente.",
                 ephemeral=True,
             )
         except Exception as e:
             logger.exception(
                 "OwnerSlash.show_featured falhou guild=%s: %s", guild_id, e,
             )
-            await interaction.response.send_message(f"❌ Erro: {e}", ephemeral=True)
+            await interaction.response.send_message(f"<:y_ban_x:1585486248389247067> Erro: {e}", ephemeral=True)
 
     async def cog_app_command_error(
         self, interaction: discord.Interaction, error: app_commands.AppCommandError,

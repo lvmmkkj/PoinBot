@@ -48,7 +48,7 @@ def container(*items, accent: int = _e.PRIMARY) -> ui.Container:
 
     if not applied:
         print(
-            f"[components.container] ⚠️ Não foi possível aplicar accent={accent:#08x} "
+            f"[components.container] <:y_aviso:1585488768666705960> Não foi possível aplicar accent={accent:#08x} "
             f"(discord.py {discord.__version__}). Container sairá sem cor."
         )
 

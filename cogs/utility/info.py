@@ -99,7 +99,7 @@ class InfoCog(commands.Cog):
 
         c = comp.container(accent=embeds.PRIMARY)
         c.add_item(comp.section(
-            "## 🦦 Poin\n"
+            "## <:y_poin:1585486269125886153> Poin\n"
             f"**{len(bot.guilds)}** servidores · **{_total_membros(bot)}** usuários · "
             f"**{contar_comandos_folha(bot.tree, exclude=OWNER_ONLY)}** comandos\n"
             f"-# {round(bot.latency * 1000) if bot.latency else 0} ms · no ar há {_formatar_uptime(up)} · {mem} de RAM · "
@@ -111,9 +111,9 @@ class InfoCog(commands.Cog):
             ),
         ))
         c.add_item(comp.row(
-            comp.link_button("Adicionar", BOT_INVITE, "➕"),
+            comp.link_button("Adicionar", BOT_INVITE, "<:y_helper:1585486256023011338>"),
             comp.link_button("Suporte", DISCORD_INVITE, "🛠️"),
-            comp.link_button("Site", WEBSITE_URL, "🌐"),
+            comp.link_button("Site", WEBSITE_URL, "<:y_site:1585486273995481158>"),
         ))
 
         view = ui.LayoutView()
@@ -149,12 +149,12 @@ class InfoCog(commands.Cog):
 
         c = comp.container(accent=cor)
         c.add_item(comp.section(
-            f"## 👤 Perfil de {alvo.name}\n*{alvo.mention}*",
+            f"## <:y_usuario:1585488784206594089> Perfil de {alvo.name}\n*{alvo.mention}*",
             accessory=comp.thumb(alvo.display_avatar.url),
         ))
         c.add_item(comp.separator())
 
-        linhas = [f"`{alvo.id}`" + (" · 🤖 bot" if alvo.bot else "") + (f" · apelido **{alvo.nick}**" if getattr(alvo, "nick", None) else "")]
+        linhas = [f"`{alvo.id}`" + (" · <:y_bot:1585488834827784343> bot" if alvo.bot else "") + (f" · apelido **{alvo.nick}**" if getattr(alvo, "nick", None) else "")]
         datas = f"Conta criada <t:{int(alvo.created_at.timestamp())}:R>"
         if isinstance(alvo, discord.Member) and alvo.joined_at:
             datas += f" · entrou <t:{int(alvo.joined_at.timestamp())}:R>"
@@ -166,7 +166,7 @@ class InfoCog(commands.Cog):
             dentro, necessario = xp_no_nivel(exp, nivel)
             pct = round(dentro / necessario * 100) if necessario > 0 else 0
             c.add_item(comp.text(
-                f"**📊 Nível Atual**\n"
+                f"**<:y_grafico:1585488787985797170> Nível Atual**\n"
                 f"**Nível** `{nivel}` · **XP Total** `{exp}`\n"
                 f"`{_barra_progresso(dentro, necessario)}` `{pct}%`"
             ))
@@ -209,24 +209,24 @@ class InfoCog(commands.Cog):
         c.add_item(comp.separator())
 
         c.add_item(comp.text(
-            f"**👑 Dono(a):** <@{g.owner_id}>\n"
+            f"**<:y_owner:1585486263920754801> Dono(a):** <@{g.owner_id}>\n"
             f"**🆔 ID:** `{g.id}`\n"
             f"**📅 Criado:** <t:{int(g.created_at.timestamp())}:R>"
         ))
         boost_count = g.premium_subscription_count or 0
         c.add_item(comp.text(
-            f"**👥 Membros:** `{g.member_count or '?'}`\n"
-            f"**💎 Boosts:** Nível `{g.premium_tier}` · `{boost_count}`\n"
-            f"**🔒 Segurança:** Nível `{g.verification_level.name.title()}`"
+            f"**<:y_usuario:1585488784206594089> Membros:** `{g.member_count or '?'}`\n"
+            f"**<:y_gema:1585488812648173610> Boosts:** Nível `{g.premium_tier}` · `{boost_count}`\n"
+            f"**<:y_cadeado:1585488777357295759> Segurança:** Nível `{g.verification_level.name.title()}`"
         ))
         c.add_item(comp.text(
             f"**📂 Canais:** `{len(g.text_channels)}` Texto · `{len(g.voice_channels)}` Voz\n"
-            f"**🛡️ Cargos:** `{len(g.roles)}` · **😀 Emojis:** `{len(g.emojis)}`"
+            f"**<:y_mod:1585486258589802517> Cargos:** `{len(g.roles)}` · **😀 Emojis:** `{len(g.emojis)}`"
         ))
 
         if premium:
             c.add_item(comp.separator())
-            c.add_item(comp.text("✨ **Este servidor possui o Premium Ativo!**"))
+            c.add_item(comp.text("<:y_parceiro:1585486266441662474> **Este servidor possui o Premium Ativo!**"))
 
         if g.banner:
             try:
@@ -247,7 +247,7 @@ class InfoCog(commands.Cog):
         alvo = membro or interaction.user
         av = alvo.display_avatar
         emb = embeds.info(
-            f"[📥 Clique aqui para baixar a imagem]({av.with_size(1024).url})",
+            f"[<:y_caixa:1585488828825731133> Clique aqui para baixar a imagem]({av.with_size(1024).url})",
             title=f"🖼️ Avatar de {alvo.display_name}",
         )
         emb.set_image(url=av.with_size(1024).url)
@@ -275,7 +275,7 @@ class InfoCog(commands.Cog):
             f"**Nome:** `:{nome}:`\n"
             f"**ID:** `{eid}`\n"
             f"**Animated:** {'Sim' if ext == 'gif' else 'Não'}\n\n"
-            f"[📥 Baixar Imagem]({url})",
+            f"[<:y_caixa:1585488828825731133> Baixar Imagem]({url})",
             title=f"😀 Emoji: {nome}",
         )
         emb.set_thumbnail(url=url)
@@ -289,7 +289,7 @@ class InfoCog(commands.Cog):
         emb = embeds.base(
             "🗳️ Vote no Poin!",
             "Votar nos ajuda a crescer e a ficar mais visível!\n\n"
-            "**🎁 Recompensa:** Badge **Apoiador** + **1.5x XP** por 12h.\n\n"
+            "**<:y_presente:1585488794344493178> Recompensa:** Badge **Apoiador** + **1.5x XP** por 12h.\n\n"
             f"**Top.gg (Poin):** [Clique aqui](https://top.gg/bot/{BOT_ID}/vote)\n"
             "**Top.gg (</> Comunidade yngs.dev)**: "
             "[Clique aqui](https://top.gg/discord/servers/897153813169197056/vote)\n"

@@ -146,7 +146,7 @@ class MiniGames(commands.Cog):
             result = await self.db.increment_xp(gid, uid, exp=xp, weekly_exp=xp)
         except Exception as e:
             logger.warning("[minigames] xp user=%s: %s", uid, e)
-            return "\n⚠️ Não consegui salvar o XP agora."
+            return "\n<:y_aviso:1585488768666705960> Não consegui salvar o XP agora."
         _xp_hoje.set(chave, _xp_hoje.get(chave, 0) + xp)
 
         try:
@@ -175,7 +175,7 @@ class MiniGames(commands.Cog):
                 )
             except Exception as e:
                 logger.warning("[minigames] level up: %s", e)
-        return f"\n🎁 **+{xp} XP**"
+        return f"\n<:y_presente:1585488794344493178> **+{xp} XP**"
 
     def _ocupado(self, interaction) -> bool:
         return (interaction.channel_id, interaction.user.id) in self._jogando
@@ -206,7 +206,7 @@ class MiniGames(commands.Cog):
         if view.escolha is None:
             for i in view.children:
                 i.disabled = True
-            msg = embeds.error(f"Tempo esgotado! A resposta era **{certa}**.", title="⏰ Quiz")
+            msg = embeds.error(f"Tempo esgotado! A resposta era **{certa}**.", title="<:y_tempo:1585488774459039787> Quiz")
             await interaction.edit_original_response(embed=msg, view=view)
         elif view.escolha == certa:
             extra = await self._premiar(interaction, XP_QUIZ)
@@ -230,7 +230,7 @@ class MiniGames(commands.Cog):
                 mostrada = " ".join(c.upper() if c in certas else "\\_" for c in palavra)
                 return (
                     f"{FORCA_DESENHO[len(erradas)]}\n**{mostrada}**\n\n"
-                    f"❌ Erradas: {', '.join(erradas).upper() or '—'}\n"
+                    f"<:y_ban_x:1585486248389247067> Erradas: {', '.join(erradas).upper() or '—'}\n"
                     f"Digite uma letra ou a palavra inteira no chat. `sair` para desistir.{extra}"
                 )
 
@@ -239,7 +239,7 @@ class MiniGames(commands.Cog):
             while len(erradas) < 6:
                 m = await self._esperar_msg(interaction, min(90, max(1, fim_em - time.monotonic())))
                 if m is None or m.content.strip().lower() == "sair":
-                    fim = "⏰ Tempo esgotado!" if m is None else "🏳️ Você desistiu."
+                    fim = "<:y_tempo:1585488774459039787> Tempo esgotado!" if m is None else "🏳️ Você desistiu."
                     return await interaction.followup.send(embed=embeds.error(f"{fim} A palavra era **{palavra.upper()}**.", title="🪢 Forca"))
                 tentativa = _sem_acento(m.content.strip())
                 if not tentativa.isalpha():
@@ -283,7 +283,7 @@ class MiniGames(commands.Cog):
                 while True:
                     m = await self._esperar_msg(interaction, min(60, max(1, fim_em - time.monotonic())))
                     if m is None:
-                        return await interaction.followup.send(embed=embeds.error(f"⏰ Tempo esgotado! Era **{alvo}**.", title="🔢 Adivinhação"))
+                        return await interaction.followup.send(embed=embeds.error(f"<:y_tempo:1585488774459039787> Tempo esgotado! Era **{alvo}**.", title="🔢 Adivinhação"))
                     if m.content.strip().isdecimal() and len(m.content.strip()) <= 3:
                         palpite = int(m.content.strip())
                         break

@@ -228,7 +228,7 @@ class QuickConfig(commands.Cog):
             "starboard_channel_id": str(canal.id) if canal else None, "starboard_min": minimo,
         })
         await interaction.response.send_message(embed=embeds.success(
-            f"Mensagens com **{minimo}** ⭐ ou mais vão para {canal.mention}, e o autor ganha 50 XP." if canal
+            f"Mensagens com **{minimo}** <:y_parceiro:1585486266441662474> ou mais vão para {canal.mention}, e o autor ganha 50 XP." if canal
             else "Destaques desligados.",
         ), ephemeral=True)
 

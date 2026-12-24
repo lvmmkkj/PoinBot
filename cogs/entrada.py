@@ -51,7 +51,7 @@ class JoinMessageCog(commands.Cog):
     def _view_boas_vindas(self, guild: discord.Guild) -> ui.LayoutView:
         c = comp.container(accent=embeds.PRIMARY)
         c.add_item(comp.text(
-            f"## 🦦 Obrigado por me adicionar ao **{guild.name}**!\n"
+            f"## <:y_poin:1585486269125886153> Obrigado por me adicionar ao **{guild.name}**!\n"
             f"Eu sou o **Poin**, a lontra mais fofa do Discord. "
             f"Estou muito feliz em estar aqui!"
         ))
@@ -82,7 +82,7 @@ class JoinMessageCog(commands.Cog):
     ) -> ui.LayoutView:
         c = comp.container(accent=embeds.PRIMARY)
         c.add_item(comp.text(
-            f"## 🦦 Muito obrigado por me adicionar!\n"
+            f"## <:y_poin:1585486269125886153> Muito obrigado por me adicionar!\n"
             f"Olá **{owner.name}**, eu sou o **Poin**!\n\n"
             f"Estou aqui para ajudar a cuidar do **{guild.name}**. "
             f"Para configurar tudo rapidinho, use o comando `/setup` no seu servidor.\n\n"

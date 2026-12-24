@@ -56,7 +56,7 @@ def check_admin_or_poinmod():
         rid = await _poinmod_role_id(ctx.bot, ctx.guild.id)
         if _has_admin_or_poinmod(ctx.author, rid):
             return True
-        raise commands.CheckFailure("❌ Você não tem permissão para usar este comando.")
+        raise commands.CheckFailure("<:y_ban_x:1585486248389247067> Você não tem permissão para usar este comando.")
     return commands.check(predicate)
 
 
@@ -68,7 +68,7 @@ async def is_admin_or_poinmod(interaction: discord.Interaction) -> bool:
     if _has_admin_or_poinmod(interaction.user, rid):
         return True
     raise app_commands.CheckFailure(
-        "❌ Você não tem permissão para usar este comando. Apenas Administradores ou PoinMods."
+        "<:y_ban_x:1585486248389247067> Você não tem permissão para usar este comando. Apenas Administradores ou PoinMods."
     )
 
 
@@ -127,16 +127,16 @@ async def require_premium(interaction: discord.Interaction) -> bool:
     # ─── Guard: bot pode não ter `db` se chamado antes do setup_hook ───
     db = getattr(bot, "db", None)
     if db is None:
-        raise app_commands.CheckFailure("⚠️ Bot ainda iniciando. Tente novamente em alguns segundos.")
+        raise app_commands.CheckFailure("<:y_aviso:1585488768666705960> Bot ainda iniciando. Tente novamente em alguns segundos.")
 
     try:
         is_prem = await db.is_premium(str(interaction.guild.id))
     except Exception as e:
         print(f"[checks.require_premium] erro ao checar premium: {e}")
-        raise app_commands.CheckFailure("⚠️ Não foi possível verificar o Premium. Tente novamente.")
+        raise app_commands.CheckFailure("<:y_aviso:1585488768666705960> Não foi possível verificar o Premium. Tente novamente.")
 
     if not is_prem:
-        raise app_commands.CheckFailure("💎 Este recurso requer um servidor **Premium**.")
+        raise app_commands.CheckFailure("<:y_gema:1585488812648173610> Este recurso requer um servidor **Premium**.")
     return True
 
 

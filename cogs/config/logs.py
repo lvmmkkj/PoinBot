@@ -155,15 +155,15 @@ class LoggingCog(commands.Cog):
 
         owner_str = guild.owner.mention if guild.owner else f"<@{guild.owner_id}>"
         emb = discord.Embed(
-            title="📥 Novo Servidor Adicionado",
+            title="<:y_caixa:1585488828825731133> Novo Servidor Adicionado",
             description=f"O bot foi adicionado ao servidor **{guild.name}**!",
             color=COR_CREATE,
             timestamp=datetime.now(timezone.utc),
         )
         if guild.icon:
             emb.set_thumbnail(url=guild.icon.url)
-        emb.add_field(name="👑 Dono", value=owner_str, inline=True)
-        emb.add_field(name="👥 Membros", value=f"`{guild.member_count}`", inline=True)
+        emb.add_field(name="<:y_owner:1585486263920754801> Dono", value=owner_str, inline=True)
+        emb.add_field(name="<:y_usuario:1585488784206594089> Membros", value=f"`{guild.member_count}`", inline=True)
         emb.add_field(name="🆔 ID do Servidor", value=f"`{guild.id}`", inline=True)
         emb.set_footer(text="Poin · Global Logger")
         await rate_limiter.send(channel, embed=emb)
@@ -258,12 +258,12 @@ class LoggingCog(commands.Cog):
         if not cached or not guild:
             return
         conteudo = cached["content"][:1000].replace("```", "'''")
-        emb = discord.Embed(title="🗑️ Mensagem Deletada", color=COR_DELETE)
+        emb = discord.Embed(title="<:y_lixeira:1585488771611361433> Mensagem Deletada", color=COR_DELETE)
         emb.set_author(name=cached["author_name"], icon_url=cached["avatar_url"])
-        emb.add_field(name="👤 Autor", value=cached["author_mention"], inline=True)
-        emb.add_field(name="📢 Canal", value=f"<#{payload.channel_id}>", inline=True)
+        emb.add_field(name="<:y_usuario:1585488784206594089> Autor", value=cached["author_mention"], inline=True)
+        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=f"<#{payload.channel_id}>", inline=True)
         emb.add_field(
-            name="💬 Conteúdo",
+            name="<:y_suporte:1585486277640200262> Conteúdo",
             value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registrado*",
             inline=False,
         )
@@ -294,7 +294,7 @@ class LoggingCog(commands.Cog):
             if entry and entry.user and self._exclusao_nova(entry, message.channel.id):
                 bot_id = self.bot.user.id if self.bot.user else None
                 if entry.user.id == bot_id:
-                    deletado_por = "🛡️ AutoMod (Filtro Automático)"
+                    deletado_por = "<:y_mod:1585486258589802517> AutoMod (Filtro Automático)"
                 else:
                     deletado_por = entry.user.name
             if not deletado_por:
@@ -312,12 +312,12 @@ class LoggingCog(commands.Cog):
                 anexos_lista = cached["attachments"]
 
         emb = discord.Embed(
-            title="👻 Mensagem Fantasma Deletada" if is_ghost else "🗑️ Mensagem Deletada",
+            title="👻 Mensagem Fantasma Deletada" if is_ghost else "<:y_lixeira:1585488771611361433> Mensagem Deletada",
             color=COR_GHOST if is_ghost else COR_DELETE,
         )
         emb.set_author(name=message.author.name, icon_url=message.author.display_avatar.url)
-        emb.add_field(name="👤 Autor", value=message.author.mention, inline=True)
-        emb.add_field(name="📢 Canal", value=message.channel.mention, inline=True)
+        emb.add_field(name="<:y_usuario:1585488784206594089> Autor", value=message.author.mention, inline=True)
+        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=message.channel.mention, inline=True)
 
         conteudo = (
             conteudo_original[:1000] + "..."
@@ -325,7 +325,7 @@ class LoggingCog(commands.Cog):
             else conteudo_original
         ).replace("```", "'''")
         emb.add_field(
-            name="💬 Conteúdo",
+            name="<:y_suporte:1585486277640200262> Conteúdo",
             value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registrado*",
             inline=False,
         )
@@ -337,7 +337,7 @@ class LoggingCog(commands.Cog):
             if message.mentions:
                 mencoes.append(" ".join(u.mention for u in message.mentions[:5]))
             emb.add_field(
-                name="🔔 Menções Detectadas",
+                name="<:y_novidades:1585486261278212207> Menções Detectadas",
                 value=" ".join(filter(None, mencoes)),
                 inline=False,
             )
@@ -408,11 +408,11 @@ class LoggingCog(commands.Cog):
 
         guild = before.guild
         emb = discord.Embed(
-            title="✏️ Mensagem Editada", color=COR_UPDATE, url=after.jump_url,
+            title="<:y_editar:1585488781035708517> Mensagem Editada", color=COR_UPDATE, url=after.jump_url,
         )
         emb.set_author(name=before.author.name, icon_url=before.author.display_avatar.url)
-        emb.add_field(name="👤 Autor", value=before.author.mention, inline=True)
-        emb.add_field(name="📢 Canal", value=before.channel.mention, inline=True)
+        emb.add_field(name="<:y_usuario:1585488784206594089> Autor", value=before.author.mention, inline=True)
+        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=before.channel.mention, inline=True)
 
         antes = (
             before.content[:500] + "..."
@@ -426,7 +426,7 @@ class LoggingCog(commands.Cog):
         )
 
         emb.add_field(name="📤 Antes", value=f"```\n{antes.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
-        emb.add_field(name="📥 Depois", value=f"```\n{depois.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
+        emb.add_field(name="<:y_caixa:1585488828825731133> Depois", value=f"```\n{depois.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
 
         emb.timestamp = datetime.now(timezone.utc)
         emb.set_footer(text=f"ID do Autor: {before.author.id} · Poin Message Logger")
@@ -442,18 +442,18 @@ class LoggingCog(commands.Cog):
             entry = await _fetch_executor_safe(
                 guild, discord.AuditLogAction.bot_add, member.id,
             )
-            emb = discord.Embed(title="🤖 Bot Adicionado ao Servidor", color=COR_CREATE)
+            emb = discord.Embed(title="<:y_bot:1585488834827784343> Bot Adicionado ao Servidor", color=COR_CREATE)
             emb.set_thumbnail(url=member.display_avatar.url)
             emb.add_field(
-                name="🤖 Bot", value=f"{member.mention}\n`{member.id}`", inline=True,
+                name="<:y_bot:1585488834827784343> Bot", value=f"{member.mention}\n`{member.id}`", inline=True,
             )
             self._set_footer_author(emb, entry, "Poin Security Logger")
             return await self._enviar(guild, ["mem_join", "members"], emb)
 
-        emb = discord.Embed(title="📥 Novo Membro Entrou", color=COR_CREATE)
+        emb = discord.Embed(title="<:y_caixa:1585488828825731133> Novo Membro Entrou", color=COR_CREATE)
         emb.set_thumbnail(url=member.display_avatar.url)
         emb.add_field(
-            name="👤 Membro", value=f"{member.mention}\n`{member.id}`", inline=True,
+            name="<:y_usuario:1585488784206594089> Membro", value=f"{member.mention}\n`{member.id}`", inline=True,
         )
         emb.add_field(
             name="📅 Conta Criada",
@@ -461,7 +461,7 @@ class LoggingCog(commands.Cog):
             inline=True,
         )
         emb.add_field(
-            name="👥 Total de Membros", value=f"`{guild.member_count}`", inline=True,
+            name="<:y_usuario:1585488784206594089> Total de Membros", value=f"`{guild.member_count}`", inline=True,
         )
         emb.timestamp = datetime.now(timezone.utc)
         emb.set_footer(text=f"ID do Membro: {member.id} · Poin Member Logger")
@@ -474,9 +474,9 @@ class LoggingCog(commands.Cog):
             entry = await _fetch_executor_safe(
                 guild, discord.AuditLogAction.kick, member.id,
             )
-            emb = discord.Embed(title="🤖 Bot Removido", color=COR_DELETE)
+            emb = discord.Embed(title="<:y_bot:1585488834827784343> Bot Removido", color=COR_DELETE)
             emb.add_field(
-                name="🤖 Bot", value=f"`{member.name}`\n`{member.id}`", inline=True,
+                name="<:y_bot:1585488834827784343> Bot", value=f"`{member.name}`\n`{member.id}`", inline=True,
             )
             if entry and entry.reason:
                 emb.add_field(name="📄 Motivo", value=f"`{entry.reason}`", inline=False)
@@ -494,7 +494,7 @@ class LoggingCog(commands.Cog):
         )
         emb.set_thumbnail(url=member.display_avatar.url)
         emb.add_field(
-            name="👤 Membro", value=f"{member.mention}\n`{member.id}`", inline=True,
+            name="<:y_usuario:1585488784206594089> Membro", value=f"{member.mention}\n`{member.id}`", inline=True,
         )
         if is_kick:
             emb.add_field(
@@ -523,7 +523,7 @@ class LoggingCog(commands.Cog):
         emb = discord.Embed(title="🔨 Membro Banido", color=COR_DELETE)
         emb.set_thumbnail(url=user.display_avatar.url)
         emb.add_field(
-            name="👤 Usuário", value=f"{user.mention}\n`{user.id}`", inline=True,
+            name="<:y_usuario:1585488784206594089> Usuário", value=f"{user.mention}\n`{user.id}`", inline=True,
         )
         if entry:
             emb.add_field(
@@ -542,7 +542,7 @@ class LoggingCog(commands.Cog):
         emb = discord.Embed(title="🔓 Membro Desbanido", color=COR_CREATE)
         emb.set_thumbnail(url=user.display_avatar.url)
         emb.add_field(
-            name="👤 Usuário", value=f"{user.mention}\n`{user.id}`", inline=True,
+            name="<:y_usuario:1585488784206594089> Usuário", value=f"{user.mention}\n`{user.id}`", inline=True,
         )
         if entry:
             emb.add_field(
@@ -564,11 +564,11 @@ class LoggingCog(commands.Cog):
                 )
                 emb = discord.Embed(title="🔇 Membro Mutado (Timeout)", color=COR_WARN)
                 emb.add_field(
-                    name="👤 Membro",
+                    name="<:y_usuario:1585488784206594089> Membro",
                     value=f"{after.mention}\n`{after.id}`", inline=True,
                 )
                 emb.add_field(
-                    name="⏳ Expira em",
+                    name="<:y_tempo:1585488774459039787> Expira em",
                     value=f"<t:{int(after.timed_out_until.timestamp())}:F>",
                     inline=True,
                 )
@@ -583,10 +583,10 @@ class LoggingCog(commands.Cog):
             return
 
         if before.premium_since is None and after.premium_since is not None:
-            emb = discord.Embed(title="💎 Novo Impulsionador (Boost)", color=COR_BOOST)
+            emb = discord.Embed(title="<:y_gema:1585488812648173610> Novo Impulsionador (Boost)", color=COR_BOOST)
             emb.set_thumbnail(url=after.display_avatar.url)
             emb.add_field(
-                name="👤 Membro",
+                name="<:y_usuario:1585488784206594089> Membro",
                 value=f"{after.mention}\n`{after.id}`", inline=False,
             )
             emb.timestamp = datetime.now(timezone.utc)
@@ -595,10 +595,10 @@ class LoggingCog(commands.Cog):
             return
 
         if before.premium_since is not None and after.premium_since is None:
-            emb = discord.Embed(title="💎 Impulso Removido", color=COR_DELETE)
+            emb = discord.Embed(title="<:y_gema:1585488812648173610> Impulso Removido", color=COR_DELETE)
             emb.set_thumbnail(url=after.display_avatar.url)
             emb.add_field(
-                name="👤 Membro",
+                name="<:y_usuario:1585488784206594089> Membro",
                 value=f"{after.mention}\n`{after.id}`", inline=False,
             )
             emb.timestamp = datetime.now(timezone.utc)
@@ -618,12 +618,12 @@ class LoggingCog(commands.Cog):
             )
             emb = discord.Embed(title="🏷️ Cargos de Membro Alterados", color=COR_UPDATE)
             emb.add_field(
-                name="👤 Membro",
+                name="<:y_usuario:1585488784206594089> Membro",
                 value=f"{after.mention}\n`{after.id}`", inline=False,
             )
             if add:
                 emb.add_field(
-                    name="➕ Cargos Adicionados",
+                    name="<:y_helper:1585486256023011338> Cargos Adicionados",
                     value=" ".join(r.mention for r in add[:40]),
                     inline=True,
                 )
@@ -641,9 +641,9 @@ class LoggingCog(commands.Cog):
             entry = await _fetch_executor_safe(
                 guild, discord.AuditLogAction.member_update, after.id,
             )
-            emb = discord.Embed(title="✏️ Apelido Alterado", color=COR_UPDATE)
+            emb = discord.Embed(title="<:y_editar:1585488781035708517> Apelido Alterado", color=COR_UPDATE)
             emb.add_field(
-                name="👤 Membro",
+                name="<:y_usuario:1585488784206594089> Membro",
                 value=f"{after.mention}\n`{after.id}`", inline=True,
             )
             emb.add_field(
@@ -651,7 +651,7 @@ class LoggingCog(commands.Cog):
                 value=f"`{before.nick or before.name}`", inline=True,
             )
             emb.add_field(
-                name="📥 Depois",
+                name="<:y_caixa:1585488828825731133> Depois",
                 value=f"`{after.nick or after.name}`", inline=True,
             )
             self._set_footer_author(emb, entry, "Poin Profile Logger")
@@ -667,8 +667,8 @@ class LoggingCog(commands.Cog):
             guild, discord.AuditLogAction.channel_create,
         )
         emb = discord.Embed(title="📁 Canal Criado", color=COR_CREATE)
-        emb.add_field(name="📢 Canal", value=channel.mention, inline=True)
-        emb.add_field(name="⚙️ Tipo", value=str(channel.type).title(), inline=True)
+        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=channel.mention, inline=True)
+        emb.add_field(name="<:y_dev:1585486250889056326> Tipo", value=str(channel.type).title(), inline=True)
         self._set_footer_author(emb, entry, "Poin Server Logger")
         await self._enviar(guild, ["srv_channel", "server"], emb)
 
@@ -678,9 +678,9 @@ class LoggingCog(commands.Cog):
         entry = await _fetch_executor_safe(
             guild, discord.AuditLogAction.channel_delete,
         )
-        emb = discord.Embed(title="🗑️ Canal Deletado", color=COR_DELETE)
+        emb = discord.Embed(title="<:y_lixeira:1585488771611361433> Canal Deletado", color=COR_DELETE)
         emb.add_field(name="📌 Nome", value=f"`#{channel.name}`", inline=True)
-        emb.add_field(name="⚙️ Tipo", value=str(channel.type).title(), inline=True)
+        emb.add_field(name="<:y_dev:1585486250889056326> Tipo", value=str(channel.type).title(), inline=True)
         self._set_footer_author(emb, entry, "Poin Server Logger")
         await self._enviar(guild, ["srv_channel", "server"], emb)
 
@@ -690,7 +690,7 @@ class LoggingCog(commands.Cog):
         entry = await _fetch_executor_safe(
             guild, discord.AuditLogAction.role_create, role.id,
         )
-        emb = discord.Embed(title="✨ Cargo Criado", color=COR_CREATE)
+        emb = discord.Embed(title="<:y_parceiro:1585486266441662474> Cargo Criado", color=COR_CREATE)
         emb.add_field(name="🏷️ Cargo", value=role.mention, inline=True)
         emb.add_field(name="🎨 Cor", value=str(role.color), inline=True)
         emb.add_field(name="🆔 ID", value=f"`{role.id}`", inline=True)
@@ -703,7 +703,7 @@ class LoggingCog(commands.Cog):
         entry = await _fetch_executor_safe(
             guild, discord.AuditLogAction.role_delete, role.id,
         )
-        emb = discord.Embed(title="🗑️ Cargo Deletado", color=COR_DELETE)
+        emb = discord.Embed(title="<:y_lixeira:1585488771611361433> Cargo Deletado", color=COR_DELETE)
         emb.add_field(name="📌 Nome", value=f"`{role.name}`", inline=True)
         emb.add_field(name="🎨 Cor", value=str(role.color), inline=True)
         emb.add_field(name="🆔 ID", value=f"`{role.id}`", inline=True)
@@ -717,22 +717,22 @@ class LoggingCog(commands.Cog):
         guild = member.guild
 
         if before.channel is None and after.channel is not None:
-            emb = discord.Embed(title="🔊 Entrou no Canal de Voz", color=COR_CREATE)
+            emb = discord.Embed(title="<:y_som:1585488837625520163> Entrou no Canal de Voz", color=COR_CREATE)
             emb.add_field(
-                name="👤 Membro",
+                name="<:y_usuario:1585488784206594089> Membro",
                 value=f"{member.mention}\n`{member.id}`", inline=True,
             )
-            emb.add_field(name="📢 Canal", value=after.channel.mention, inline=True)
+            emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=after.channel.mention, inline=True)
             emb.timestamp = datetime.now(timezone.utc)
             emb.set_footer(text=f"ID: {member.id} · Poin Voice Logger")
             await self._enviar(guild, "voice", emb)
         elif before.channel is not None and after.channel is None:
             emb = discord.Embed(title="🔇 Saiu do Canal de Voz", color=COR_DELETE)
             emb.add_field(
-                name="👤 Membro",
+                name="<:y_usuario:1585488784206594089> Membro",
                 value=f"{member.mention}\n`{member.id}`", inline=True,
             )
-            emb.add_field(name="📢 Canal", value=before.channel.mention, inline=True)
+            emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=before.channel.mention, inline=True)
             emb.timestamp = datetime.now(timezone.utc)
             emb.set_footer(text=f"ID: {member.id} · Poin Voice Logger")
             await self._enviar(guild, "voice", emb)
@@ -742,13 +742,13 @@ class LoggingCog(commands.Cog):
         self, guild: discord.Guild, member: discord.Member,
         channel: discord.TextChannel, novo_nivel: int, settings: dict,
     ):
-        emb = discord.Embed(title="🎉 Subida de Nível", color=COR_CREATE)
+        emb = discord.Embed(title="<:y_festa:1585488798400122950> Subida de Nível", color=COR_CREATE)
         emb.set_thumbnail(url=member.display_avatar.url)
         emb.add_field(
-            name="👤 Membro",
+            name="<:y_usuario:1585488784206594089> Membro",
             value=f"{member.mention}\n`{member.id}`", inline=True,
         )
-        emb.add_field(name="📊 Novo Nível", value=f"`{novo_nivel}`", inline=True)
+        emb.add_field(name="<:y_grafico:1585488787985797170> Novo Nível", value=f"`{novo_nivel}`", inline=True)
         emb.timestamp = datetime.now(timezone.utc)
         emb.set_footer(text=f"ID: {member.id} · Poin Level Logger")
         await self._enviar(guild, "leveling", emb)
@@ -765,7 +765,7 @@ class LoggingCog(commands.Cog):
         elif "TIMEOUT" in acao:
             cor = COR_UPDATE
 
-        emb = discord.Embed(title=f"🛡️ Ação de Moderação: {acao}", color=cor)
+        emb = discord.Embed(title=f"<:y_mod:1585486258589802517> Ação de Moderação: {acao}", color=cor)
         emb.add_field(
             name="👮 Moderador",
             value=(

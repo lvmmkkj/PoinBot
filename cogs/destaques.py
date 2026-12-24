@@ -1,4 +1,4 @@
-"""Mural de destaques: mensagens com muitas ⭐ vão para um canal e rendem XP ao autor."""
+"""Mural de destaques: mensagens com muitas <:y_parceiro:1585486266441662474> vão para um canal e rendem XP ao autor."""
 import asyncio
 import logging
 from weakref import WeakValueDictionary

@@ -68,7 +68,7 @@ AURA_MIN, AURA_MAX = -1000, 10000
 
 _FAIXAS_AURA = (
     (9500, "🌌 Aura lendária", "O servidor inteiro sentiu quando você entrou."),
-    (7500, "🔥 Farmando aura", "Hoje até o silêncio seu tem estilo."),
+    (7500, "<:y_fogo:1585488804310032395> Farmando aura", "Hoje até o silêncio seu tem estilo."),
     (5000, "😎 Aura em dia", "Presença confirmada, respeito garantido."),
     (2500, "🙂 Aura mediana", "Nem protagonista, nem figurante."),
     (0, "🫥 Aura fraquinha", "Melhor não tentar nenhuma gracinha hoje."),
@@ -101,7 +101,7 @@ _MEDIDORES = {
 # ── Interações ──────────────────────────────────────────────
 # chave: (emoji, nome no menu, frase, resposta quando o alvo é o Poin)
 _ACOES = {
-    "abracar": ("🤗", "Abraçar", "{a} abraçou {b}", "Abraço de lontra! Apertadinho. 🦦"),
+    "abracar": ("🤗", "Abraçar", "{a} abraçou {b}", "Abraço de lontra! Apertadinho. <:y_poin:1585486269125886153>"),
     "cafune": ("🥰", "Fazer cafuné", "{a} fez cafuné em {b}", "Pode continuar, tá ótimo... 💤"),
     "highfive": ("🙌", "High five", "{a} bateu um high five com {b}", "Toca aqui! 🐾"),
     "cutucar": ("👉", "Cutucar", "{a} cutucou {b}", "Oi? Tô aqui, contando XP."),
@@ -167,7 +167,7 @@ class RetribuirView(_ViewTemporaria):
     async def _retribuir(self, interaction: discord.Interaction) -> None:
         if interaction.user.id != self.alvo_id:
             return await interaction.response.send_message(
-                "Só quem recebeu pode retribuir. 🦦", ephemeral=True,
+                "Só quem recebeu pode retribuir. <:y_poin:1585486269125886153>", ephemeral=True,
             )
         if self.botao.disabled:
             return await interaction.response.defer()
@@ -294,7 +294,7 @@ class FunCog(commands.Cog):
             veredito = f"🗿 **{_nome(vence)}** mogou **{_nome(perde)}** por **{abs(minha - dele):,}** de aura."
         await interaction.response.send_message(
             view=_cartao(
-                f"## ⚔️ Duelo de Aura\n**{_nome(autor)}**: `{minha:+,}`\n"
+                f"## <:y_espadas:1585488815542509628> Duelo de Aura\n**{_nome(autor)}**: `{minha:+,}`\n"
                 f"**{_nome(membro)}**: `{dele:+,}`\n\n{veredito}"
             ),
             allowed_mentions=_SEM_PING,
@@ -386,7 +386,7 @@ class FunCog(commands.Cog):
         emoji, _, frase, resposta_poin = _ACOES[acao.value]
         if membro.id == autor.id:
             return await interaction.response.send_message(
-                "Escolha outra pessoa. Se estiver carente, pode escolher o Poin. 🦦", ephemeral=True,
+                "Escolha outra pessoa. Se estiver carente, pode escolher o Poin. <:y_poin:1585486269125886153>", ephemeral=True,
             )
         if membro.bot:
             eu = self.bot.user is not None and membro.id == self.bot.user.id
@@ -431,15 +431,15 @@ class FunCog(commands.Cog):
         modo = jogo.value
 
         if modo == "moeda":
-            lado = random.choice(("🙂 Cara", "👑 Coroa"))
-            return await interaction.response.send_message(view=_cartao(f"### 🪙 Deu **{lado}**!"))
+            lado = random.choice(("🙂 Cara", "<:y_owner:1585486263920754801> Coroa"))
+            return await interaction.response.send_message(view=_cartao(f"### <:y_moeda:1585488807715803316> Deu **{lado}**!"))
 
         if modo == "dado":
             rolagens = [random.randint(1, lados) for _ in range(quantidade)]
             res = " · ".join(f"**{r}**" for r in rolagens)
             total = f"\nTotal: **{sum(rolagens)}**" if quantidade > 1 else ""
             return await interaction.response.send_message(
-                view=_cartao(f"### 🎲 {quantidade}d{lados}\n{res}{total}"),
+                view=_cartao(f"### <:y_red_study:1585486271109669007> {quantidade}d{lados}\n{res}{total}"),
             )
 
         if not texto:

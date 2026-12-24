@@ -205,7 +205,7 @@ class LeaderboardCog(commands.Cog):
         # ─── Monta LayoutView ───
         c = comp.container(accent=0xF1C40F)
         c.add_item(comp.text(
-            f"## 🏆 Ranking — {display_label}\n"
+            f"## <:y_trofeu:1585488801344528384> Ranking — {display_label}\n"
             f"Top 10 membros de **{interaction.guild.name}**."
         ))
         if escolha == "temporada":
@@ -246,7 +246,7 @@ class LeaderboardCog(commands.Cog):
 
         if resto_txt:
             c.add_item(comp.separator())
-            c.add_item(comp.text("### 📊 Outros colocados\n" + "\n".join(resto_txt)))
+            c.add_item(comp.text("### <:y_grafico:1585488787985797170> Outros colocados\n" + "\n".join(resto_txt)))
 
         view = ui.LayoutView(timeout=None)
         view.add_item(c)

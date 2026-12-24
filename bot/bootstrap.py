@@ -142,22 +142,22 @@ class LevelBot(commands.AutoShardedBot):
         return intents
 
     def _registrar_emojis(self) -> None:
-        self.correct = "<:poin_correct:1548061433521119343>"
-        self.incorrect = "<:poin_incorrect:1548061392647487488>"
-        self.warning = "<:poin_warning:1548062626460868609>"
-        self.star = "<:poin_star:1553782200049336401>"
-        self.premium = "<:poin_gem:1553782198178553908>"
-        self.heart = "<:poin_heart:1553782213475176609>"
-        self.loading = "<:poin_loading:1553782210149097694>"
+        self.correct = "<:y_acesso_total:1585486243397902376>"
+        self.incorrect = "<:y_ban_x:1585486248389247067>"
+        self.warning = "<:y_aviso:1585488768666705960>"
+        self.star = "<:y_parceiro:1585486266441662474>"
+        self.premium = "<:y_gema:1585488812648173610>"
+        self.heart = "<:y_apoiador:1585486245927059456>"
+        self.loading = "<:y_tempo:1585488774459039787>"
         self.sleep = "<:poin_sleep:1553782203853447290>"
         self.wave = "<:poin_wave:1553782207313879140>"
-        self.streak = "<:poin_streak:1553782201940840518>"
-        self.badge_staff = "<:poin_staff:1548095346465316905>"
+        self.streak = "<:y_fogo:1585488804310032395>"
+        self.badge_staff = "<:y_mod:1585486258589802517>"
         self.badge_bug = "<:poin_bug_hunter:1548095353738362961>"
-        self.badge_beta = "<:poin_beta_user:1548095350395379823>"
-        self.badge_premium = "<:poin_premium:1548105638889000980>"
-        self.badge_dev = "<:poin_dev:1566656975142391868>"
-        self.badge_apoiador = "<:poin_star:1553782200049336401>"
+        self.badge_beta = "<:y_pocao:1585488825839394957>"
+        self.badge_premium = "<:y_gema:1585488812648173610>"
+        self.badge_dev = "<:y_yngs_dev:1585486283403436053>"
+        self.badge_apoiador = "<:y_apoiador:1585486245927059456>"
 
     def _install_signal_handlers(self) -> None:
         if threading.current_thread() is not threading.main_thread():

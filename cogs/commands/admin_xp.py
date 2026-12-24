@@ -25,7 +25,7 @@ class ConfirmarImportacao(_Confirmacao):
         super().__init__(author_id)
         self.cog, self.niveis = cog, niveis
 
-    @discord.ui.button(label="Importar", emoji="📥", style=discord.ButtonStyle.success, row=0)
+    @discord.ui.button(label="Importar", emoji="<:y_caixa:1585488828825731133>", style=discord.ButtonStyle.success, row=0)
     async def confirmar(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         self.stop()
         await interaction.response.edit_message(embed=embeds.info("Importando..."), view=None)
@@ -296,9 +296,9 @@ class AdminXP(commands.Cog):
             + "\n\nNinguém perde XP. Quem saiu do servidor, já tem nível maior aqui ou subiu de prestígio fica de fora."
         )
         if ignoradas:
-            texto += f"\n⚠️ {ignoradas} linha(s) do arquivo não foram entendidas."
+            texto += f"\n<:y_aviso:1585488768666705960> {ignoradas} linha(s) do arquivo não foram entendidas."
         await interaction.followup.send(
-            embed=embeds.warn(texto, title="📥 Importar níveis?"),
+            embed=embeds.warn(texto, title="<:y_caixa:1585488828825731133> Importar níveis?"),
             view=ConfirmarImportacao(self, interaction.user.id, niveis), ephemeral=True,
         )
 

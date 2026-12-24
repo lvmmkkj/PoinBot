@@ -102,7 +102,7 @@ class ShopCog(commands.Cog):
 
         balance = await self.econ.get_balance(interaction.user.id, interaction.guild_id)
         cfg = await self.econ.get_config(interaction.guild_id)
-        sym = cfg.get("currency_symbol", "🪙")
+        sym = cfg.get("currency_symbol", "💰")
 
         items.sort(key=preco_atual)
         items_by_id = {str(i["id"]): i for i in items}
@@ -122,7 +122,7 @@ class ShopCog(commands.Cog):
                 label=label[:100],
                 value=str(item["id"]),
                 description=texto[:100],
-                emoji=_safe_emoji(item.get("icon")) or "📦",
+                emoji=_safe_emoji(item.get("icon")) or "<:y_caixa:1585488828825731133>",
             ))
 
         select = discord.ui.Select(placeholder="Selecione um item para comprar...", options=options)
@@ -179,7 +179,7 @@ class ShopCog(commands.Cog):
                     "Cog: Shop | /loja | ícone recusado | Guild: %s | Item: %s",
                     interaction.guild_id, opcao.value,
                 )
-                opcao.emoji = "📦"
+                opcao.emoji = "<:y_caixa:1585488828825731133>"
         await interaction.followup.send(view=view)
 
     async def _comprar(self, inter: discord.Interaction, item: dict, sym: str):
@@ -205,7 +205,7 @@ class ShopCog(commands.Cog):
                 msg = f"Você não tem moedas suficientes. O item custa **{int(res['price']):,}** {sym}."
             else:
                 msg = ERROS_COMPRA.get(err, "Ocorreu um erro.")
-            return await inter.followup.send(embed=embeds.error(f"❌ {msg}"), ephemeral=True)
+            return await inter.followup.send(embed=embeds.error(f"<:y_ban_x:1585486248389247067> {msg}"), ephemeral=True)
 
         expira = res.get("expires_at")
         aviso_cargo = ""
@@ -216,11 +216,11 @@ class ShopCog(commands.Cog):
             membro = inter.user
             if role is None:
                 falhou_cargo = True
-                aviso_cargo = "\n⚠️ O cargo deste item não existe mais. Avise a staff do servidor."
+                aviso_cargo = "\n<:y_aviso:1585488768666705960> O cargo deste item não existe mais. Avise a staff do servidor."
             if role and isinstance(membro, discord.Member):
                 if role in membro.roles:
                     if expira and res.get("renewed"):
-                        aviso_cargo = f"\n⏳ Tempo somado: o cargo {role.mention} agora vale até {_ts(expira, 'f')}."
+                        aviso_cargo = f"\n<:y_tempo:1585488774459039787> Tempo somado: o cargo {role.mention} agora vale até {_ts(expira, 'f')}."
                     elif expira:
                         # Cargo dado antes pela staff: não some quando a compra vencer
                         try:
@@ -231,9 +231,9 @@ class ShopCog(commands.Cog):
                 else:
                     try:
                         await membro.add_roles(role, reason="Compra na loja")
-                        aviso_cargo = f"\n🎁 Você recebeu o cargo {role.mention}!"
+                        aviso_cargo = f"\n<:y_presente:1585488794344493178> Você recebeu o cargo {role.mention}!"
                         if expira:
-                            aviso_cargo += f"\n⏳ Ele sai {_ts(expira)} ({_ts(expira, 'f')})."
+                            aviso_cargo += f"\n<:y_tempo:1585488774459039787> Ele sai {_ts(expira)} ({_ts(expira, 'f')})."
                     except discord.HTTPException as e:
                         falhou_cargo = True
                         logger.warning(
@@ -241,7 +241,7 @@ class ShopCog(commands.Cog):
                             role.id, membro.id, e,
                         )
                         aviso_cargo = (
-                            "\n⚠️ Não consegui entregar o cargo deste item (meu cargo precisa "
+                            "\n<:y_aviso:1585488768666705960> Não consegui entregar o cargo deste item (meu cargo precisa "
                             "estar acima dele). Avise a staff do servidor."
                         )
 
@@ -250,7 +250,7 @@ class ShopCog(commands.Cog):
             saldo = await self.service.undo_purchase(inter.user.id, inter.guild_id, int(item["id"]))
             if saldo is not None:
                 return await inter.followup.send(embed=embeds.error(
-                    "❌ Não consegui entregar o cargo, então a compra foi cancelada e as moedas "
+                    "<:y_ban_x:1585486248389247067> Não consegui entregar o cargo, então a compra foi cancelada e as moedas "
                     f"voltaram. Saldo: **{saldo:,}** {sym}. Avise a staff do servidor."
                 ), ephemeral=True)
 
@@ -259,7 +259,7 @@ class ShopCog(commands.Cog):
         new_balance = int(res.get("new_balance", 0))
         preco = int(res.get("price") or 0)
         c = comp.container(accent=embeds.SUCCESS)
-        c.add_item(comp.text("## ✅ Compra Realizada!"))
+        c.add_item(comp.text("## <:y_acesso_total:1585486243397902376> Compra Realizada!"))
         c.add_item(comp.section(
             f"Você comprou **{item.get('name') or 'Item'}** por **{preco:,}** {sym}.{aviso_cargo}\n\n"
             f"*Saldo atual:* **{new_balance:,}** {sym}",
@@ -278,7 +278,7 @@ class ShopCog(commands.Cog):
             return
         try:
             await canal.send(
-                f"🛒 {inter.user.mention} comprou **{item.get('icon') or '📦'} {item.get('name') or 'Item'}** "
+                f"🛒 {inter.user.mention} comprou **{item.get('icon') or '<:y_caixa:1585488828825731133>'} {item.get('name') or 'Item'}** "
                 f"por **{int(res.get('price') or 0):,}** {sym}.",
                 allowed_mentions=discord.AllowedMentions.none(),
             )
@@ -319,7 +319,7 @@ class ShopCog(commands.Cog):
             item = entry.get("shop_items") or {}
             comprado = _ts(entry.get("bought_at"), "d") or "data desconhecida"
             nome = item.get("name") or entry.get("item_name") or "Item"
-            linha = f"**{item.get('icon') or '📦'} {nome}**\n> Comprado em {comprado}"
+            linha = f"**{item.get('icon') or '<:y_caixa:1585488828825731133>'} {nome}**\n> Comprado em {comprado}"
             expira = ler_data(entry.get("expires_at"))
             if expira:
                 if entry.get("role_removed_at") or expira <= agora:

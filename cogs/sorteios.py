@@ -75,7 +75,7 @@ def montar_embed(s: dict, ganhadores: list[str] | None = None, total: int = 0) -
         linhas.append(o["descricao"])
     linhas.append("")
     if ganhadores is None:
-        linhas.append(f"⏰ Termina <t:{fim}:R> · 🎁 {s['winners']} ganhador(es)")
+        linhas.append(f"<:y_tempo:1585488774459039787> Termina <t:{fim}:R> · <:y_presente:1585488794344493178> {s['winners']} ganhador(es)")
         regras = []
         if o.get("cargos"):
             regras.append(f"ter {_cargos(o['cargos'])}")
@@ -86,14 +86,14 @@ def montar_embed(s: dict, ganhadores: list[str] | None = None, total: int = 0) -
         if o.get("dias"):
             regras.append(f"**{o['dias']}** dia(s) no servidor")
         if regras:
-            linhas.append(f"🔒 Para entrar: {' · '.join(regras)}")
+            linhas.append(f"<:y_cadeado:1585488777357295759> Para entrar: {' · '.join(regras)}")
         if o.get("bonus_cargos"):
             linhas.append(f"🍀 {_cargos(o['bonus_cargos'])} com **{o.get('chances', 2)}x** mais chance")
     else:
-        linhas.append(f"🏆 {' '.join(f'<@{g}>' for g in ganhadores) or 'Ninguém pôde ganhar'}")
-        linhas.append(f"👥 {total} participante(s) · encerrado <t:{fim}:R>")
+        linhas.append(f"<:y_trofeu:1585488801344528384> {' '.join(f'<@{g}>' for g in ganhadores) or 'Ninguém pôde ganhar'}")
+        linhas.append(f"<:y_usuario:1585488784206594089> {total} participante(s) · encerrado <t:{fim}:R>")
     linhas.append(f"-# Criado por <@{s['host_id']}>")
-    embed = embeds.info("\n".join(linhas), title="🎉 Sorteio" if ganhadores is None else "🎉 Sorteio encerrado")
+    embed = embeds.info("\n".join(linhas), title="<:y_festa:1585488798400122950> Sorteio" if ganhadores is None else "<:y_festa:1585488798400122950> Sorteio encerrado")
     if o.get("imagem"):
         embed.set_image(url=o["imagem"])
     return embed
@@ -126,7 +126,7 @@ class BotaoSorteio(discord.ui.DynamicItem[discord.ui.Button], template=r"sorteio
 
     def __init__(self, sorteio_id: int, total: int = 0) -> None:
         super().__init__(discord.ui.Button(
-            label=f"Participar ({total})" if total else "Participar", emoji="🎉",
+            label=f"Participar ({total})" if total else "Participar", emoji="<:y_festa:1585488798400122950>",
             style=discord.ButtonStyle.primary, custom_id=f"sorteio:{sorteio_id}",
         ))
         self.sorteio_id = sorteio_id
@@ -269,7 +269,7 @@ class Rascunho(_ComErro, discord.ui.View):
         self.canal = canal
         await self.atualizar(interaction)
 
-    @discord.ui.button(label="Publicar", emoji="🎉", style=discord.ButtonStyle.success, row=3)
+    @discord.ui.button(label="Publicar", emoji="<:y_festa:1585488798400122950>", style=discord.ButtonStyle.success, row=3)
     async def publicar(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         if self.publicando:
             return await interaction.response.defer()
@@ -287,7 +287,7 @@ class Rascunho(_ComErro, discord.ui.View):
             f"Sorteio publicado: {link}\nPara encerrar, mudar o prazo ou sortear de novo, use `/sorteio gerenciar`.",
         ), view=None)
 
-    @discord.ui.button(label="Textos e prazo", emoji="✏️", style=discord.ButtonStyle.secondary, row=3)
+    @discord.ui.button(label="Textos e prazo", emoji="<:y_editar:1585488781035708517>", style=discord.ButtonStyle.secondary, row=3)
     async def textos(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.send_modal(ModalTextos(self))
 
@@ -384,11 +384,11 @@ class Gerenciar(_ComErro, discord.ui.View):
     async def refazer(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.send_modal(ModalRefazer(self))
 
-    @discord.ui.button(label="Mudar prazo", emoji="⏰", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Mudar prazo", emoji="<:y_tempo:1585488774459039787>", style=discord.ButtonStyle.secondary, row=1)
     async def prazo(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.send_modal(ModalPrazo(self))
 
-    @discord.ui.button(label="Participantes", emoji="👥", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Participantes", emoji="<:y_usuario:1585488784206594089>", style=discord.ButtonStyle.secondary, row=1)
     async def participantes(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.defer()
         pesos = await self.cog._participantes(self.s, interaction.guild)
@@ -396,7 +396,7 @@ class Gerenciar(_ComErro, discord.ui.View):
         texto = " · ".join(nomes) or "Ninguém ainda."
         if len(pesos) > 60:
             texto += f"\n…e mais {len(pesos) - 60}."
-        await interaction.followup.send(embed=embeds.info(texto, title=f"👥 {len(pesos)} concorrendo"), ephemeral=True)
+        await interaction.followup.send(embed=embeds.info(texto, title=f"<:y_usuario:1585488784206594089> {len(pesos)} concorrendo"), ephemeral=True)
 
     @discord.ui.button(label="Cancelar sorteio", style=discord.ButtonStyle.danger, row=1)
     async def cancelar(self, interaction: discord.Interaction, botao: discord.ui.Button) -> None:
@@ -545,7 +545,7 @@ class Sorteios(commands.Cog):
         total = await self.total(s["id"])
         embed = montar_embed(s, s["winner_ids"] if s["ended"] else None, total)
         if not s["ended"]:
-            embed.description += f"\n👥 {total} participando"
+            embed.description += f"\n<:y_usuario:1585488784206594089> {total} participando"
         if s["message_id"]:
             embed.description += f"\n[Ir para a mensagem](https://discord.com/channels/{s['guild_id']}/{s['channel_id']}/{s['message_id']})"
         return embed, Gerenciar(self, lista, s)
@@ -569,7 +569,7 @@ class Sorteios(commands.Cog):
 
     async def _anunciar(self, canal, s: dict, ganhadores: list[str]) -> None:
         texto = (
-            f"🎉 Parabéns {' '.join(f'<@{g}>' for g in ganhadores)}! {'Ganhou' if len(ganhadores) == 1 else 'Ganharam'} **{s['prize']}**."
+            f"<:y_festa:1585488798400122950> Parabéns {' '.join(f'<@{g}>' for g in ganhadores)}! {'Ganhou' if len(ganhadores) == 1 else 'Ganharam'} **{s['prize']}**."
             if ganhadores else f"O sorteio de **{s['prize']}** terminou sem participantes."
         )
         resposta = discord.MessageReference(

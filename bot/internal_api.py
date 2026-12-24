@@ -363,7 +363,7 @@ def create_flask_app(bot) -> Flask:
             try:
                 c = comp.container(accent=embeds.PRIMARY)
                 c.add_item(comp.section(
-                    f"## ⭐ Obrigado por votar!\n"
+                    f"## <:y_parceiro:1585486266441662474> Obrigado por votar!\n"
                     f"<@{user_id}> votou no **{site}** e recebeu:\n\n"
                     f"🏅 Badge **Apoiador**\n"
                     f"⚡ **1.5x XP Global** por 12 horas",
@@ -394,9 +394,9 @@ def create_flask_app(bot) -> Flask:
                 try:
                     c = comp.container(accent=embeds.SUCCESS)
                     c.add_item(comp.text(
-                        f"## ⭐ Obrigado por votar!\n"
+                        f"## <:y_parceiro:1585486266441662474> Obrigado por votar!\n"
                         f"Você votou no Poin no **{site}**.\n\n"
-                        f"🎁 **Recompensas:**\n"
+                        f"<:y_presente:1585488794344493178> **Recompensas:**\n"
                         f"• 🏅 Badge **Apoiador**\n"
                         f"• ⚡ **1.5x XP Global** por 12 horas"
                     ))
@@ -663,11 +663,11 @@ def create_flask_app(bot) -> Flask:
                         guild = bot.get_guild(int(guild_id))
 
                         emb = discord.Embed(
-                            title="🎉 Premium Ativado!",
+                            title="<:y_festa:1585488798400122950> Premium Ativado!",
                             description=(
                                 f"**Servidor:** {guild.name if guild else guild_id}\n\n"
                                 f"O Poin Premium foi ativado com sucesso e é **vitalício**!\n"
-                                f"💎 Você recebeu a badge **Premium** no seu perfil.\n"
+                                f"<:y_gema:1585488812648173610> Você recebeu a badge **Premium** no seu perfil.\n"
                                 f"💡 Aproveite todos os recursos exclusivos."
                             ),
                             color=0x57F287,

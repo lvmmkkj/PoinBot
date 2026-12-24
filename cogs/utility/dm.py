@@ -51,14 +51,14 @@ _RESPOSTAS = {
     "bug": "Poxa, vamos resolver! 🐛 Clique em **Reportar bug** e me conte o que aconteceu.",
     "sugestao": "Adoro ideias! 💡 Clique em **Enviar sugestão** e escreva a sua.",
     "suporte": f"Aqui está o convite do **servidor de suporte**: {DISCORD_INVITE}",
-    "convite": f"Para me adicionar ao seu servidor, use [este link]({BOT_INVITE}). ➕",
-    "premium": f"O **Premium** é ativado por servidor: use `/premium comprar` lá ou veja em {WEBSITE_URL}/premium 💎",
-    "votar": "Para votar em mim, use `/info votar` no servidor. Obrigado pela força! ❤️",
-    "site": f"Painel e documentação: {WEBSITE_URL} 🌐",
-    "xp": "XP, níveis e perfil são por servidor: use `/perfil rank` ou `/ranking` no servidor. 📊",
+    "convite": f"Para me adicionar ao seu servidor, use [este link]({BOT_INVITE}). <:y_helper:1585486256023011338>",
+    "premium": f"O **Premium** é ativado por servidor: use `/premium comprar` lá ou veja em {WEBSITE_URL}/premium <:y_gema:1585488812648173610>",
+    "votar": "Para votar em mim, use `/info votar` no servidor. Obrigado pela força! <:y_apoiador:1585486245927059456>",
+    "site": f"Painel e documentação: {WEBSITE_URL} <:y_site:1585486273995481158>",
+    "xp": "XP, níveis e perfil são por servidor: use `/perfil rank` ou `/ranking` no servidor. <:y_grafico:1585488787985797170>",
     "ajuda": "Posso receber sugestões e bugs ou te passar os links. Para a lista de comandos, use `/ajuda`.",
-    "obrigado": "Por nada! 🦦💛",
-    "oi": "Oi! 🦦 Eu sou o Poin. Como posso ajudar?",
+    "obrigado": "Por nada! <:y_poin:1585486269125886153>💛",
+    "oi": "Oi! <:y_poin:1585486269125886153> Eu sou o Poin. Como posso ajudar?",
     None: "Não entendi muito bem 🤔 Escolha uma opção abaixo ou peça ajuda no servidor de suporte.",
 }
 
@@ -144,8 +144,8 @@ class EnvioModal(ui.Modal):
                 ephemeral=True,
             )
         await interaction.followup.send(
-            embed=embeds.success(f"{nome} enviada para a equipe. Obrigado! 🦦" if self.tipo == "sugestao"
-                                 else "Bug enviado para a equipe. Obrigado! 🦦"),
+            embed=embeds.success(f"{nome} enviada para a equipe. Obrigado! <:y_poin:1585486269125886153>" if self.tipo == "sugestao"
+                                 else "Bug enviado para a equipe. Obrigado! <:y_poin:1585486269125886153>"),
             ephemeral=True,
         )
 
@@ -168,8 +168,8 @@ class MenuDM(ui.LayoutView):
         c.add_item(ui.ActionRow(sugestao, bug))
         c.add_item(ui.ActionRow(
             comp.link_button("Servidor de suporte", DISCORD_INVITE, "🛠️"),
-            comp.link_button("Adicionar o Poin", BOT_INVITE, "➕"),
-            comp.link_button("Site", WEBSITE_URL, "🌐"),
+            comp.link_button("Adicionar o Poin", BOT_INVITE, "<:y_helper:1585486256023011338>"),
+            comp.link_button("Site", WEBSITE_URL, "<:y_site:1585486273995481158>"),
         ))
         self.add_item(c)
 

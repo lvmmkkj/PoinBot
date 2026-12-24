@@ -16,7 +16,7 @@ class ConfirmarPrestigio(_Confirmacao):
         super().__init__(author_id)
         self.cog, self.minimo = cog, minimo
 
-    @discord.ui.button(label="Subir de prestígio", emoji="⭐", style=discord.ButtonStyle.success, row=0)
+    @discord.ui.button(label="Subir de prestígio", emoji="<:y_parceiro:1585486266441662474>", style=discord.ButtonStyle.success, row=0)
     async def confirmar(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         self.stop()
         await interaction.response.defer()
@@ -30,7 +30,7 @@ class ConfirmarPrestigio(_Confirmacao):
                 embed=embeds.error("Seu XP mudou enquanto você confirmava. Use `/prestigio` de novo."), view=None,
             )
         await interaction.edit_original_response(
-            embed=embeds.success(f"Você chegou ao **Prestígio {novo}** ⭐ e recomeçou do nível 0."), view=None,
+            embed=embeds.success(f"Você chegou ao **Prestígio {novo}** <:y_parceiro:1585486266441662474> e recomeçou do nível 0."), view=None,
         )
         conquistas = interaction.client.get_cog("Conquistas")
         if conquistas:
@@ -73,15 +73,15 @@ class Prestigio(commands.Cog):
             ), ephemeral=True)
         if nivel < minimo:
             return await interaction.followup.send(embed=embeds.info(
-                f"Você está no nível **{nivel}** e precisa do nível **{minimo}**.\nSeu prestígio: **{atual}** ⭐",
-                title="⭐ Prestígio",
+                f"Você está no nível **{nivel}** e precisa do nível **{minimo}**.\nSeu prestígio: **{atual}** <:y_parceiro:1585486266441662474>",
+                title="<:y_parceiro:1585486266441662474> Prestígio",
             ), ephemeral=True)
         await interaction.followup.send(
             embed=embeds.warn(
-                f"Você vai para o **Prestígio {atual + 1}** ⭐, que é permanente e aparece no ranking.\n\n"
+                f"Você vai para o **Prestígio {atual + 1}** <:y_parceiro:1585486266441662474>, que é permanente e aparece no ranking.\n\n"
                 f"Em troca, seu nível (**{nivel}**) e seu XP (**{int(dados['exp']):,}**) voltam a **zero**. "
                 "Isso não pode ser desfeito.\nMoedas, conquistas, cargos e XP da temporada continuam com você.",
-                title="⭐ Subir de prestígio?",
+                title="<:y_parceiro:1585486266441662474> Subir de prestígio?",
             ),
             view=ConfirmarPrestigio(self, interaction.user.id, minimo), ephemeral=True,
         )

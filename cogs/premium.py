@@ -58,7 +58,7 @@ class PremiumView(discord.ui.View):
     async def _verify_callback(self, interaction: discord.Interaction):
         if str(interaction.user.id) != str(self.user_id):
             return await interaction.response.send_message(
-                "❌ Este botão é de outra pessoa. Use `/premium comprar` pra gerar o seu.",
+                "<:y_ban_x:1585486248389247067> Este botão é de outra pessoa. Use `/premium comprar` pra gerar o seu.",
                 ephemeral=True,
             )
 
@@ -68,7 +68,7 @@ class PremiumView(discord.ui.View):
         agora = time.time()
         if agora - xp_cooldowns.get(chave_rl, 0) < 8:
             return await interaction.followup.send(
-                "⏳ Calma aí! Aguarde alguns segundos antes de verificar de novo.",
+                "<:y_tempo:1585488774459039787> Calma aí! Aguarde alguns segundos antes de verificar de novo.",
                 ephemeral=True,
             )
         xp_cooldowns.set(chave_rl, agora)
@@ -83,7 +83,7 @@ class PremiumView(discord.ui.View):
                 except discord.HTTPException:
                     pass
                 return await interaction.followup.send(
-                    "🎉 **Pagamento confirmado!** O Premium deste servidor já está ativo.",
+                    "<:y_festa:1585488798400122950> **Pagamento confirmado!** O Premium deste servidor já está ativo.",
                     ephemeral=True,
                 )
         except Exception as e:
@@ -92,7 +92,7 @@ class PremiumView(discord.ui.View):
         payment_info = await self._buscar_pagamento()
         if not payment_info:
             return await interaction.followup.send(
-                "⏳ **Pagamento não identificado.**\n\n"
+                "<:y_tempo:1585488774459039787> **Pagamento não identificado.**\n\n"
                 "> Aguarde alguns segundos e clique em **Verificar pagamento** novamente.\n"
                 "> Se já pagou, confirme que o pagamento foi feito **por este link**.",
                 ephemeral=True,
@@ -107,7 +107,7 @@ class PremiumView(discord.ui.View):
                 payment_id, e,
             )
             return await interaction.followup.send(
-                "⚠️ Este pagamento já foi usado ou houve um erro ao registrá-lo.\n"
+                "<:y_aviso:1585488768666705960> Este pagamento já foi usado ou houve um erro ao registrá-lo.\n"
                 "> Se acha que é engano, contate o suporte.",
                 ephemeral=True,
             )
@@ -115,7 +115,7 @@ class PremiumView(discord.ui.View):
         try:
             if (await self.bot.db.get_premium_status(self.guild_id))["status"]:
                 return await interaction.followup.send(
-                    "⚠️ Este servidor já possui Premium Vitalício ativo!",
+                    "<:y_aviso:1585488768666705960> Este servidor já possui Premium Vitalício ativo!",
                     ephemeral=True,
                 )
 
@@ -138,7 +138,7 @@ class PremiumView(discord.ui.View):
             except Exception as e2:
                 logger.exception("[PREMIUM] não liberou o pagamento %s: %s", payment_id, e2)
             return await interaction.followup.send(
-                "❌ Não foi possível ativar o premium agora.\n"
+                "<:y_ban_x:1585486248389247067> Não foi possível ativar o premium agora.\n"
                 "> Seu pagamento está salvo: clique em **Verificar pagamento** de novo em instantes. "
                 f"Se continuar, contate o suporte com o ID `{payment_id}`.",
                 ephemeral=True,
@@ -157,7 +157,7 @@ class PremiumView(discord.ui.View):
             f"💡 Use `/painel` para configurar os recursos premium!"
         )
         emb = discord.Embed(
-            title="🎉 Premium Ativado!",
+            title="<:y_festa:1585488798400122950> Premium Ativado!",
             description=desc,
             color=0x57F287,
         )
@@ -171,7 +171,7 @@ class PremiumView(discord.ui.View):
                 f"💡 Use `/painel` para configurar os recursos premium!"
             )
             await user.send(embed=discord.Embed(
-                title="🎉 Premium Ativado (Vitalício)!",
+                title="<:y_festa:1585488798400122950> Premium Ativado (Vitalício)!",
                 description=desc_dm,
                 color=0x57F287,
             ))
@@ -336,13 +336,13 @@ class PremiumCommands(commands.Cog):
     async def comprar(self, interaction: discord.Interaction):
         if not interaction.guild:
             return await interaction.response.send_message(
-                "❌ Só em servidores.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> Só em servidores.", ephemeral=True,
             )
 
         ativo = await self.db.is_premium(str(interaction.guild.id))
         if ativo:
             return await interaction.response.send_message(
-                "✅ Este servidor já possui o **Premium Vitalício** ativo!",
+                "<:y_acesso_total:1585486243397902376> Este servidor já possui o **Premium Vitalício** ativo!",
                 ephemeral=True,
             )
 
@@ -353,7 +353,7 @@ class PremiumCommands(commands.Cog):
         resultado = await self._criar_preferencia(gid, gname, uid)
         if not resultado:
             return await interaction.followup.send(
-                "❌ Erro ao gerar pagamento. Tente novamente.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> Erro ao gerar pagamento. Tente novamente.", ephemeral=True,
             )
 
         init_point = resultado["init_point"]
@@ -361,7 +361,7 @@ class PremiumCommands(commands.Cog):
         qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=250x250&data={encoded}"
 
         emb = discord.Embed(
-            title="✨ Poin Premium",
+            title="<:y_parceiro:1585486266441662474> Poin Premium",
             description=(
                 f"**Servidor:** {gname}\n"
                 f"**Duração:** Vitalício\n"
@@ -386,14 +386,14 @@ class PremiumCommands(commands.Cog):
     async def status(self, interaction: discord.Interaction):
         if not interaction.guild:
             return await interaction.response.send_message(
-                "❌ Só em servidores.", ephemeral=True,
+                "<:y_ban_x:1585486248389247067> Só em servidores.", ephemeral=True,
             )
 
         gid = str(interaction.guild.id)
         ativo = await self.db.is_premium(gid)
         if not ativo:
             emb = discord.Embed(
-                title="💎 Premium Inativo",
+                title="<:y_gema:1585488812648173610> Premium Inativo",
                 description=(
                     "Este servidor **não tem premium ativo**.\n\n"
                     "Ative com `/premium comprar` pra desbloquear:\n"
@@ -414,7 +414,7 @@ class PremiumCommands(commands.Cog):
             + (f"**Comprador:** <@{comprador}>" if comprador else "")
         )
         emb = discord.Embed(
-            title="💎 Premium Ativo",
+            title="<:y_gema:1585488812648173610> Premium Ativo",
             description=desc, color=0x57F287,
         )
         await interaction.response.send_message(embed=emb, ephemeral=True)
@@ -433,16 +433,16 @@ class PremiumCommands(commands.Cog):
 
         if isinstance(original, app_commands.CheckFailure):
             return await _avisar(
-                "❌ Eita, você **não tem permissão** pra isso, bb!\n"
+                "<:y_ban_x:1585486248389247067> Eita, você **não tem permissão** pra isso, bb!\n"
                 "> Só pra **Admins** ou quem tem o cargo **PoinMod** 💕"
             )
 
         if isinstance(original, app_commands.CommandOnCooldown):
             return await _avisar(
-                f"⏳ Calma aí! Tente novamente em {original.retry_after:.1f}s."
+                f"<:y_tempo:1585488774459039787> Calma aí! Tente novamente em {original.retry_after:.1f}s."
             )
 
-        await _avisar("❌ Ops! Algo deu errado... A equipe já foi notificada.")
+        await _avisar("<:y_ban_x:1585486248389247067> Ops! Algo deu errado... A equipe já foi notificada.")
         cmd = interaction.command.name if interaction.command else "?"
         logger.exception(
             "Cog: PremiumCommands | Cmd: /%s | User: %s | Guild: %s | %s",

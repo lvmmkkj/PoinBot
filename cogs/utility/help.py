@@ -235,7 +235,7 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/xp importar", "desc": "Importa do MEE6."}],
     },
     "prestigio": {
-        "resumo": "Recomeça do nível 0 e ganha um emblema ⭐ permanente.",
+        "resumo": "Recomeça do nível 0 e ganha um emblema <:y_parceiro:1585486266441662474> permanente.",
         "explicacao": "Precisa ser ligado pelo servidor com `/config prestigio`. Seu nível e XP voltam a zero; moedas, conquistas, cargos e XP da temporada continuam. O prestígio aparece no `/ranking`.",
         "args": [],
         "exemplos": [{"cmd": "/prestigio", "desc": "Mostra quanto falta ou pede a confirmação."}],
@@ -253,11 +253,11 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/config represa premio:500", "desc": "500 moedas para cada um que ajudar."}],
     },
     "config destaques": {
-        "resumo": "[Admin] Liga o mural de mensagens com muitas ⭐.",
-        "explicacao": "A mensagem que chegar ao mínimo de ⭐ é copiada para o canal escolhido e o autor ganha 50 XP. Estrela do próprio autor e de bots não conta. Mensagens de canais restritos não vão para o mural.",
+        "resumo": "[Admin] Liga o mural de mensagens com muitas <:y_parceiro:1585486266441662474>.",
+        "explicacao": "A mensagem que chegar ao mínimo de <:y_parceiro:1585486266441662474> é copiada para o canal escolhido e o autor ganha 50 XP. Estrela do próprio autor e de bots não conta. Mensagens de canais restritos não vão para o mural.",
         "args": [
             {"nome": "canal", "tipo": "Canal", "obrigatorio": False, "desc": "Vazio desliga."},
-            {"nome": "minimo", "tipo": "Número", "obrigatorio": False, "desc": "Quantas ⭐ (padrão 5)."},
+            {"nome": "minimo", "tipo": "Número", "obrigatorio": False, "desc": "Quantas <:y_parceiro:1585486266441662474> (padrão 5)."},
         ],
         "exemplos": [{"cmd": "/config destaques canal:#destaques minimo:5", "desc": "Liga com 5 estrelas."}],
     },
@@ -285,7 +285,7 @@ DETALHES: dict[str, dict] = {
     },
     "conquistas": {
         "resumo": "Mostra as conquistas de um membro neste servidor.",
-        "explicacao": "Lista todas as conquistas: as desbloqueadas com ✅ e as bloqueadas com o progresso (ex: `340/1000`). Elas são ganhas sozinhas por nível, mensagens, horas em call, sequência de dias e vitórias em mini-games, e o Poin avisa no chat quando você desbloqueia uma.",
+        "explicacao": "Lista todas as conquistas: as desbloqueadas com <:y_acesso_total:1585486243397902376> e as bloqueadas com o progresso (ex: `340/1000`). Elas são ganhas sozinhas por nível, mensagens, horas em call, sequência de dias e vitórias em mini-games, e o Poin avisa no chat quando você desbloqueia uma.",
         "args": [
             {"nome": "membro", "tipo": "Usuário", "obrigatorio": False, "desc": "De quem ver (padrão: você)"},
         ],
@@ -469,7 +469,7 @@ class HelpView(ui.LayoutView):
             url="https://discord.gg/snGDwy79Rs",
         )
         b_invite = ui.Button(
-            label="Convidar Bot", emoji="➕",
+            label="Convidar Bot", emoji="<:y_helper:1585486256023011338>",
             style=discord.ButtonStyle.link,
             url=(
                 "https://discord.com/oauth2/authorize"
@@ -482,7 +482,7 @@ class HelpView(ui.LayoutView):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "❌ Este menu interativo não pertence a você. "
+                "<:y_ban_x:1585486248389247067> Este menu interativo não pertence a você. "
                 "Utilize `/ajuda` para abrir o seu próprio painel.",
                 ephemeral=True,
             )
@@ -522,7 +522,7 @@ class HelpCog(commands.Cog):
         if categoria == "prem":
             c.add_item(comp.separator())
             c.add_item(comp.text(
-                "💎 **Quer desbloquear todo o potencial?**\n"
+                "<:y_gema:1585488812648173610> **Quer desbloquear todo o potencial?**\n"
                 "Ative o nível Premium no seu servidor executando `/premium comprar`."
             ))
 
@@ -537,7 +537,7 @@ class HelpCog(commands.Cog):
             for key, info in CATEGORIAS.items() if key != "inicio"
         )
         c.add_item(comp.text(
-            f"## 🦦 Ajuda do Poin\nSão **{total}** comandos. Escolha uma categoria no menu abaixo.\n\n{secoes}"
+            f"## <:y_poin:1585486269125886153> Ajuda do Poin\nSão **{total}** comandos. Escolha uma categoria no menu abaixo.\n\n{secoes}"
         ))
         c.add_item(comp.text(
             "-# `[Todos]` qualquer pessoa · `[Mod]` moderação · `[Staff]` staff do tribunal · `[Admin]` admin ou PoinMod · `[Premium]` servidor Premium"
@@ -559,7 +559,7 @@ class HelpCog(commands.Cog):
         cont.add_item(comp.separator())
 
         cont.add_item(comp.text(
-            f"📖 **Explicação:**\n{explicacao}\n\n"
+            f"<:y_docs:1585486252973625426> **Explicação:**\n{explicacao}\n\n"
             f"📂 **Categoria:** {info_cat['emoji']} {info_cat['nome']}\n"
             f"⚡ **Sintaxe de Utilização:** `/{c}`"
         ))
@@ -573,18 +573,18 @@ class HelpCog(commands.Cog):
                 for arg in args
             ]
             cont.add_item(comp.separator())
-            cont.add_item(comp.text("📥 **Argumentos / Parâmetros**\n" + "\n".join(args_txt)))
+            cont.add_item(comp.text("<:y_caixa:1585488828825731133> **Argumentos / Parâmetros**\n" + "\n".join(args_txt)))
 
         if det.get("exemplos"):
             exemplos = "\n".join(
-                f"• `{e['cmd']}`\n  └ 💬 _{e['desc']}_" for e in det["exemplos"]
+                f"• `{e['cmd']}`\n  └ <:y_suporte:1585486277640200262> _{e['desc']}_" for e in det["exemplos"]
             )
             cont.add_item(comp.separator())
             cont.add_item(comp.text(f"💡 **Exemplos Práticos**\n{exemplos}"))
 
         if det.get("notas"):
             cont.add_item(comp.separator())
-            cont.add_item(comp.text(f"⚠️ **Notas Importantes**\n{det['notas']}"))
+            cont.add_item(comp.text(f"<:y_aviso:1585488768666705960> **Notas Importantes**\n{det['notas']}"))
 
         cont.add_item(comp.separator())
         cont.add_item(comp.text(
@@ -626,7 +626,7 @@ class HelpCog(commands.Cog):
 
             if not achado:
                 return await interaction.response.send_message(
-                    f"❌ O comando `{chave}` especificado não foi encontrado "
+                    f"<:y_ban_x:1585486248389247067> O comando `{chave}` especificado não foi encontrado "
                     f"na base de dados.",
                     ephemeral=True,
                 )
@@ -656,14 +656,14 @@ class HelpCog(commands.Cog):
                 pass
 
         if isinstance(original, (app_commands.CheckFailure, app_commands.MissingPermissions)):
-            return await _avisar("❌ Você não tem permissão para usar este comando.")
+            return await _avisar("<:y_ban_x:1585486248389247067> Você não tem permissão para usar este comando.")
 
         if isinstance(original, app_commands.CommandOnCooldown):
             return await _avisar(
-                f"⏳ Comando em cooldown. Tente em {original.retry_after:.1f}s."
+                f"<:y_tempo:1585488774459039787> Comando em cooldown. Tente em {original.retry_after:.1f}s."
             )
 
-        await _avisar("❌ Ocorreu um erro ao processar o comando de ajuda. "
+        await _avisar("<:y_ban_x:1585486248389247067> Ocorreu um erro ao processar o comando de ajuda. "
                       "A equipe já foi notificada.")
         cmd = interaction.command.name if interaction.command else "?"
         logger.exception(
