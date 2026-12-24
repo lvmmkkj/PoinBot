@@ -584,7 +584,6 @@ tr.is-link { cursor: pointer; }
 .parc-card p { margin: 2px 0 0; color: var(--muted); font-size: .88rem; line-height: 1.4; }
 /* Premium (home) */
 .lp-premium { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; align-items: center; padding: 36px; border: 1px solid var(--primary-border); border-radius: var(--radius); background: linear-gradient(120deg, var(--primary-soft), rgba(26, 20, 16, .85) 60%); }
-.lp-premium .h-section { margin: 12px 0 14px; }
 .lp-premium .feat-list { margin: 0; display: grid; gap: 10px; }
 .lp-premium-preco { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .lp-premium-preco strong { font-family: var(--font-display); font-size: 2.6rem; line-height: 1.1; }
@@ -596,3 +595,5 @@ tr.is-link { cursor: pointer; }
   .parc-track { animation: none; flex-wrap: wrap; width: auto; justify-content: center; }
   .parc-track [aria-hidden="true"] { display: none; }
 }
+/* Selo (eyebrow) não encosta no título */
+.eyebrow + .h-section { margin-top: 16px; }
