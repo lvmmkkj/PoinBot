@@ -149,6 +149,7 @@ class SetupView(ui.View):
         self.author_id = author_id
         self.guild = guild
         self.opts = SetupOptions()
+        self.applying = False
 
         self.btn_roles = ToggleButton("1. Cargos de Nível", "create_roles", self.opts.create_roles)
         self.btn_poinmod = ToggleButton("2. Cargo PoinMod", "create_poinmod", self.opts.create_poinmod)
@@ -193,6 +194,12 @@ class SetupView(ui.View):
 
     async def _on_role_select(self, interaction: discord.Interaction):
         selected_role = self.role_select.values[0]
+        # @everyone como gestão tornaria o #poin-logs público.
+        if selected_role.is_default():
+            return await interaction.response.send_message(
+                "<:y_ban_x:1585486248389247067> O `@everyone` não pode ser o cargo de gestão.",
+                ephemeral=True,
+            )
         self.opts.management_role_id = selected_role.id
         await interaction.response.edit_message(embed=self.build_embed(), view=self)
 
@@ -246,6 +253,10 @@ class SetupView(ui.View):
                 ephemeral=True,
             )
 
+        if self.applying:  # clique duplo criaria cargos e canais repetidos
+            return await interaction.response.defer()
+        self.applying = True
+
         for item in self.children:
             item.disabled = True
 
@@ -264,6 +275,7 @@ class SetupView(ui.View):
             logger.exception(f"[Setup] Falha crítica na guild {interaction.guild.id}")
 
             # ─── FIX: reabilita botões em caso de erro ───
+            self.applying = False
             for item in self.children:
                 item.disabled = False
             try:
