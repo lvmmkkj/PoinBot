@@ -39,6 +39,10 @@
       <h2>4. Compartilhamento</h2>
       <p>Não vendemos nem compartilhamos seus dados com terceiros. Usamos o <strong>Supabase</strong> para armazenamento e o <strong>Mercado Pago</strong> para pagamentos — ambos possuem políticas próprias de segurança e conformidade.</p>
 
+      {% if adsense_client %}
+      <p><strong>Anúncios:</strong> o painel exibe anúncios do Google AdSense. O Google e seus parceiros usam cookies para exibir anúncios com base em visitas a este e a outros sites. Você pode desativar a personalização em <a href="https://adssettings.google.com" target="_blank" rel="noopener">Configurações de anúncios do Google</a> e ler <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">como o Google usa esses dados</a>.</p>
+      {% endif %}
+
       <h2>5. Remoção de dados</h2>
       <p>Você pode solicitar a remoção dos seus dados a qualquer momento entrando no <a href="{{ discord_invite }}" target="_blank" rel="noopener">servidor de suporte</a>. Administradores também podem resetar dados via comandos <code>/xp resetar</code> e <code>/painel</code>.</p>
 

@@ -23,7 +23,7 @@ from shared.cache import TTLCache, guild_cache
 import aiohttp
 import discord
 from flask import (
-    Blueprint, current_app, jsonify, redirect, render_template,
+    Blueprint, abort, current_app, jsonify, redirect, render_template,
     request, session,
 )
 
@@ -489,12 +489,32 @@ def render_markdown(text):
 # ============================================================
 # Headers de segurança
 # ============================================================
+def _adsense() -> tuple[str, str]:
+    """(client, slot) do AdSense. Vazios = site sem anúncio."""
+    client = (os.getenv("ADSENSE_CLIENT") or "").strip()
+    slot = (os.getenv("ADSENSE_SLOT") or "").strip()
+    if not re.fullmatch(r"ca-pub-\d{10,20}", client):
+        return "", ""
+    return client, slot if slot.isdigit() else ""
+
+
+@web_bp.route("/ads.txt")
+def ads_txt():
+    client, _ = _adsense()
+    if not client:
+        abort(404)
+    linha = f"google.com, {client.removeprefix('ca-')}, DIRECT, f08c47fec0942fa0\n"
+    return linha, 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
 @web_bp.after_app_request
 def _security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Permissions-Policy", "interest-cohort=()")
+    # O AdSense carrega de vários domínios que mudam; só o painel com anúncio libera https:.
+    ads = " https:" if all(_adsense()) and request.path.startswith("/dashboard/") else ""
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
@@ -507,13 +527,13 @@ def _security_headers(resp):
             "https://fonts.googleapis.com; "
         "script-src 'self' 'unsafe-eval' 'unsafe-inline' "
             "https://cdn.jsdelivr.net "
-            "https://unpkg.com; "
+            f"https://unpkg.com{ads}; "
         "font-src 'self' data: "
             "https://cdn.jsdelivr.net "
             "https://fonts.gstatic.com; "
         "connect-src 'self' "
-            "https://unpkg.com; "
-        "frame-src 'none'; "
+            f"https://unpkg.com{ads}; "
+        f"frame-src {ads.strip() or chr(39) + 'none' + chr(39)}; "
         "form-action 'self' "
             "https://www.mercadopago.com.br "
             "https://www.mercadopago.com; "
@@ -544,6 +564,8 @@ def _inject_globals():
         "csrf_token": session.get("csrf_token", ""),
         "bot_avatar_url": bot_avatar,
         "is_site_owner": _is_owner(),
+        "adsense_client": _adsense()[0],
+        "adsense_slot": _adsense()[1],
     }
 
 

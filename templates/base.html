@@ -11,6 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="/static/img/og.png">
 <meta name="theme-color" content="#f08742">
+{% if adsense_client %}<meta name="google-adsense-account" content="{{ adsense_client }}">{% endif %}
 
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="icon" type="image/png" href="{{ static_url('img/otters/wave.png') }}">
