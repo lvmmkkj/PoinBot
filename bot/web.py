@@ -280,8 +280,15 @@ _invite_cache: dict[str, tuple[str | None, float]] = {}
 _INVITE_CACHE_TTL = 3600  # 1 hora
 
 
+def _servidor_publico(guild: discord.Guild) -> bool:
+    """Só vai para a vitrine quem se abriu ao público: Comunidade, Descoberta ou URL personalizada."""
+    return bool(guild.vanity_url_code) or not {"COMMUNITY", "DISCOVERABLE"}.isdisjoint(guild.features)
+
+
 def _get_invite_cached(guild: discord.Guild) -> str | None:
     """Retorna invite URL do cache ou busca (com TTL de 1h)."""
+    if guild.vanity_url_code:
+        return f"https://discord.gg/{guild.vanity_url_code}"
     gid = str(guild.id)
     now = _time.time()
 
@@ -292,17 +299,14 @@ def _get_invite_cached(guild: discord.Guild) -> str | None:
     url: str | None = None
     me = guild.me
 
-    if me and me.guild_permissions.manage_guild:
-        invites = _run_async(guild.invites(), quiet=True)
-        if invites:
-            url = invites[0].url
-
-    if not url and me:
+    # Nunca reaproveita convite alheio nem abre porta por canal restrito
+    if me:
         for ch in guild.text_channels:
-            if not ch.permissions_for(me).create_instant_invite:
+            if not (ch.permissions_for(guild.default_role).view_channel
+                    and ch.permissions_for(me).create_instant_invite):
                 continue
             new_inv = _run_async(
-                ch.create_invite(max_age=0, max_uses=0, reason="Vitrine do site"),
+                ch.create_invite(max_age=0, max_uses=0, unique=False, reason="Vitrine do site"),
                 quiet=True,
             )
             if new_inv:
@@ -957,7 +961,7 @@ def _montar_ranking(bot) -> dict:
         res_ign = bot.supabase.table("featured_servers_ignore").select("guild_id").execute()
         ignored_ids = {r["guild_id"] for r in res_ign.data} if res_ign.data else set()
 
-        valid_guilds = [g for g in bot.guilds if str(g.id) not in ignored_ids]
+        valid_guilds = [g for g in bot.guilds if str(g.id) not in ignored_ids and _servidor_publico(g)]
         top_guilds = sorted(valid_guilds, key=lambda g: g.member_count or 0, reverse=True)[:6]
 
         top_servers = [

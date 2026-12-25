@@ -30,7 +30,9 @@ class Represa(unittest.IsolatedAsyncioTestCase):
         bot = MagicMock()
         linha = {"guild_id": "1", "done": True}
         cog = NS(bot=bot, db=NS(_run=AsyncMock(return_value=NS(data=[linha]))))
-        with patch("cogs.leveling.core._invalidate_guild") as limpa:
+        limpa = MagicMock()
+        # test_comandos descarrega as extensões: patch pelo nome do módulo acertaria outra cópia
+        with patch.dict(LevelingCore.reset_weekly_task.coro.__globals__, {"_invalidate_guild": limpa}):
             await LevelingCore.reset_weekly_task.coro(cog)
         limpa.assert_called_once_with("1")  # o andar mudou no banco
         bot.dispatch.assert_called_once_with("poin_represa", linha)
