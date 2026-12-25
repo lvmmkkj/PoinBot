@@ -326,6 +326,7 @@
                 <input type="url" id="input-custom-bg" class="input-dark" value="{% if bg and 'default_' not in bg %}{{ bg }}{% endif %}" data-default="" data-validate="url-img" data-err-id="err-bg_url" aria-describedby="err-bg_url"{% if erros.get('bg_url') %} aria-invalid="true"{% endif %} placeholder="Ou cole o link de uma imagem (https://...)" oninput="document.getElementById('input-bg-url').value = this.value; updatePreview(); clearBannerSelection();">
                 {{ pc.erro('bg_url') }}
                 <p class="field-hint">Link direto da imagem. Conferimos se ela abre ao salvar.</p>
+                {{ pc.galeria(packs) }}
               </div>
 
               <div class="grid-2" style="gap: 20px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 5px;">

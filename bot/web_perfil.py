@@ -24,6 +24,8 @@ from bot.web import (
     web_bp,
 )
 
+from utils.artes import bloqueio, packs_publicados
+
 logger = logging.getLogger(__name__)
 
 
@@ -78,6 +80,13 @@ def meu_perfil():
     else:
         can_edit_profile = is_user_premium
         is_guild_premium = True
+
+    if bloqueio(bot.supabase, user_id):
+        if request.method == "POST":
+            flash("Seu perfil está bloqueado para edição por uso indevido.", "error")
+            return redirect(url_for("web.meu_perfil", guild_id=guild_id))
+        can_edit_profile = False
+        flash("Seu perfil está bloqueado para edição por uso indevido.", "error")
 
     erros: dict[str, str] = {}
     rascunho: dict[str, Any] = {}
@@ -241,6 +250,7 @@ def meu_perfil():
         available_badges=available_badges,
         selected_badges=selected_badges,
         erros=erros,
+        packs=packs_publicados(bot.supabase),
         active_page="profile",
         title="Meu Perfil",
         page_icon="user-cog",

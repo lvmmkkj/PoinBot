@@ -12,6 +12,7 @@ import discord
 from discord.ext import commands, tasks
 
 from bot.organizar import organizar
+from utils.artes import COMUNIDADE_ID
 from bot.errors import install as install_error_handler, report_error
 from shared.novidades import publicar_novidades
 from shared.supabase_client import build_database
@@ -58,6 +59,7 @@ EXTENSIONS = [
     "cogs.minigames",
     "cogs.fun",
     "cogs.discordforge",
+    "cogs.artes",
 ]
 
 
@@ -197,6 +199,11 @@ class LevelBot(commands.AutoShardedBot):
             logger.info("✨ %s comandos slash sincronizados!", len(synced))
         except Exception as e:
             logger.exception("❌ Erro ao sincronizar slash: %s", e)
+
+        try:  # /arte existe só na comunidade oficial
+            await self.tree.sync(guild=discord.Object(id=COMUNIDADE_ID))
+        except discord.HTTPException as e:
+            logger.warning("⚠️ Sync do /arte na comunidade falhou: %s", e)
 
         # Posts novos da pasta novidades/ vão para a aba Novidades do site
         self._task_novidades = asyncio.create_task(publicar_novidades(self))

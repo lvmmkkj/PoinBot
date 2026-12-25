@@ -20,6 +20,7 @@ from shared.cache import emoji_image_cache, rank_card_cache
 from shared.constants import xp_no_nivel
 from utils import embeds, components as comp
 from utils.imagem_url import checar_imagem_url, host_publico
+from utils.artes import bloqueio
 
 logger = logging.getLogger(__name__)
 
@@ -561,6 +562,8 @@ class ProfileCog(commands.Cog):
         """Mostra o card com as mudanças e pede confirmação antes de salvar.
         A interação já precisa ter sido respondida (defer)."""
         gid, uid = str(interaction.guild.id), str(interaction.user.id)
+        if await asyncio.to_thread(bloqueio, self.bot.supabase, uid):
+            return await interaction.followup.send(embed=embeds.error("Seu perfil está bloqueado para edição por uso indevido."), ephemeral=True)
         perfil = dict(await self._get_profile(gid, uid))
         perfil.update(mudancas)
         view = PreviaPerfilView(self, uid, gid, mudancas, descricao, exige_premium)
@@ -1142,6 +1145,8 @@ class ProfileCog(commands.Cog):
                 ephemeral=True,
             )
         gid, uid = str(interaction.guild.id), str(interaction.user.id)
+        if await asyncio.to_thread(bloqueio, self.bot.supabase, uid):
+            return await interaction.followup.send(embed=embeds.error("Seu perfil está bloqueado para edição por uso indevido."), ephemeral=True)
         perfil = await self._get_profile(gid, uid)
         perfil["bio"] = texto
         try:
