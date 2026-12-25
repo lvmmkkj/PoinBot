@@ -996,7 +996,7 @@ class ProfileCog(commands.Cog):
         dentro, necessario = xp_no_nivel(exp, nivel)
         pct = min(1.0, dentro / necessario) if necessario > 0 else 0
         preenchido = int(pct * 14)
-        barra = "█" * preenchido + "░" * (14 - preenchido)
+        barra = "▰" * preenchido + "▱" * (14 - preenchido)
 
         rank_txt = server_rank if server_rank else "?"
         global_rank_txt = global_rank if global_rank else "?"
@@ -1012,7 +1012,7 @@ class ProfileCog(commands.Cog):
         progresso_txt = (
             f"**Nível** `{nivel}`\n"
             f"**XP** `{dentro}/{necessario}`\n"
-            f"`{barra}` **{round(pct * 100)}%**"
+            f"{barra} **{round(pct * 100)}%**"
         )
         if alvo.display_avatar:
             c.add_item(comp.section(progresso_txt, comp.thumb(alvo.display_avatar.url)))

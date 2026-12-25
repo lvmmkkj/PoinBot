@@ -27,10 +27,10 @@ except ImportError:
 
 def _barra_progresso(atual: int, total: int, tamanho: int = 12) -> str:
     if total <= 0:
-        return "░" * tamanho
+        return "▱" * tamanho
     pct = max(0.0, min(1.0, atual / total))
     preenchido = min(tamanho, int(pct * tamanho))
-    return "█" * preenchido + "░" * (tamanho - preenchido)
+    return "▰" * preenchido + "▱" * (tamanho - preenchido)
 
 
 def _formatar_bytes(bytes_: float) -> str:
@@ -207,7 +207,7 @@ class InfoCog(commands.Cog):
             c.add_item(comp.text(
                 f"**<:y_grafico:1585488787985797170> Nível Atual**\n"
                 f"**Nível** `{nivel}` · **XP Total** `{exp}`\n"
-                f"`{_barra_progresso(dentro, necessario)}` `{pct}%`"
+                f"{_barra_progresso(dentro, necessario)} `{pct}%`"
             ))
 
         if isinstance(alvo, discord.Member):
