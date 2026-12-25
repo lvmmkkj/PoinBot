@@ -368,6 +368,8 @@ def _dados_item_loja(form, guild_id: str, atual: dict | None = None,
     moedas_max = _int(extra["use_coins_max"] or 0)
     if moedas is None or moedas_max is None or not 0 <= moedas <= 1_000_000_000 or not 0 <= moedas_max <= 1_000_000_000:
         return None, "Moedas ao usar precisam ser um número entre 0 e 1.000.000.000."
+    if not premium and moedas_max:
+        moedas_max = max(moedas_max, moedas) if moedas else 0
     if moedas_max and not 0 < moedas <= moedas_max:
         return None, "No prêmio aleatório, o máximo precisa ser maior ou igual ao mínimo."
 

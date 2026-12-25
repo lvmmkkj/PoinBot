@@ -228,10 +228,11 @@ async def _abrir_item(cog, inter: discord.Interaction, entrada: dict):
         vender = ui.Button(label=f"Vender por {valor:,}", style=discord.ButtonStyle.danger)
 
         async def _vender(i: discord.Interaction):
+            await i.response.defer(ephemeral=True, thinking=True)
             res = await cog.service.sell_item(uid, gid, inv_id)
             msg = (f"Você vendeu **{nome}** por **{res['value']:,}**. Saldo: **{res['new_balance']:,}**."
                    if res.get("ok") else "Não deu para vender: o item não está mais disponível.")
-            await i.response.send_message(msg, ephemeral=True)
+            await i.followup.send(msg, ephemeral=True)
 
         vender.callback = _vender
         botoes.append(vender)
@@ -247,8 +248,9 @@ async def _abrir_item(cog, inter: discord.Interaction, entrada: dict):
         vender_a = ui.Button(label="Vender")
 
         async def _dar(j: discord.Interaction):
+            await j.response.defer(ephemeral=True, thinking=True)
             ok = await cog.service.gift_item(uid, alvo.id, gid, inv_id)
-            await j.response.send_message(
+            await j.followup.send(
                 f"🎁 Você deu **{nome}** para {alvo.mention}." if ok else "Não deu para presentear este item.",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
@@ -316,6 +318,7 @@ class Oferta(ui.LayoutView):
 
     async def aceitar(self, inter: discord.Interaction):
         self.fechada = True  # trava o clique duplo; o banco também confere
+        await inter.response.defer()  # o banco pode passar dos 3s do Discord
         cfg = await self.cog.econ.get_config(inter.guild_id)
         pct = taxa_pagamento(cfg)
         taxa = max(1, int(self.preco * pct / 100)) if pct else 0
@@ -323,7 +326,7 @@ class Oferta(ui.LayoutView):
             self.vendedor.id, self.comprador.id, inter.guild_id, self.entrada["id"], self.preco, self.preco - taxa)
         if res.get("error") == "insufficient_balance":
             self.fechada = False
-            return await inter.response.send_message("Você não tem moedas suficientes.", ephemeral=True)
+            return await inter.followup.send("Você não tem moedas suficientes.", ephemeral=True)
         texto = (f"✅ {self.comprador.mention} comprou **{self.nome}** de {self.vendedor.mention} "
                  f"por **{self.preco:,}** moedas." + (f" Taxa: {taxa:,}." if taxa else "")
                  if res.get("ok") else "Essa oferta não vale mais: o item não está disponível.")
@@ -336,7 +339,8 @@ class Oferta(ui.LayoutView):
         self.fechada = True
         self._montar(texto)
         self.stop()
-        await inter.response.edit_message(view=self, allowed_mentions=discord.AllowedMentions.none())
+        editar = inter.edit_original_response if inter.response.is_done() else inter.response.edit_message
+        await editar(view=self, allowed_mentions=discord.AllowedMentions.none())
 
     async def on_timeout(self):
         if self.mensagem and not self.fechada:
@@ -368,12 +372,16 @@ async def usar_item(cog, inter: discord.Interaction, entrada: dict) -> str:
     if res.get("coins"):
         partes.append(f"Você ganhou **{res['coins']:,}** moedas!")
     if res.get("xp"):
-        ganho = await cog.db.increment_xp(str(inter.guild_id), str(inter.user.id),
-                                          exp=res["xp"], weekly_exp=res["xp"])
-        partes.append(f"Você ganhou **{res['xp']:,}** de XP!")
-        if ganho["leveled_up"]:
-            cog.bot.dispatch("poin_level_up", inter.guild, inter.user, inter.channel, ganho["level"],
-                             await cog.db.get_guild_settings(str(inter.guild_id)))
+        try:
+            ganho = await cog.db.increment_xp(str(inter.guild_id), str(inter.user.id),
+                                              exp=res["xp"], weekly_exp=res["xp"])
+            partes.append(f"Você ganhou **{res['xp']:,}** de XP!")
+            if ganho["leveled_up"]:
+                cog.bot.dispatch("poin_level_up", inter.guild, inter.user, inter.channel, ganho["level"],
+                                 await cog.db.get_guild_settings(str(inter.guild_id)))
+        except Exception as e:
+            logger.exception("[loja] xp de uso item=%s user=%s: %s", item.get("id"), inter.user.id, e)
+            partes.append("Não consegui creditar o XP. Avise a staff.")
     if role:
         try:
             if role in inter.user.roles and res.get("expires_at") and not res.get("renewed"):

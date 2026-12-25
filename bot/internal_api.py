@@ -20,7 +20,7 @@ from flask import Flask, jsonify, request, session
 from bot.web import web_bp
 from bot.auth import auth_bp
 from cogs.leveling.core import vote_boost_cache
-from shared.supabase_client import _invalidate_guild
+from shared.supabase_client import _invalidate_guild, vitalicio
 from shared.webhook import enviar_webhook
 from utils import components as comp, embeds
 from bot.rate_limit import _client_ip
@@ -628,8 +628,8 @@ def create_flask_app(bot) -> Flask:
                     logger.exception("[MP WEBHOOK] Erro ao registrar pagamento %s: %s", payment_str, e)
                     return False
 
-                # get_premium_status: premium vencido não conta como ativo
-                if (await bot.db.get_premium_status(guild_id))["status"]:
+                # Vencido ou temporário não conta: quem pagou leva o vitalício
+                if vitalicio(await bot.db.get_premium_status(guild_id)):
                     logger.info("[MP WEBHOOK] Servidor %s já era premium. Ignorando ativação dupla.", guild_id)
                     return True
 

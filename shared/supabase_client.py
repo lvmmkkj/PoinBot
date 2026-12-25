@@ -64,6 +64,11 @@ def premium_ativo(info: dict | None) -> bool:
     return (exp if exp.tzinfo else exp.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc)
 
 
+def vitalicio(estado: dict | None) -> bool:
+    """Recebe o retorno de get_premium_status. Premium temporário não impede a compra."""
+    return bool(estado and estado["status"]) and not (estado.get("info") or {}).get("expires_at")
+
+
 class Database:
     def __init__(self, client: Client | None = None):
         self.supabase = client or _build_sync_client()

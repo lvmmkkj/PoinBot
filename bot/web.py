@@ -21,6 +21,7 @@ from PIL import Image
 import time as _time
 from shared.cache import TTLCache, guild_cache
 from shared.ranking import lideres_ativos
+from shared.supabase_client import vitalicio
 
 import aiohttp
 import discord
@@ -519,6 +520,18 @@ def _adsense() -> tuple[str, str]:
     if not re.fullmatch(r"ca-pub-\d{10,20}", client):
         return "", ""
     return client, slot if slot.isdigit() else ""
+
+
+@web_bp.route("/robots.txt")
+def robots_txt():
+    return current_app.response_class("User-agent: *\nAllow: /\nSitemap: https://poin.yngs.dev/sitemap.xml\n", mimetype="text/plain")
+
+
+@web_bp.route("/sitemap.xml")
+def sitemap_xml():
+    paginas = ("/", "/comandos", "/calculadora", "/faq", "/premium", "/blog", "/termos", "/privacidade")
+    urls = "".join(f"<url><loc>https://poin.yngs.dev{p}</loc></url>" for p in paginas)
+    return current_app.response_class(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', mimetype="application/xml")
 
 
 @web_bp.route("/ads.txt")
@@ -1234,6 +1247,10 @@ def premium_checkout():
     mp_token = os.getenv("MP_ACCESS_TOKEN")
     if not mp_token:
         return render_template("premium.html", erro="Pagamento indisponível no momento.")
+
+    # Falha na consulta não bloqueia a venda (get_premium_status devolve status False)
+    if vitalicio(_run_async(bot.db.get_premium_status(guild_id))):
+        return render_template("premium.html", erro="Este servidor já possui o Premium Vitalício.")
 
     base_url = (os.getenv("BASE_URL") or "").rstrip("/")
     guild_name = g.name

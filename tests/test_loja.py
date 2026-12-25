@@ -59,9 +59,28 @@ class Loja(unittest.IsolatedAsyncioTestCase):
         vendedor, comprador = NS(id=1, mention="<@1>"), NS(id=2, mention="<@2>")
         oferta = shop_telas.Oferta(cog, {"id": 7, "shop_items": {"name": "x"}}, vendedor, comprador, 100)
         inter = MagicMock(guild_id=3)
-        inter.response.edit_message = AsyncMock()
+        inter.response.defer = AsyncMock()
+        inter.edit_original_response = AsyncMock()
         await oferta.aceitar(inter)
+        inter.response.defer.assert_awaited_once()
+        inter.edit_original_response.assert_awaited_once()
         cog.service.trade_item.assert_awaited_once_with(1, 2, 3, 7, 100, 90)
+
+    def test_sem_premium_o_maximo_antigo_nao_trava_as_moedas(self):
+        atual = {"use_coins_max": 50}
+        form = {"name": "Caixa", "price": "100", "usable": "1", "per_user_limit": "1"}
+        with patch.object(web_economia, "_guild_obj", return_value=None):
+            sem, erro = web_economia._dados_item_loja(form, "1", atual)
+            maior, erro2 = web_economia._dados_item_loja({**form, "use_coins": "60"}, "1", atual)
+        self.assertEqual((sem["use_coins_max"], erro), (None, None))
+        self.assertEqual((maior["use_coins_max"], erro2), (60, None))
+
+    async def test_usar_item_com_xp_falhando_avisa(self):
+        res = {"ok": True, "xp": 5, "coins": 0}
+        cog = NS(service=NS(use_item=AsyncMock(return_value=res)),
+                 db=NS(increment_xp=AsyncMock(side_effect=RuntimeError)), _avisar_staff=AsyncMock())
+        msg = await shop_telas.usar_item(cog, MagicMock(), {"id": 1, "shop_items": {}})
+        self.assertIn("creditar o XP", msg)
 
     async def test_usar_item_sem_poder_dar_o_cargo_nao_gasta(self):
         cog, inter = NS(service=NS(use_item=AsyncMock())), MagicMock()

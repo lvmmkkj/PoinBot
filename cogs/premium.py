@@ -15,6 +15,8 @@ from discord.ext import commands
 from utils.checks import is_admin_or_poinmod
 from shared.constants import PREMIUM_PRICE
 from shared.cache import xp_cooldowns
+from shared.shop_service import ler_data
+from shared.supabase_client import vitalicio
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +77,7 @@ class PremiumView(discord.ui.View):
 
         # O webhook do Mercado Pago pode ter ativado o premium antes do clique
         try:
-            if await self.bot.db.is_premium(str(self.guild_id)):
+            if vitalicio(await self.bot.db.get_premium_status(str(self.guild_id))):
                 _disable_non_link_children(self)
                 try:
                     if interaction.message:
@@ -113,7 +115,7 @@ class PremiumView(discord.ui.View):
             )
 
         try:
-            if (await self.bot.db.get_premium_status(self.guild_id))["status"]:
+            if vitalicio(await self.bot.db.get_premium_status(self.guild_id)):
                 return await interaction.followup.send(
                     "<:warning:1566274393787731978> Este servidor já possui Premium Vitalício ativo!",
                     ephemeral=True,
@@ -339,14 +341,13 @@ class PremiumCommands(commands.Cog):
                 "<:negative:1566274395603738634> Só em servidores.", ephemeral=True,
             )
 
-        ativo = await self.db.is_premium(str(interaction.guild.id))
-        if ativo:
-            return await interaction.response.send_message(
+        await interaction.response.defer(ephemeral=True)
+        if vitalicio(await self.db.get_premium_status(str(interaction.guild.id))):
+            return await interaction.followup.send(
                 "<:positive:1566274397466009691> Este servidor já possui o **Premium Vitalício** ativo!",
                 ephemeral=True,
             )
 
-        await interaction.response.defer(ephemeral=True)
         gid, gname = str(interaction.guild.id), interaction.guild.name
         uid = str(interaction.user.id)
 
@@ -408,10 +409,12 @@ class PremiumCommands(commands.Cog):
 
         info = await self.db.get_premium_info(gid)
         comprador = info.get("user_id") if info else None
+        expira = ler_data(info.get("expires_at")) if info else None
+        tipo = f"Temporário, expira <t:{int(expira.timestamp())}:R>" if expira else "Vitalício"
 
         desc = (
             f"**Servidor:** {interaction.guild.name}\n"
-            f"**Tipo:** Vitalício\n"
+            f"**Tipo:** {tipo}\n"
             + (f"**Comprador:** <@{comprador}>" if comprador else "")
         )
         emb = discord.Embed(
