@@ -66,7 +66,7 @@ class UtilitiesCog(commands.Cog):
             embed=embeds.success(
                 "Obrigado por nos ajudar a melhorar o bot! "
                 "Sua mensagem foi enviada para a equipe de desenvolvimento.",
-                title="<:y_acesso_total:1585486243397902376> Bug reportado com sucesso",
+                title="<:positive:1566274397466009691> Bug reportado com sucesso",
             ),
             ephemeral=True,
         )

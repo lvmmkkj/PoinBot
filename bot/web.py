@@ -247,11 +247,11 @@ POIN_EMOJIS = {
     "searchicon": "1562655698314330112",
     "devicon": "1562655706493227008",
     "boostericon": "1562655715896856586",
-    "stafficon": "156265568483906600",
+    "stafficon": "1562655684883906600",
     "plusicon": "1562655690542153748",
-    "minusicon": "156265568856767677",
+    "minusicon": "1562655688566767677",
     "linkicon": "1562655693947805786",
-    "gifticon": "15626556855657564989",
+    "gifticon": "1562655686557564989",
     "mediaicon": "1562655683231621160",
     "ticketicon": "1562655692077142146",
 }
@@ -758,12 +758,14 @@ def privacidade():
 @web_bp.route("/api/calc", methods=["POST"])
 @_rate_limit(limit=60, window=60)
 def api_calc():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
     modo = str(data.get("modo") or "por_nivel").strip()
 
     def _int(v, default=0):
         try:
-            return int(v)
+            return min(int(v), 10**12)  # número gigante estourava a conta (erro 500)
         except Exception:
             return default
 
@@ -1130,7 +1132,10 @@ def perfil_publico(param):
         pass
 
     try:
-        user = bot.get_user(int(user_id)) or _run_async(bot.fetch_user(int(user_id)))
+        user = bot.get_user(int(user_id))
+        # Só pergunta ao Discord por quem tem dados: ID inventado na URL não gasta o limite da API
+        if not user and (perfil.keys() - {"social_links"} or xp):
+            user = _run_async(bot.fetch_user(int(user_id)))
         nome = user.name if user else f"Usuário {user_id}"
         avatar = user.display_avatar.url if user else "https://cdn.discordapp.com/embed/avatars/0.png"
     except Exception:

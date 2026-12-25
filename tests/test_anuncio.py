@@ -58,7 +58,7 @@ class TestarAnuncio(unittest.IsolatedAsyncioTestCase):
                   "announce_footer_text": "PoinBot • Sistema de Níveis"}
         emb = montar_anuncio(MEMBRO, MEMBRO.guild, 1, antigo)["embed"]
         self.assertEqual(emb.footer.text, rewards.DEFAULT_FOOTER)
-        self.assertIn("poin_star", emb.title)
+        self.assertIn("y_parceiro", emb.title)
 
     def test_validacao(self):
         self.assertIsNone(validar_anuncio({"announce_image": "https://a.com/b.png", "announce_thumbnail": "{avatar}"}))

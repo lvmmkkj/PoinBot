@@ -77,12 +77,12 @@ _DECO_NAMES = {
 }
 
 _BADGE_EMOJIS = {
-    "Staff": "<:poin_staff:1548095346465316905>",
-    "Bug": "<:poin_bug_hunter:1548095353738362961>",
-    "Beta": "<:poin_beta_user:1548095350395379823>",
-    "Premium": "<:poin_premium:1548105638889000980>",
-    "Dev": "<:poin_dev:1566656975142391868>",
-    "Apoiador": "<:poin_star:1553782200049336401>",
+    "Staff": "<:staff:1566274391774601277>",
+    "Bug": "<:bug_hunter:1566274388846706788>",
+    "Beta": "<:beta_user:1566274386892427284>",
+    "Premium": "<:premium:1566274385025704088>",
+    "Dev": "<:y_yngs_dev:1585486283403436053>",
+    "Apoiador": "<:y_apoiador:1585486245927059456>",
 }
 
 
@@ -96,12 +96,12 @@ class BadgeInfoView(discord.ui.View):
             embed=embeds.base(
                 "🏅 Informações sobre Badges",
                 "As badges são selos de prestígio exibidos no seu card de perfil.\n\n"
-                "<:poin_staff:1548095346465316905> **Staff**: Equipe de suporte/moderação.\n"
-                "<:poin_bug_hunter:1548095353738362961> **Bug**: Caçadores de bugs ativos.\n"
-                "<:poin_beta_user:1548095350395379823> **Beta**: Membros antigos e testadores.\n"
-                "<:poin_premium:1548105638889000980> **Premium**: Apoiadores do bot.\n"
-                "<:poin_dev:1566656975142391868> **Dev**: Apenas o desenvolvedor.\n"
-                "<:poin_star:1553782200049336401> **Apoiador**: Quem vota diariamente.",
+                "<:staff:1566274391774601277> **Staff**: Equipe de suporte/moderação.\n"
+                "<:bug_hunter:1566274388846706788> **Bug**: Caçadores de bugs ativos.\n"
+                "<:beta_user:1566274386892427284> **Beta**: Membros antigos e testadores.\n"
+                "<:premium:1566274385025704088> **Premium**: Apoiadores do bot.\n"
+                "<:y_yngs_dev:1585486283403436053> **Dev**: Apenas o desenvolvedor.\n"
+                "<:y_apoiador:1585486245927059456> **Apoiador**: Quem vota diariamente.",
                 color=embeds.PRIMARY,
             ),
             ephemeral=True,
@@ -117,16 +117,16 @@ class BadgeSelectView(discord.ui.View):
         self.lang = lang
 
         all_badges = {
-            "Staff": discord.SelectOption(label="Staff", value="Staff", emoji="<:y_mod:1585486258589802517>"),
+            "Staff": discord.SelectOption(label="Staff", value="Staff", emoji="<:staff:1566274391774601277>"),
             "Bug": discord.SelectOption(label="Bug", value="Bug", emoji="🐛"),
-            "Beta": discord.SelectOption(label="Beta", value="Beta", emoji="<:y_pocao:1585488825839394957>"),
-            "Premium": discord.SelectOption(label="Premium", value="Premium", emoji="<:y_gema:1585488812648173610>"),
+            "Beta": discord.SelectOption(label="Beta", value="Beta", emoji="<:beta_user:1566274386892427284>"),
+            "Premium": discord.SelectOption(label="Premium", value="Premium", emoji="<:premium:1566274385025704088>"),
             "Dev": discord.SelectOption(label="Dev", value="Dev", emoji="👨‍💻"),
             "Apoiador": discord.SelectOption(label="Apoiador", value="Apoiador", emoji="<:y_parceiro:1585486266441662474>"),
         }
         opcoes = [all_badges[b] for b in allowed if b in all_badges]
         if not opcoes:
-            opcoes = [discord.SelectOption(label="Nenhuma", value="none", emoji="<:y_ban_x:1585486248389247067>")]
+            opcoes = [discord.SelectOption(label="Nenhuma", value="none", emoji="<:negative:1566274395603738634>")]
 
         menu = discord.ui.Select(
             placeholder="Selecione até 3 badges para exibir...",
@@ -181,7 +181,7 @@ class AvatarDecorationView(discord.ui.View):
         self.lang = lang
         self.pagina = 0
 
-        none = discord.SelectOption(label="Nenhuma Moldura", value="none", emoji="<:y_ban_x:1585486248389247067>")
+        none = discord.SelectOption(label="Nenhuma Moldura", value="none", emoji="<:negative:1566274395603738634>")
         self.pagina_1 = [
             none,
             discord.SelectOption(label="Anjinho", value="anjinho_deco", emoji="😇"),
@@ -273,7 +273,7 @@ class AvatarDecorationView(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         await self.cog.enviar_previa(
             interaction, {"avatar_decoration": valor},
-            f"🎨 Moldura **{label}**." if valor else "<:y_ban_x:1585486248389247067> Remover a moldura.",
+            f"🎨 Moldura **{label}**." if valor else "<:negative:1566274395603738634> Remover a moldura.",
         )
 
 
@@ -308,7 +308,7 @@ class PreviaPerfilView(discord.ui.View):
         self.stop()
         await interaction.response.edit_message(embed=embed, attachments=[], view=None)
 
-    @discord.ui.button(label="Salvar", style=discord.ButtonStyle.success, emoji="<:y_acesso_total:1585486243397902376>")
+    @discord.ui.button(label="Salvar", style=discord.ButtonStyle.success, emoji="<:positive:1566274397466009691>")
     async def salvar(self, interaction: discord.Interaction, button):
         if self.exige_premium and not await self.cog._is_premium_buyer(self.guild_id, self.user_id):
             return await self._fechar(interaction, embeds.error(
@@ -328,7 +328,7 @@ class PreviaPerfilView(discord.ui.View):
             f"{self.descricao}\n\nSalvo! Veja o resultado com `/perfil rank`."
         ))
 
-    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="<:y_ban_x:1585486248389247067>")
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="<:negative:1566274395603738634>")
     async def cancelar(self, interaction: discord.Interaction, button):
         await self._fechar(interaction, embeds.info("Nada foi alterado.", title="Cancelado"))
 
@@ -379,8 +379,8 @@ class BackgroundSelectView(discord.ui.View):
             discord.SelectOption(label=nome, value=url, emoji="🖼️")
             for nome, url in DEFAULT_BACKGROUNDS.items()
         ]
-        opcoes.append(discord.SelectOption(label="Personalizado (URL)", value="custom", emoji="🔗"))
-        opcoes.append(discord.SelectOption(label="Remover fundo", value="none", emoji="<:y_ban_x:1585486248389247067>"))
+        opcoes.append(discord.SelectOption(label="Personalizado (URL)", value="custom", emoji="<:y_site:1585486273995481158>"))
+        opcoes.append(discord.SelectOption(label="Remover fundo", value="none", emoji="<:negative:1566274395603738634>"))
 
         menu = discord.ui.Select(placeholder="Escolha um plano de fundo...", options=opcoes)
         menu.callback = self._callback
@@ -404,7 +404,7 @@ class BackgroundSelectView(discord.ui.View):
 
         await interaction.response.defer(ephemeral=True, thinking=True)
         if escolha == "none":
-            await self.cog.enviar_previa(interaction, {"background_url": None}, "<:y_ban_x:1585486248389247067> Remover o plano de fundo.")
+            await self.cog.enviar_previa(interaction, {"background_url": None}, "<:negative:1566274395603738634> Remover o plano de fundo.")
         else:
             nome = next((n for n, u in DEFAULT_BACKGROUNDS.items() if u == escolha), "Fundo")
             await self.cog.enviar_previa(interaction, {"background_url": escolha}, f"🖼️ Plano de fundo **{nome}**.")
@@ -912,6 +912,7 @@ class ProfileCog(commands.Cog):
     profile_group = app_commands.Group(
         name="perfil",
         description=locale_str("Gerenciar perfil", en="Manage profile"),
+        guild_only=True,
     )
 
     @profile_group.command(

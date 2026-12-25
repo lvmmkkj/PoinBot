@@ -13,7 +13,7 @@ from discord.app_commands import locale_str
 from discord.ext import commands
 
 from shared.travas import (
-    CMD_GROUP_NAME, RESERVED_COMMANDS, COMANDOS_DIVERSAO, NOMES_ANTIGOS,  # noqa: F401
+    CMD_GROUP_NAME, RESERVED_COMMANDS, SOMENTE, canais_somente, payload_somente, COMANDOS_DIVERSAO, NOMES_ANTIGOS,  # noqa: F401
     avaliar, normalizar_cmds, regras_cargos, poinmod_role_id,
 )
 from utils.checks import is_admin_or_poinmod, is_poinmod
@@ -123,9 +123,9 @@ def _erro_cargo(member, role: discord.Role) -> Optional[str]:
 
 def _desc_lista(mode: str, lista: List[str], tipo: str) -> str:
     if mode == "whitelist" and not lista:
-        return "<:y_aviso:1585488768666705960> Whitelist vazia — **nenhum** comando liberado" + (" para este cargo." if tipo == "cargo" else " neste canal.")
+        return "<:warning:1566274393787731978> Whitelist vazia — **nenhum** comando liberado" + (" para este cargo." if tipo == "cargo" else " neste canal.")
     if "*" in lista:
-        return "<:y_ban_x:1585486248389247067> **Todos os comandos bloqueados** (`*`)."
+        return "<:negative:1566274395603738634> **Todos os comandos bloqueados** (`*`)."
     if not lista:
         return "Nenhuma trava."
     chips = " ".join(f"`/{c}`" for c in lista[:20])
@@ -157,14 +157,14 @@ class AddComandoModal(ui.Modal):
         if not adicionados:
             msg = "Nenhum comando novo foi adicionado."
             if invalidos:
-                msg += f"\n<:y_ban_x:1585486248389247067> Inválidos/reservados: {', '.join(f'`{c}`' for c in invalidos)}"
+                msg += f"\n<:negative:1566274395603738634> Inválidos/reservados: {', '.join(f'`{c}`' for c in invalidos)}"
             return await interaction.response.send_message(embed=embeds.warn(msg, title="Nada a fazer"), ephemeral=True)
 
         await self.cog.db.upsert_guild_settings(gid, self.alvo.payload(settings, mode, atual + adicionados))
         verbo = "bloqueado(s)" if mode == "blacklist" else "permitido(s)"
-        res = f"<:y_acesso_total:1585486243397902376> **{len(adicionados)}** comando(s) {verbo} para {self.alvo.mention}."
+        res = f"<:positive:1566274397466009691> **{len(adicionados)}** comando(s) {verbo} para {self.alvo.mention}."
         if invalidos:
-            res += f"\n<:y_ban_x:1585486248389247067> Ignorados: {', '.join(f'`{c}`' for c in invalidos)}"
+            res += f"\n<:negative:1566274395603738634> Ignorados: {', '.join(f'`{c}`' for c in invalidos)}"
         # O painel é efêmero: só dá para atualizá-lo respondendo à própria interação.
         view = PainelAlvo(self.cog, interaction.user.id, self.alvo)
         await interaction.response.edit_message(embed=await view.preparar(), view=view)
@@ -182,7 +182,7 @@ class _Confirmacao(ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.author_id
 
-    @ui.button(label="Cancelar", emoji="<:y_ban_x:1585486248389247067>", style=discord.ButtonStyle.secondary, row=1)
+    @ui.button(label="Cancelar", emoji="<:negative:1566274395603738634>", style=discord.ButtonStyle.secondary, row=1)
     async def cancel(self, interaction: discord.Interaction, _: ui.Button) -> None:
         await interaction.response.edit_message(embed=embeds.info("Ação cancelada."), view=None)
 
@@ -192,7 +192,7 @@ class ConfirmModeChangeView(_Confirmacao):
         super().__init__(author_id)
         self.cog, self.alvo, self.novo_mode = cog, alvo, novo_mode
 
-    @ui.button(label="Sim, alterar modo", emoji="<:y_acesso_total:1585486243397902376>", style=discord.ButtonStyle.success, row=0)
+    @ui.button(label="Sim, alterar modo", emoji="<:positive:1566274397466009691>", style=discord.ButtonStyle.success, row=0)
     async def confirm(self, interaction: discord.Interaction, _: ui.Button) -> None:
         gid = str(self.alvo.guild.id)
         settings = await self.cog.db.get_guild_settings(gid, use_cache=False)
@@ -200,7 +200,7 @@ class ConfirmModeChangeView(_Confirmacao):
         await self.cog.db.upsert_guild_settings(gid, self.alvo.payload(settings, self.novo_mode, lista))
         msg = f"{self.alvo.mention} agora está em **{self.novo_mode.title()}**."
         if self.novo_mode == "whitelist" and "*" in lista:
-            msg += "\n<:y_aviso:1585488768666705960> O `*` foi removido (não existe em whitelist)."
+            msg += "\n<:warning:1566274393787731978> O `*` foi removido (não existe em whitelist)."
         await interaction.response.edit_message(embed=embeds.success(msg), view=None)
 
 
@@ -209,7 +209,7 @@ class ConfirmLimpar(_Confirmacao):
         super().__init__(author_id)
         self.cog, self.alvo = cog, alvo
 
-    @ui.button(label="Confirmar", emoji="<:y_acesso_total:1585486243397902376>", style=discord.ButtonStyle.danger, row=0)
+    @ui.button(label="Confirmar", emoji="<:positive:1566274397466009691>", style=discord.ButtonStyle.danger, row=0)
     async def confirm(self, interaction: discord.Interaction, _: ui.Button) -> None:
         gid = str(self.alvo.guild.id)
         settings = await self.cog.db.get_guild_settings(gid, use_cache=False)
@@ -246,6 +246,13 @@ class PainelPrincipal(_PainelBase):
     def __init__(self, cog: "CommandBlockCog", author_id: int, guild: discord.Guild) -> None:
         super().__init__(cog, author_id)
         self.guild = guild
+
+    @ui.select(cls=ui.ChannelSelect, channel_types=TIPOS_CANAL, placeholder="Comandos SÓ nestes canais (vazio = todos)", min_values=0, max_values=10, row=3)
+    async def sel_somente(self, interaction: discord.Interaction, select: ui.ChannelSelect) -> None:
+        gid = str(self.guild.id)
+        settings = await self.cog.db.get_guild_settings(gid, use_cache=False)
+        await self.cog.db.upsert_guild_settings(gid, payload_somente(settings, [c.id for c in select.values]))
+        await interaction.response.edit_message(embed=await self.build_embed(), view=self)
 
     @ui.select(cls=ui.ChannelSelect, channel_types=TIPOS_CANAL, placeholder="📢 Configurar um canal...", row=0)
     async def sel_canal(self, interaction: discord.Interaction, select: ui.ChannelSelect) -> None:
@@ -293,25 +300,29 @@ class PainelPrincipal(_PainelBase):
         def resumo(linhas: List[str]) -> str:
             return "\n".join(linhas[:8]) + (f"\n…e mais {len(linhas) - 8}" if len(linhas) > 8 else "")
 
-        canais = [f"<:y_ban_x:1585486248389247067> <#{cid}> · " + ("tudo" if "*" in lista else f"{len(lista)} bloqueado(s)") for cid, lista in blocked.items()]
-        canais += [f"<:y_acesso_total:1585486243397902376> <#{cid}> · só {len(lista)} liberado(s)" for cid, lista in wl.items()]
+        canais = [f"<:negative:1566274395603738634> <#{cid}> · " + ("tudo" if "*" in lista else f"{len(lista)} bloqueado(s)") for cid, lista in blocked.items() if cid != SOMENTE]
+        canais += [f"<:positive:1566274397466009691> <#{cid}> · só {len(lista)} liberado(s)" for cid, lista in wl.items()]
         cargos = []
         for rid, r in regras.items():
             role = self.guild.get_role(int(rid))
             nome = "@everyone" if role and role.is_default() else (role.mention if role else f"`{rid}`")
             qtd = len(r["commands"])
             if r["mode"] == "whitelist":
-                cargos.append(f"<:y_acesso_total:1585486243397902376> {nome} · só {qtd} liberado(s)")
+                cargos.append(f"<:positive:1566274397466009691> {nome} · só {qtd} liberado(s)")
             else:
-                cargos.append(f"<:y_ban_x:1585486248389247067> {nome} · " + ("tudo" if "*" in r["commands"] else f"{qtd} bloqueado(s)"))
+                cargos.append(f"<:negative:1566274395603738634> {nome} · " + ("tudo" if "*" in r["commands"] else f"{qtd} bloqueado(s)"))
         partes = [f"-# Admins e PoinMod {'ignoram as travas' if ignore else 'também seguem as travas'}."]
+        somente = canais_somente(settings)
+        self.sel_somente.default_values = [canal_so for i in canais_somente(settings) if (canal_so := self.guild.get_channel(int(i)))]
+        if somente:
+            partes.append("**Comandos só em:** " + " ".join(f"<#{i}>" for i in somente))
         if canais:
             partes.append(f"**Canais**\n{resumo(canais)}")
         if cargos:
             partes.append(f"**Cargos**\n{resumo(cargos)}")
-        if not canais and not cargos:
+        if not canais and not cargos and not somente:
             partes.append("Nenhuma trava ainda. Escolha um canal ou cargo abaixo.")
-        emb = embeds.base("<:y_ban_x:1585486248389247067> Travas de comandos", "\n\n".join(partes), color=embeds.PRIMARY)
+        emb = embeds.base("<:negative:1566274395603738634> Travas de comandos", "\n\n".join(partes), color=embeds.PRIMARY)
         emb.set_footer(text="Poin · Travas", icon_url=self.guild.icon.url if self.guild.icon else None)
         return emb
 
@@ -331,7 +342,7 @@ class PainelAlvo(_PainelBase):
         if self.lista:
             sel = ui.Select(
                 placeholder="Selecione comandos para remover...",
-                options=[discord.SelectOption(label=f"/{c}"[:100], value=c, emoji="<:y_ban_x:1585486248389247067>" if c == "*" else "▪️")
+                options=[discord.SelectOption(label=f"/{c}"[:100], value=c, emoji="<:negative:1566274395603738634>" if c == "*" else "▪️")
                          for c in self.lista[:25]],
                 min_values=1, max_values=min(len(self.lista), 25), row=1,
             )
@@ -348,10 +359,10 @@ class PainelAlvo(_PainelBase):
             color=embeds.SUCCESS if white else (embeds.ERROR if self.lista else embeds.NEUTRAL),
         )
         if tipo == "cargo":
-            modo_txt = ("<:y_acesso_total:1585486243397902376> Whitelist — o cargo só usa os listados (e eles passam por cima das travas de canal)"
-                        if white else "<:y_ban_x:1585486248389247067> Blacklist — o cargo não pode usar os listados")
+            modo_txt = ("<:positive:1566274397466009691> Whitelist — o cargo só usa os listados (e eles passam por cima das travas de canal)"
+                        if white else "<:negative:1566274395603738634> Blacklist — o cargo não pode usar os listados")
         else:
-            modo_txt = "<:y_acesso_total:1585486243397902376> Whitelist — só os listados funcionam aqui" if white else "<:y_ban_x:1585486248389247067> Blacklist — os listados não funcionam aqui"
+            modo_txt = "<:positive:1566274397466009691> Whitelist — só os listados funcionam aqui" if white else "<:negative:1566274395603738634> Blacklist — os listados não funcionam aqui"
         emb.add_field(name="Modo", value=modo_txt, inline=False)
         titulo = ("Permitidos" if white else "Bloqueados") + f" ({len(self.lista)})"
         emb.add_field(name=titulo, value=_desc_lista(self.mode, self.lista, tipo), inline=False)
@@ -428,6 +439,11 @@ class CommandBlockCog(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
         await self._remover_alvo(channel.guild.id, Alvo(channel))
+        gid = str(channel.guild.id)
+        settings = await self.db.get_guild_settings(gid, use_cache=False)
+        somente = canais_somente(settings)
+        if str(channel.id) in somente:
+            await self.db.upsert_guild_settings(gid, payload_somente(settings, [i for i in somente if i != str(channel.id)]))
 
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role) -> None:
@@ -446,11 +462,14 @@ class CommandBlockCog(commands.Cog):
     async def _limpar_fantasmas(self, guild: discord.Guild) -> dict:
         """Remove travas de canais/cargos apagados. Retorna as settings atualizadas."""
         settings = dict(await self.db.get_guild_settings(str(guild.id), use_cache=False))
-        blocked = {k: v for k, v in (settings.get("blocked_commands") or {}).items() if guild.get_channel(int(k))}
+        blocked = {k: v for k, v in (settings.get("blocked_commands") or {}).items() if k != SOMENTE and guild.get_channel(int(k))}
+        somente = canais_somente(settings)
+        if vivos := [i for i in somente if guild.get_channel(int(i))]:
+            blocked[SOMENTE] = vivos
         wl = {k: v for k, v in (settings.get("whitelisted_channels") or {}).items() if guild.get_channel(int(k))}
         regras_raw = regras_cargos(settings)
         regras = {k: v for k, v in regras_raw.items() if guild.get_role(int(k))}
-        if (len(blocked) != len(settings.get("blocked_commands") or {})
+        if (blocked != (settings.get("blocked_commands") or {})
                 or len(wl) != len(settings.get("whitelisted_channels") or {})
                 or len(regras) != len(regras_raw)):
             payload = {"blocked_commands": blocked, "whitelisted_channels": wl, "role_command_rules": regras}
@@ -467,7 +486,7 @@ class CommandBlockCog(commands.Cog):
             return True
         qualified = cmd.qualified_name
         root = cmd.root_parent.name if getattr(cmd, "root_parent", None) else qualified.split()[0]
-        if root in RESERVED_COMMANDS:
+        if root in RESERVED_COMMANDS or qualified in RESERVED_COMMANDS:
             return True
 
         try:
@@ -503,13 +522,15 @@ class CommandBlockCog(commands.Cog):
             txt = "Seu cargo não pode usar comandos neste servidor." if b.get("tudo") else \
                 f"Seu cargo não pode usar o comando `/{cmd}`."
             emb = embeds.error(txt, title="<:y_cargo:1585488831858352309> Comando Bloqueado")
+        elif motivo == "fora_do_canal":
+            emb = embeds.error("Os comandos só funcionam em " + ", ".join(f"<#{c}>" for c in b["canais"][:10]) + ".", title="<:negative:1566274395603738634> Canal errado")
         elif motivo == "canal_whitelist":
             emb = embeds.error(f"Este canal só aceita comandos liberados, e `/{cmd}` não está entre eles.",
-                               title="<:y_acesso_total:1585486243397902376> Comando Não Permitido")
+                               title="<:positive:1566274397466009691> Comando Não Permitido")
         elif b.get("tudo"):
-            emb = embeds.error("A execução de comandos está desativada neste canal.", title="<:y_ban_x:1585486248389247067> Canal Bloqueado")
+            emb = embeds.error("A execução de comandos está desativada neste canal.", title="<:negative:1566274395603738634> Canal Bloqueado")
         else:
-            emb = embeds.error(f"O comando `/{cmd}` está bloqueado neste canal.", title="<:y_ban_x:1585486248389247067> Comando Bloqueado")
+            emb = embeds.error(f"O comando `/{cmd}` está bloqueado neste canal.", title="<:negative:1566274395603738634> Comando Bloqueado")
         try:
             if interaction.response.is_done():
                 await interaction.followup.send(embed=emb, ephemeral=True)
@@ -528,12 +549,18 @@ class CommandBlockCog(commands.Cog):
     @app_commands.describe(
         canal=locale_str("Abre direto as travas deste canal", en="Opens this channel's locks"),
         cargo=locale_str("Abre direto as travas deste cargo", en="Opens this role's locks"),
+        somente=locale_str("Atalho: os comandos passam a funcionar só neste canal", en="Shortcut: commands only work in this channel"),
     )
     @app_commands.check(is_admin_or_poinmod)
     async def travas(
         self, interaction: discord.Interaction,
         canal: Optional[CanalTrava] = None, cargo: Optional[discord.Role] = None,
+        somente: Optional[discord.TextChannel] = None,
     ) -> None:
+        if somente:
+            gid = str(interaction.guild_id)
+            settings = await self.db.get_guild_settings(gid, use_cache=False)
+            await self.db.upsert_guild_settings(gid, payload_somente(settings, [somente.id]))
         if cargo and (erro := _erro_cargo(interaction.user, cargo)):
             return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
         if alvo := cargo or canal:

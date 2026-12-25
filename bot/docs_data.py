@@ -15,7 +15,7 @@ O Poin foi desenvolvido para transformar a sua comunidade em um ambiente altamen
 Se você acabou de adicionar o bot, siga estes passos para configurar tudo em menos de 2 minutos:
 
 1. **Adicione o bot:** Certifique-se de que o cargo do **Poin** está no topo da hierarquia do seu servidor.
-2. **Configure os Logs:** Use o comando `/logs` para criar canais de auditoria (moderação, mensagens, membros).
+2. **Configure os Logs:** Use o comando `/config logs` para criar canais de auditoria (moderação, mensagens, membros).
 3. **Painel de Controle:** Use `/painel` no Discord ou acesse o novo **Dashboard Web** no nosso site para ajustar XP, economia, AutoMod e muito mais.
 
 > **💡 Dica de Ouro:** O Poin é 100% baseado em *Slash Commands* (`/`). Digite `/` no chat do seu servidor para ver todos os comandos disponíveis.
@@ -36,7 +36,7 @@ Recomendamos que você faça a configuração inicial usando o nosso assistente 
 - Ou use o painel interativo `/painel` para ajustar cada detalhe manualmente.
 
 ### 3. Canais de Log
-Mantenha seu servidor seguro e auditável configurando os logs. Use `/logs` e defina onde o bot enviará avisos de:
+Mantenha seu servidor seguro e auditável configurando os logs. Use `/config logs` e defina onde o bot enviará avisos de:
 
 - Punições (Bans, Kicks, Warnings).
 - Mensagens apagadas e editadas.
@@ -128,7 +128,7 @@ Ações no canal atual.
 ### 🚨 Ações em Massa
 Punições aplicadas a vários usuários de uma só vez (requer IDs separados por vírgula).
 
-- **/massa** `acao:` `membros:` `motivo:` `minutos:` `cargo:` — Banir, Expulsar, Silenciar, Dar cargo ou Tirar cargo de vários membros.
+- **/lote** `acao:` `membros:` `motivo:` `minutos:` `cargo:` — Banir, Expulsar, Silenciar, Dar cargo ou Tirar cargo de vários membros.
 
 ---
 
@@ -137,7 +137,7 @@ Denúncias decididas no voto pela staff. Configure em **Painel → Tribunal**.
 
 - **/denunciar** `membro:` `motivo:` `provas:` `detalhes:` — Abre um tópico no fórum para a staff votar em Punir ou Absolver.
 - Ao atingir os votos do motivo, o Poin aplica a punição e fecha o tópico. Sem decisão no prazo, o caso expira.
-- Com o tribunal ativo, `/banir`, `/expulsar`, `/silenciar`, `/advertir` e `/massa` ficam liberados só para cargos superiores.
+- Com o tribunal ativo, `/banir`, `/expulsar`, `/silenciar`, `/advertir` e `/lote` ficam liberados só para cargos superiores.
 
 ---
 
@@ -191,7 +191,7 @@ Os administradores montam a loja pelo **Dashboard Web**. Cada item pode:
 - avisar a staff num canal quando alguém compra (bom para itens entregues à mão).
 
 - **/loja** — Abre o menu da loja.
-- **/inventario** — Mostra o que você comprou e quando cada cargo temporário vence.
+- **/perfil inventario** — Mostra o que você comprou e quando cada cargo temporário vence.
 
 ---
 
@@ -232,7 +232,7 @@ Abre um menu com tudo o que dá para mudar:
 
 ---
 
-### /conquistas
+### /perfil conquistas
 Mostra as conquistas de um membro neste servidor: as desbloqueadas (✅) e o progresso das que faltam. Elas são ganhas automaticamente por nível, mensagens, horas em call, dias de sequência e vitórias em mini-games, e o Poin avisa no chat quando alguém desbloqueia uma. Também aparecem na página pública do perfil.
 
 | Argumento | Tipo | Obrigatório | Descrição |
@@ -290,25 +290,25 @@ O painel interativo no Discord. Ele abre um menu com botões onde você pode alt
 ### /setup
 Cria automaticamente cargos padrão, canais de logs e configurações base para o seu servidor. Ideal para quem está começando.
 
-### /logs
+### /config logs
 Configure os canais de auditoria do servidor. Você pode separar os logs por categoria:
 - 🛡️ Moderação · ✏️ Mensagens · 👥 Membros · ⚙️ Servidor · 📊 Níveis · 🔊 Voz
 
-### /niveis xp
+### /config xp
 `minimo:` `maximo:` `cooldown:` — XP por mensagem e o tempo de espera entre elas. Mude só o que quiser; sem nada, mostra os valores atuais.
 
-### /niveis anuncio
+### /config anuncio
 Abre o painel do aviso de level up: canal, estilo (Moderno, Embed ou Texto), cor, imagem, avatar, título, mensagem, autor, rodapé e campos. Variáveis: `{mention}`, `{username}`, `{display_name}`, `{level}`, `{xp}`, `{server}`, `{membros}`, `{avatar}`. O botão **Testar Anúncio** mostra como fica.
 
-### /autorole
+### /config autorole
 Define o cargo automático que todos ganham ao entrar.
-- `/autorole acao:Definir cargo:@Cargo` · `acao:Remover` · `acao:Ver`
+- `/config autorole acao:Definir cargo:@Cargo` · `acao:Remover` · `acao:Ver`
 
-### /listanegra
+### /config listanegra
 Abre o painel visual para bloquear XP para membros com cargos específicos (ex: @Muted, @Bot) ou em canais específicos.
 
-### /travas
-Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Use `/travas` para abrir o painel (ou `/travas canal:` e `/travas cargo:` para ir direto) ou o site, em Painel → Travas. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
+### /config travas
+Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Use `/config travas` para abrir o painel (ou `/config travas canal:` e `/config travas cargo:` para ir direto) ou o site, em Painel → Travas. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
 
 ### /config temporada, /config prestigio e /config destaques
 Também ficam no painel do site, em **XP & Níveis**.
@@ -317,7 +317,8 @@ Também ficam no painel do site, em **XP & Níveis**.
 - **destaques** `canal:` `minimo:` — Mensagens com muitas ⭐ vão para o canal e rendem 50 XP ao autor. Mensagens de canais restritos ficam de fora.
 
 ### /sorteio
-- **/sorteio criar** `premio:` `duracao:` `ganhadores:` — Mostra uma prévia só para você. Antes de publicar, dá para escolher:
+- **/sorteio lista** — Mostra os sorteios abertos.
+- **/sorteio criar** — Abre um formulário (prêmio, duração, ganhadores, descrição e imagem) e mostra uma prévia só para você. Antes de publicar, dá para escolher:
   - o canal, a descrição e a imagem;
   - quem pode entrar: cargos, nível mínimo, XP feito na semana e dias no servidor;
   - cargos com mais chance de ganhar (de 2x a 10x).
@@ -371,7 +372,7 @@ Reporta um bug direto para a equipe de desenvolvimento.
 ### 💬 Assistente na DM
 Mande uma mensagem no privado do Poin para **enviar uma sugestão**, **reportar um bug** ou pegar o convite do servidor de suporte, o link para adicionar o bot e o site.
 
-### /testar-entrada
+### /config testar-entrada
 **[Admin]** Simula a mensagem de boas-vindas no canal atual para você testar como ela fica.
         """,
     },
@@ -382,31 +383,31 @@ Mande uma mensagem no privado do Poin para **enviar uma sugestão**, **reportar 
 Um extra para animar o chat. Só os mini-games (`/jogo`) dão XP; o resto não mexe em XP nem moedas.
 
 ### Memes
-- **/aura** `membro:` — A aura do dia, de -1.000 a +10.000.
-- **/mog** `membro:` — Duelo de aura: quem está mogando quem.
-- **/medidor** `tipo:` `membro:` — Sigma, rizz, gado, NPC, sorte, preguiça ou fofura.
-- **/ship** `pessoa:` `outra:` — Compatibilidade entre duas pessoas.
-- **/f** `motivo:` — Aperte F para prestar respeito.
+- **/diversao aura** `membro:` — A aura do dia, de -1.000 a +10.000.
+- **/diversao mog** `membro:` — Duelo de aura: quem está mogando quem.
+- **/diversao medidor** `tipo:` `membro:` — Sigma, rizz, gado, NPC, sorte, preguiça ou fofura.
+- **/diversao ship** `pessoa:` `outra:` — Compatibilidade entre duas pessoas.
+- **/diversao f** `motivo:` — Aperte F para prestar respeito.
 
 ### Interações
-- **/interagir** `acao:` `membro:` — Abraçar, fazer cafuné, high five, cutucar, morder, dar um tapa, dançar ou pagar um café. Quem recebe pode retribuir.
+- **/diversao interagir** `acao:` `membro:` — Abraçar, fazer cafuné, high five, cutucar, morder, dar um tapa, dançar ou pagar um café. Quem recebe pode retribuir.
 
 ### Sorteios
-- **/sorte** `jogo:` Bola 8, Dado, Moeda ou Escolher
+- **/diversao sorte** `jogo:` Bola 8, Dado, Moeda ou Escolher
 
 ### Mini-games (dão XP)
 - **/jogo quiz** — Pergunta de conhecimentos gerais com 4 opções. Acertou, ganha XP.
 - **/jogo forca** — Forca no chat: digite letras até descobrir a palavra.
 - **/jogo adivinhar** — Adivinhe o número de 1 a 100 em até 7 tentativas.
 
-Cada vitória conta para as conquistas de mini-games (veja com `/conquistas`).
+Cada vitória conta para as conquistas de mini-games (veja com `/perfil conquistas`).
 
 ---
 
 ### Controle da moderação
-Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/travas`, escolha o canal e adicione `diversao`. Para bloquear só um, informe o nome dele (ex: `ship` ou `jogo forca`). Também dá para travar por cargo, no mesmo painel ou na página **Travas** do site. Por padrão, administradores e PoinMod ignoram as travas (botão **Bypass de Admins**).
+Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/config travas`, escolha o canal e adicione `diversao`. Para bloquear só um, informe o nome dele (ex: `ship` ou `jogo forca`). Também dá para travar por cargo, no mesmo painel ou na página **Travas** do site. Por padrão, administradores e PoinMod ignoram as travas (botão **Bypass de Admins**).
 
-O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
+O texto digitado em `/diversao f`, `/diversao sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
         """,
     },
     "premium": {
@@ -436,15 +437,15 @@ O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você aju
 
 ### Multiplicadores (Para todos os membros)
 
-- `/niveis multiplicador` `valor:` — Multiplica TODO o XP do servidor (ex: `2.0`).
-- `/boost cargo` `cargo:` `valor:` — Membros com o cargo específico ganham mais XP.
-- `/boost canal` `canal:` `valor:` — Mensagens em um canal específico valem mais XP.
+- `/config multiplicador` `valor:` — Multiplica TODO o XP do servidor (ex: `2.0`).
+- `/config boost cargo` `cargo:` `valor:` — Membros com o cargo específico ganham mais XP.
+- `/config boost canal` `canal:` `valor:` — Mensagens em um canal específico valem mais XP.
 - Para remover, use o mesmo comando com `valor:0`.
 
 ### Sistema de Voz (Para todos os membros)
 
-- `/niveis voz` `ativado:True` — Ativa o rastreamento de XP em canais de voz.
-- `/niveis voz` `multiplicador:5` `min_usuarios:3` — 5 XP por minuto, apenas se tiver 3+ pessoas na call.
+- `/config voz` `ativado:True` — Ativa o rastreamento de XP em canais de voz.
+- `/config voz` `multiplicador:5` `min_usuarios:3` — 5 XP por minuto, apenas se tiver 3+ pessoas na call.
 
 > 💳 **R$ 15,00 (Pagamento Único e Vitalício por servidor)** · Ative via `/premium comprar` ou pelo [site](/premium).
         """,

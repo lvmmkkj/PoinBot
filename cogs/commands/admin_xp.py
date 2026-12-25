@@ -296,7 +296,7 @@ class AdminXP(commands.Cog):
             + "\n\nNinguém perde XP. Quem saiu do servidor, já tem nível maior aqui ou subiu de prestígio fica de fora."
         )
         if ignoradas:
-            texto += f"\n<:y_aviso:1585488768666705960> {ignoradas} linha(s) do arquivo não foram entendidas."
+            texto += f"\n<:warning:1566274393787731978> {ignoradas} linha(s) do arquivo não foram entendidas."
         await interaction.followup.send(
             embed=embeds.warn(texto, title="<:y_caixa:1585488828825731133> Importar níveis?"),
             view=ConfirmarImportacao(self, interaction.user.id, niveis), ephemeral=True,

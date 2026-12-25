@@ -225,6 +225,42 @@ class ModalTextos(_ComErro, discord.ui.Modal, title="Textos e prazo"):
         await self.rascunho.atualizar(interaction)
 
 
+class ModalNovo(_ComErro, discord.ui.Modal, title="Novo sorteio"):
+    premio = discord.ui.TextInput(label="Prêmio", placeholder="O que será sorteado", max_length=200)
+    duracao = discord.ui.TextInput(label="Duração", placeholder="30m, 2h ou 1d 12h", max_length=30)
+    ganhadores = discord.ui.TextInput(label="Quantos ganham (1 a 20)", default="1", max_length=2)
+    descricao = discord.ui.TextInput(label="Descrição", style=discord.TextStyle.paragraph, required=False, max_length=1000)
+    imagem = discord.ui.TextInput(label="Link da imagem", placeholder="https://...", required=False, max_length=500)
+
+    def __init__(self, cog: "Sorteios") -> None:
+        super().__init__()
+        self.cog = cog
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        duracao, imagem = str(self.duracao).strip(), str(self.imagem).strip()
+        if ler_duracao(duracao) is None:
+            return await _avisar(interaction, embeds.error(DURACAO_INVALIDA))
+        try:
+            ganhadores = _inteiro(self.ganhadores, 1, 20)
+        except ValueError:
+            return await _avisar(interaction, embeds.error("Ganhadores precisa ser um número de 1 a 20."))
+        if imagem and not imagem.startswith("https://"):
+            return await _avisar(interaction, embeds.error("O link da imagem precisa começar com `https://`."))
+        await interaction.response.defer(ephemeral=True)
+        gid = str(interaction.guild_id)
+        abertos = await self.cog.db._run(lambda: self.cog._t().select("id").eq("guild_id", gid).eq("ended", False).limit(MAX_ABERTOS).execute())
+        if len(abertos.data or []) >= MAX_ABERTOS:
+            return await interaction.followup.send(embed=embeds.warn(
+                f"Já há {MAX_ABERTOS} sorteios abertos. Encerre algum em `/sorteio gerenciar`.",
+            ), ephemeral=True)
+        opcoes = {k: v for k, v in (("descricao", str(self.descricao).strip()), ("imagem", imagem)) if v}
+        rascunho = Rascunho(self.cog, {
+            "guild_id": gid, "host_id": str(interaction.user.id), "prize": str(self.premio).strip(),
+            "winners": ganhadores, "min_level": 0, "options": opcoes,
+        }, duracao, interaction.channel)
+        await interaction.followup.send(embed=rascunho.embed(), view=rascunho, ephemeral=True)
+
+
 class Rascunho(_ComErro, discord.ui.View):
     """Prévia do sorteio: tudo aqui já vem pronto, então dá para publicar direto."""
 
@@ -356,7 +392,7 @@ class Gerenciar(_ComErro, discord.ui.View):
         self.cog, self.s = cog, s
         self.escolher.options = [
             discord.SelectOption(
-                label=x["prize"][:100], value=str(x["id"]), emoji="🏁" if x["ended"] else "🎉",
+                label=x["prize"][:100], value=str(x["id"]), emoji="🏁" if x["ended"] else "<:y_festa:1585488798400122950>",
                 description=f"#{x['id']} · {'encerrado' if x['ended'] else 'aberto'}", default=x["id"] == s["id"],
             ) for x in sorteios
         ]
@@ -603,27 +639,24 @@ class Sorteios(commands.Cog):
         await self.bot.wait_until_ready()
 
     # ─── Comandos ───
-    @grupo.command(name="criar", description="[Admin] Cria um sorteio, com prévia antes de publicar.")
-    @app_commands.describe(premio="O que será sorteado", duracao="Ex.: 30m, 2h, 1d 12h", ganhadores="Quantas pessoas ganham (padrão 1)")
+    @grupo.command(name="criar", description="[Admin] Abre um formulário e mostra a prévia antes de publicar.")
     @app_commands.check(is_admin_or_poinmod)
-    async def criar(
-        self, interaction: discord.Interaction, premio: app_commands.Range[str, 1, 200],
-        duracao: app_commands.Range[str, 1, 30], ganhadores: app_commands.Range[int, 1, 20] = 1,
-    ):
-        if ler_duracao(duracao) is None:
-            return await interaction.response.send_message(embed=embeds.error(DURACAO_INVALIDA), ephemeral=True)
+    async def criar(self, interaction: discord.Interaction):
+        await interaction.response.send_modal(ModalNovo(self))
+
+    @grupo.command(name="lista", description="[Todos] Sorteios abertos agora neste servidor.")
+    async def lista(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         gid = str(interaction.guild_id)
-        abertos = await self.db._run(lambda: self._t().select("id").eq("guild_id", gid).eq("ended", False).limit(MAX_ABERTOS).execute())
-        if len(abertos.data or []) >= MAX_ABERTOS:
-            return await interaction.followup.send(embed=embeds.warn(
-                f"Já há {MAX_ABERTOS} sorteios abertos. Encerre algum em `/sorteio gerenciar`.",
-            ), ephemeral=True)
-        rascunho = Rascunho(self, {
-            "guild_id": gid, "host_id": str(interaction.user.id), "prize": premio,
-            "winners": ganhadores, "min_level": 0, "options": {},
-        }, duracao, interaction.channel)
-        await interaction.followup.send(embed=rascunho.embed(), view=rascunho, ephemeral=True)
+        res = await self.db._run(lambda: self._t().select("*").eq("guild_id", gid).eq("ended", False).order("ends_at").limit(10).execute())
+        linhas = []
+        for s in res.data or []:
+            link = f" · [entrar](https://discord.com/channels/{gid}/{s['channel_id']}/{s['message_id']})" if s.get("message_id") else ""
+            fim = int(datetime.fromisoformat(s["ends_at"].replace("Z", "+00:00")).timestamp())
+            linhas.append(f"**{s['prize'][:100]}**\nTermina <t:{fim}:R> · {s['winners']} ganhador(es){link}")
+        await interaction.followup.send(embed=embeds.info(
+            "\n\n".join(linhas) or "Nenhum sorteio aberto agora.", title="<:y_festa:1585488798400122950> Sorteios abertos",
+        ), ephemeral=True)
 
     @grupo.command(name="gerenciar", description="[Admin] Encerra, cancela, muda o prazo ou sorteia de novo.")
     @app_commands.check(is_admin_or_poinmod)

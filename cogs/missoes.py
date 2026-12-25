@@ -136,7 +136,7 @@ class Missoes(commands.Cog):
                 await canal.send(
                     content=membro.mention,
                     embed=embeds.success(
-                        f"{emoji} {texto}\n**+{moedas:,}** {cfg.get('currency_symbol', '💰')} · **+{xp} XP**",
+                        f"{emoji} {texto}\n**+{moedas:,}** {cfg.get('currency_symbol', '<:y_moeda:1585488807715803316>')} · **+{xp} XP**",
                         title="🎯 Missão semanal concluída!" if missao in SEMANAIS else "🎯 Missão concluída!",
                     ),
                     allowed_mentions=discord.AllowedMentions(users=[membro]),
@@ -203,7 +203,7 @@ class Missoes(commands.Cog):
                 emoji, texto, meta = TODAS[m]
                 r = feito.get(m) or {}
                 (semanais if m in SEMANAIS else linhas).append(
-                    f"<:y_acesso_total:1585486243397902376> ~~{texto}~~" if r.get("paid") else f"{emoji} {texto} `{r.get('progress', 0)}/{meta}`"
+                    f"<:positive:1566274397466009691> ~~{texto}~~" if r.get("paid") else f"{emoji} {texto} `{r.get('progress', 0)}/{meta}`"
                 )
         except Exception as e:
             logger.exception("[missoes] /missoes user=%s: %s", uid, e)
@@ -214,7 +214,7 @@ class Missoes(commands.Cog):
         vira_semana = datetime.combine(segunda() + timedelta(days=7), datetime.min.time(), BRT)
         await interaction.followup.send(embed=embeds.info(
             "**Hoje**\n" + "\n".join(linhas) + "\n\n**Esta semana** (valem 5x)\n" + "\n".join(semanais)
-            + f"\n\n<:y_presente:1585488794344493178> Cada missão do dia vale **{moedas:,}** {cfg.get('currency_symbol', '💰')} e **{XP_POR_MISSAO} XP**, pagos na hora."
+            + f"\n\n<:y_presente:1585488794344493178> Cada missão do dia vale **{moedas:,}** {cfg.get('currency_symbol', '<:y_moeda:1585488807715803316>')} e **{XP_POR_MISSAO} XP**, pagos na hora."
             + f"\n🔄 Novas missões do dia <t:{int(vira.timestamp())}:R> e da semana <t:{int(vira_semana.timestamp())}:R>.",
             title="🎯 Suas missões",
         ), ephemeral=True)

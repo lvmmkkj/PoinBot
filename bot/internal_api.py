@@ -314,13 +314,14 @@ def create_flask_app(bot) -> Flask:
             data = event.get("data") or {}
             voter_id = str((data.get("user") or {}).get("id") or "")
             evento_id = str(event.get("id") or data.get("id") or "")
+            loop = _get_bot_loop(bot)
+            if loop is None:  # sem marcar como visto, o reenvio ainda vale
+                return "bot unavailable", 503
             if voter_id.isdigit() and _voto_novo(f"forge:{evento_id or voter_id + ':' + str(int(time.time() // 3600))}"):
                 logger.info("[FORGE WEBHOOK] Voto recebido de %s", voter_id)
-                loop = _get_bot_loop(bot)
-                if loop:
-                    asyncio.run_coroutine_threadsafe(
-                        _processar_recompensa_voto(voter_id, "DiscordForge"), loop
-                    )
+                asyncio.run_coroutine_threadsafe(
+                    _processar_recompensa_voto(voter_id, "DiscordForge"), loop
+                )
 
         return "", 204
 
@@ -373,7 +374,7 @@ def create_flask_app(bot) -> Flask:
                     accessory=comp.thumb(
                         bot.user.display_avatar.url
                         if bot.user and bot.user.display_avatar
-                        else "https://cdn.discordapp.com/emojis/1548061433521119343.png"
+                        else "https://poin.yngs.dev/static/img/otters/positive.png"
                     ),
                 ))
                 v = ui.LayoutView(timeout=None)

@@ -403,9 +403,9 @@ class ModeracaoCog(commands.Cog):
                 ephemeral=True,
             )
 
-        dm_ok = await self._avisar_dm(membro, interaction.guild, "<:y_aviso:1585488768666705960> Advertência Recebida", motivo)
+        dm_ok = await self._avisar_dm(membro, interaction.guild, "<:warning:1566274393787731978> Advertência Recebida", motivo)
         await interaction.followup.send(view=self._card(
-            "## <:y_aviso:1585488768666705960> Advertência Aplicada",
+            "## <:warning:1566274393787731978> Advertência Aplicada",
             f"**Usuário:** {membro.mention}\n"
             f"**Motivo:** {_fmt_reason(motivo)}\n"
             f"**ID:** `#{infracao_id}`\n"
@@ -449,7 +449,7 @@ class ModeracaoCog(commands.Cog):
         removida = res.data[0]
         c = comp.container(accent=embeds.SUCCESS)
         c.add_item(comp.text(
-            f"## <:y_acesso_total:1585486243397902376> Infração Removida\n"
+            f"## <:positive:1566274397466009691> Infração Removida\n"
             f"`#{id_infracao}` · **{removida.get('type', '?')}** de <@{removida.get('user_id')}>\n"
             f"**Motivo original:** {_fmt_reason(removida.get('reason'))[:200]}"
         ))
@@ -504,7 +504,7 @@ class ModeracaoCog(commands.Cog):
             tamanho += len(linha) + 1
 
         emb = embeds.base(
-            f"<:y_aviso:1585488768666705960> Advertências de {alvo.display_name} ({len(res.data)})",
+            f"<:warning:1566274393787731978> Advertências de {alvo.display_name} ({len(res.data)})",
             "\n".join(linhas),
             color=embeds.WARN,
         )

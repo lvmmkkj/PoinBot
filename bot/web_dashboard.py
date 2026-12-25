@@ -526,7 +526,7 @@ def _travas_nomes_comandos(bot) -> list[str]:
     nomes = {"diversao"}
     try:
         for cmd in bot.tree.walk_commands():
-            if cmd.qualified_name.split()[0] not in RESERVED_COMMANDS:
+            if not {cmd.qualified_name, cmd.qualified_name.split()[0]} & RESERVED_COMMANDS:
                 nomes.add(cmd.qualified_name)
     except Exception:
         pass
@@ -536,7 +536,7 @@ def _travas_nomes_comandos(bot) -> list[str]:
 @web_bp.route("/dashboard/<guild_id>/travas", methods=["GET", "POST"])
 def dashboard_travas(guild_id: str):
     import json
-    from shared.travas import normalizar_cmds, regras_cargos, MODOS
+    from shared.travas import normalizar_cmds, SOMENTE, canais_somente, regras_cargos, MODOS
     ctx, err = _dashboard_ctx(guild_id, "travas", "Travas", "lock")
     if err:
         return err
@@ -579,6 +579,8 @@ def dashboard_travas(guild_id: str):
                     wl[cid] = cmds
                 elif cmds:
                     blocked[cid] = cmds
+            if somente := canais_somente(antes):  # definido pelo /config travas; o formulário não mexe
+                blocked[SOMENTE] = somente
             for item in (dados.get("cargos") or [])[:200]:
                 rid, modo = str(item.get("id") or ""), item.get("mode")
                 if rid not in cargos_ok or modo not in MODOS or _protegido(rid):
@@ -626,7 +628,7 @@ def dashboard_travas(guild_id: str):
                 continue
             cargos.append({"id": str(r.id), "name": "@everyone" if r.is_default() else r.name})
     atual = {
-        "canais": [{"id": k, "mode": "blacklist", "commands": v} for k, v in (settings.get("blocked_commands") or {}).items()]
+        "canais": [{"id": k, "mode": "blacklist", "commands": v} for k, v in (settings.get("blocked_commands") or {}).items() if k != SOMENTE]
                 + [{"id": k, "mode": "whitelist", "commands": v} for k, v in (settings.get("whitelisted_channels") or {}).items()],
         "cargos": [{"id": k, **v} for k, v in regras_cargos(settings).items()],
         "ignore_admins": settings.get("cmd_block_ignore_admins", True) is not False,

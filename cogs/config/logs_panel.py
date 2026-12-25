@@ -24,10 +24,10 @@ _CAT_MAP: dict[str, list[str]] = {
 
 def _cat_labels(lang=None):
     return {
-        "mod":      "🛡️ Moderação",
+        "mod":      "<:y_mod:1585486258589802517> Moderação",
         "messages": "<:y_editar:1585488781035708517> Mensagens",
         "members":  "<:y_usuario:1585488784206594089> Membros",
-        "server":   "⚙️ Servidor",
+        "server":   "<:y_dev:1585486250889056326> Servidor",
         "leveling": "<:y_grafico:1585488787985797170> Níveis",
         "voice":    "<:y_som:1585488837625520163> Voz",
     }
@@ -123,7 +123,7 @@ class DisableCategoryButton(discord.ui.Button):
     ):
         super().__init__(
             label="Desativar categoria",
-            emoji="<:y_ban_x:1585486248389247067>",
+            emoji="<:negative:1566274395603738634>",
             style=discord.ButtonStyle.danger,
         )
         self.tipo = tipo
@@ -274,12 +274,25 @@ class LogsPanelCog(commands.Cog):
             cfg = await self.db.get_guild_settings(str(guild.id))
             logs = cfg.get("log_channels") or {}
         labels = _cat_labels(lang)
-
-        linhas = []
-        for cat in ("mod", "messages", "members", "server", "leveling", "voice"):
+        o_que = {
+            "mod": "Banimentos, expulsões e silenciamentos",
+            "messages": "Mensagens apagadas e editadas",
+            "members": "Entradas, saídas e mudanças de perfil",
+            "server": "Canais, cargos e emojis",
+            "leveling": "Subidas de nível",
+            "voice": "Entradas e saídas de call",
+        }
+        ativas = sum(1 for c in o_que if _get_current_category_channel(logs, c))
+        emb = embeds.base(
+            "<:y_docs:1585486252973625426> Logs do servidor",
+            f"**{ativas} de {len(o_que)}** categorias ligadas.\nClique em um botão abaixo para escolher o canal ou desligar.",
+        )
+        for cat, texto in o_que.items():
             canal = _get_current_category_channel(logs, cat)
-            linhas.append(f"{labels[cat]}: " + (f"<#{canal}>" if canal else "desligado"))
-        emb = discord.Embed(title="📋 Logs", description="\n".join(linhas), color=embeds.NEUTRAL)
+            estado = f"<:positive:1566274397466009691> <#{canal}>" if canal else "<:negative:1566274395603738634> Desligado"
+            emb.add_field(name=labels[cat], value=f"{texto}\n{estado}", inline=True)
+        if guild.icon:
+            emb.set_thumbnail(url=guild.icon.url)
         return emb
 
     async def voltar_ao_painel(self, interaction: discord.Interaction, lang=None, aviso: str | None = None) -> None:
@@ -288,7 +301,7 @@ class LogsPanelCog(commands.Cog):
         logs = cfg.get("log_channels") or {}
         emb = await self.build_embed(interaction.guild, logs=logs, lang=lang)
         if aviso:
-            emb.description = f"<:y_acesso_total:1585486243397902376> {aviso}\n\n{emb.description}"
+            emb.description = f"<:positive:1566274397466009691> {aviso}\n\n{emb.description}"
         await interaction.response.edit_message(embed=emb, view=LogsPanelView(interaction.guild, logs=logs, lang=lang))
 
     async def refresh_panel_message(

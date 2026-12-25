@@ -104,13 +104,15 @@ class JoinRoleCog(commands.Cog):
     @app_commands.check(is_admin_or_poinmod)
     async def autorole(
         self, interaction: discord.Interaction,
-        acao: app_commands.Choice[str], cargo: discord.Role | None = None,
+        acao: app_commands.Choice[str] | None = None, cargo: discord.Role | None = None,
     ):
         if not interaction.guild:
             return
         gid = str(interaction.guild.id)
 
-        if acao.value == "definir":
+        acao_valor = acao.value if acao else ("definir" if cargo else "ver")
+        aviso = None
+        if acao_valor == "definir":
             if cargo is None:
                 return await interaction.response.send_message(
                     embed=embeds.error("Escolha o **cargo**."), ephemeral=True,
@@ -118,25 +120,39 @@ class JoinRoleCog(commands.Cog):
             if erro := validar_cargo_automatico(interaction, cargo):
                 return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
             await self.db.upsert_guild_settings(gid, {"join_role_id": str(cargo.id)})
-            return await interaction.response.send_message(
-                embed=embeds.success(f"Cargo automático definido para {cargo.mention}."), ephemeral=True,
-            )
-
-        if acao.value == "remover":
+            aviso = f"Cargo automático definido para {cargo.mention}."
+            jr = str(cargo.id)
+        elif acao_valor == "remover":
             await self.db.upsert_guild_settings(gid, {"join_role_id": "Nenhum"})
-            return await interaction.response.send_message(
-                embed=embeds.success("Cargo automático removido."), ephemeral=True,
-            )
+            aviso = "Cargo automático removido."
+            jr = None
+        else:
+            jr = (await self.db.get_guild_settings(gid)).get("join_role_id")
 
-        cfg = await self.db.get_guild_settings(gid)
-        jr = cfg.get("join_role_id")
-        if not jr or jr == "Nenhum":
-            return await interaction.response.send_message(
-                embed=embeds.info("Nenhum cargo automático configurado."), ephemeral=True,
-            )
         await interaction.response.send_message(
-            embed=embeds.info(f"O cargo automático atual é <@&{jr}>."), ephemeral=True,
+            embed=self._painel(interaction.guild, None if jr == "Nenhum" else jr, aviso), ephemeral=True,
         )
+
+    @staticmethod
+    def _painel(guild: discord.Guild, jr: str | None, aviso: str | None) -> discord.Embed:
+        cargo = guild.get_role(int(jr)) if jr else None
+        intro = "Quem entra no servidor recebe este cargo na hora, sem precisar fazer nada."
+        emb = embeds.base("<:y_bot:1585488834827784343> Cargo automático", f"<:positive:1566274397466009691> {aviso}\n\n{intro}" if aviso else intro,
+                          footer_text=f"Poin · {guild.name}"[:2048])
+        if not jr:
+            estado, valor = "<:negative:1566274395603738634> Desligado", "Nenhum cargo configurado"
+        elif cargo is None:
+            estado, valor = "<:negative:1566274395603738634> O cargo foi apagado", "Escolha outro"
+        else:
+            pode = guild.me.guild_permissions.manage_roles and guild.me.top_role > cargo
+            estado = "<:positive:1566274397466009691> Funcionando" if pode else "<:negative:1566274395603738634> Sem permissão: suba o meu cargo acima deste"
+            valor = f"{cargo.mention} · {len(cargo.members)} membro(s)"
+        emb.add_field(name="<:y_usuario:1585488784206594089> Cargo", value=valor, inline=True)
+        emb.add_field(name="<:y_suporte:1585486277640200262> Situação", value=estado, inline=True)
+        emb.add_field(name="<:y_editar:1585488781035708517> Como usar", value="`/config autorole cargo:@Cargo` define\n`/config autorole acao:Remover` desliga", inline=False)
+        if guild.icon:
+            emb.set_thumbnail(url=guild.icon.url)
+        return emb
 
     async def cog_app_command_error(self, interaction, error):
         original = getattr(error, "original", error)

@@ -209,6 +209,12 @@ class AddReasonModal(ui.Modal, title="Adicionar Motivo de Denúncia"):
         settings = await self.cog.db.get_guild_settings(guild_id)
         cfg = config_tribunal(settings)
 
+        if len(cfg["reasons"]) >= 25:  # limite das listas do Discord
+            return await interaction.response.send_message(
+                embed=embeds.error("Limite de **25** motivos. Remova um antes de adicionar outro."),
+                ephemeral=True,
+            )
+
         base_id = _slug_id(label)
         ids_existentes = {r["id"] for r in cfg["reasons"]}
         novo_id = base_id

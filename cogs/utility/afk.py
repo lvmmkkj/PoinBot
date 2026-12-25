@@ -8,6 +8,7 @@ import discord
 from discord import app_commands, ui
 from discord.ext import commands
 
+from cogs.fun import _barrado_pelo_automod, _limpar
 from shared.cache import afk_cache, TTLCache
 from utils import components as comp, embeds
 
@@ -63,9 +64,12 @@ class AFKCog(commands.Cog):
                 ephemeral=True,
             )
 
-        await interaction.response.defer(ephemeral=True)
-
         motivo = (motivo or "Ausente").strip()[:500] or "Ausente"
+        # o bot repete o motivo no chat: vale o filtro de palavras do AutoMod
+        if await _barrado_pelo_automod(interaction, motivo):
+            return
+
+        await interaction.response.defer(ephemeral=True)
 
         guild_id = "global" if todos_os_servidores else (
             str(interaction.guild.id) if interaction.guild else None
@@ -247,7 +251,8 @@ class AFKCog(commands.Cog):
 
         _aviso_cooldown.set(chave_cd, True)
         tempo = int(time.time() - float(dados.get("timestamp") or time.time()))
-        motivo = dados.get("motivo") or "Ausente"
+        # sem link (nem mascarado) na voz do bot; vale também para registros antigos
+        motivo = _limpar(dados.get("motivo") or "Ausente", 500)
         try:
             await message.channel.send(
                 embed=embeds.info(

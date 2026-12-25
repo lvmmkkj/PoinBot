@@ -8,7 +8,7 @@ São um extra do Poin, então ficam propositalmente leves:
 - texto digitado pelo usuário nunca vira menção nem link na resposta do bot, e
   passa pelo filtro de palavras do AutoMod (senão serviria para driblá-lo).
 
-Para desligar tudo em um canal: `/travas com:diversao`.
+Para desligar tudo em um canal: `/config travas com:diversao`.
 """
 from __future__ import annotations
 

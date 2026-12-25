@@ -49,7 +49,7 @@ class MassActionService:
             try:
                 await interaction.followup.send(
                     embed=discord.Embed(
-                        title="❌ Falha ao iniciar",
+                        title="<:negative:1566274395603738634> Falha ao iniciar",
                         description="Não foi possível registrar o job no banco. Nenhum alvo foi afetado.",
                         color=0xED4245,
                     ),
@@ -60,7 +60,7 @@ class MassActionService:
             return
 
         emb = discord.Embed(
-            title=f"⏳ {action.replace('_', ' ').title()} em andamento...",
+            title=f"<:y_tempo:1585488774459039787> {action.replace('_', ' ').title()} em andamento...",
             description=f"Processando 0/{len(targets)}",
             color=0xFEE75C,
         )
@@ -159,7 +159,7 @@ class MassActionService:
             return
 
         emb = discord.Embed(
-            title=f"✅ {action.replace('_', ' ').title()} Concluído",
+            title=f"<:positive:1566274397466009691> {action.replace('_', ' ').title()} Concluído",
             description=(
                 f"**Total alvo:** {len(targets)}\n"
                 f"**Sucessos:** {success}\n"

@@ -739,7 +739,7 @@ class ResetConfirmView(discord.ui.View):
             view=None,
         )
 
-    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="<:y_ban_x:1585486248389247067>")
+    @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="<:negative:1566274395603738634>")
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(
             embed=embeds.info("Operação cancelada."), view=None,
@@ -772,9 +772,9 @@ class MainPanelSelect(discord.ui.Select):
             discord.SelectOption(label="Níveis e Cargos", emoji="<:y_grafico:1585488787985797170>", value="levels", description="Recompensas, autorole, stack."),
             discord.SelectOption(label="XP por Mensagem", emoji="⚡", value="xp", description="Intervalos e cooldowns."),
             discord.SelectOption(label="Mensagens de Anúncio", emoji="<:y_suporte:1585486277640200262>", value="messages", description="Títulos, visuais, canais."),
-            discord.SelectOption(label="Multiplicadores [Premium]", emoji="🌟", value="multipliers", description="Global, cargo, canal."),
+            discord.SelectOption(label="Multiplicadores [Premium]", emoji="<:y_parceiro:1585486266441662474>", value="multipliers", description="Global, cargo, canal."),
             discord.SelectOption(label="Sistema de Voz [Premium]", emoji="🎙️", value="voice", description="XP passivo em call."),
-            discord.SelectOption(label="Blacklists", emoji="<:y_ban_x:1585486248389247067>", value="blacklists", description="Cargos/canais sem XP."),
+            discord.SelectOption(label="Blacklists", emoji="<:negative:1566274395603738634>", value="blacklists", description="Cargos/canais sem XP."),
         ])
 
     async def callback(self, interaction: discord.Interaction):
@@ -826,7 +826,7 @@ class MainPanelView(discord.ui.View):
         )
         return False
 
-    @discord.ui.button(label="Resetar Configurações", style=discord.ButtonStyle.danger, emoji="<:y_aviso:1585488768666705960>", row=1)
+    @discord.ui.button(label="Resetar Configurações", style=discord.ButtonStyle.danger, emoji="<:warning:1566274393787731978>", row=1)
     async def reset(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_message(
             embed=embeds.warn("**Atenção:** Deseja realmente restaurar todas as configurações originais?"),
@@ -842,7 +842,7 @@ class XPConfigView(discord.ui.View):
 
         menu = discord.ui.Select(placeholder="Selecione o parâmetro de XP...", options=[
             discord.SelectOption(label="Intervalo de XP por Mensagem", emoji="<:y_grafico:1585488787985797170>", value="xp_range"),
-            discord.SelectOption(label="Cooldown entre Mensagens", emoji="⏱️", value="cooldown"),
+            discord.SelectOption(label="Cooldown entre Mensagens", emoji="<:y_tempo:1585488774459039787>", value="cooldown"),
         ])
         menu.callback = self._callback
         self.add_item(menu)
@@ -1107,7 +1107,7 @@ class MessagesConfigView(discord.ui.View):
         btn_current.callback = self._on_set_current
         self.add_item(btn_current)
 
-        btn_disable = discord.ui.Button(label="Desativar Anúncios", emoji="<:y_ban_x:1585486248389247067>", style=discord.ButtonStyle.danger, row=2)
+        btn_disable = discord.ui.Button(label="Desativar Anúncios", emoji="<:negative:1566274395603738634>", style=discord.ButtonStyle.danger, row=2)
         btn_disable.callback = self._on_disable
         self.add_item(btn_disable)
 
@@ -1469,7 +1469,7 @@ class VoiceConfigView(discord.ui.View):
 
         menu = discord.ui.Select(placeholder="Selecione uma opção de voz...", options=[
             discord.SelectOption(label="Ativar / Desativar XP de Voz", emoji="🎙️", value="toggle"),
-            discord.SelectOption(label="Configurar Cooldown de Voz", emoji="⏱️", value="cd"),
+            discord.SelectOption(label="Configurar Cooldown de Voz", emoji="<:y_tempo:1585488774459039787>", value="cd"),
             discord.SelectOption(label="Mínimo de Usuários na Call", emoji="<:y_usuario:1585488784206594089>", value="min"),
         ])
         menu.callback = self._callback
@@ -1527,7 +1527,7 @@ class BlacklistsConfigView(discord.ui.View):
         self.author_id = author_id
 
         menu = discord.ui.Select(placeholder="Selecione o tipo de blacklist...", options=[
-            discord.SelectOption(label="Bloquear / Desbloquear Cargos", emoji="<:y_ban_x:1585486248389247067>", value="roles"),
+            discord.SelectOption(label="Bloquear / Desbloquear Cargos", emoji="<:negative:1566274395603738634>", value="roles"),
             discord.SelectOption(label="Bloquear / Desbloquear Canais", emoji="<:y_editar:1585488781035708517>", value="channels"),
         ])
         menu.callback = self._callback
@@ -1660,46 +1660,56 @@ class SettingsSlash(commands.Cog):
         premium = await self.db.is_premium(str(guild.id))
 
         def liga(valor) -> str:
-            return "🟢" if valor else "🔴"
+            return "<:positive:1566274397466009691> Ligado" if valor else "<:negative:1566274395603738634> Desligado"
 
         canal = cfg.get("announce_channel")
         modo = cfg.get("announce_mode", "atual")
-        aviso = {"off": "desligado", "dm": "na DM", "canal": f"em <#{canal}>" if canal else "sem canal definido"}.get(modo, "no canal da conversa")
+        aviso = {"off": "Desligado", "dm": "Na DM", "canal": f"Em <#{canal}>" if canal else "Sem canal definido"}.get(modo, "No canal da conversa")
         entrada = cfg.get("join_role_id")
-        stack = "acumulam" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "só o mais alto"
-        linhas = [
-            f"⚡ **XP:** {cfg.get('min_xp', 15)} a {cfg.get('max_xp', 25)} por mensagem, a cada {cfg.get('cooldown', 60)}s",
-            f"<:y_suporte:1585486277640200262> **Aviso de level up:** {aviso}",
-            f"<:y_usuario:1585488784206594089> **Cargos de nível:** {stack}" + (f" · na entrada <@&{entrada}>" if entrada and entrada != "Nenhum" else ""),
-            f"{liga(cfg.get('weekly_system'))} Semanal · {liga(cfg.get('voice_enabled'))} Voz · {liga(premium)} Premium",
-        ]
+        stack = "Acumulam" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Só o mais alto"
         boosts = len(cfg.get("role_boosters") or []) + len(cfg.get("channel_boosters") or [])
-        if boosts or float(cfg.get("xp_multiplier") or 1) != 1:
-            linhas.append(f"🌟 **Multiplicadores:** global {cfg.get('xp_multiplier', 1.0)}x · {boosts} por cargo ou canal")
         sem_xp = sum(len(cfg.get(c) or []) for c in ("blacklisted_roles", "blacklisted_text_channels", "blacklisted_voice_channels"))
-        if sem_xp:
-            linhas.append(f"<:y_ban_x:1585486248389247067> **Sem XP:** {sem_xp} cargo(s) e canal(is)")
         extras = [texto for ligado, texto in (
-            (cfg.get("season_role_id"), f"temporada <@&{cfg.get('season_role_id')}>"),
-            (cfg.get("prestige_level"), f"prestígio no nível {cfg.get('prestige_level')}"),
-            (cfg.get("dam_prize"), f"represa de {cfg.get('dam_prize')} moedas"),
-            (cfg.get("starboard_channel_id"), f"destaques em <#{cfg.get('starboard_channel_id')}>"),
+            (cfg.get("season_role_id"), f"Temporada: <@&{cfg.get('season_role_id')}>"),
+            (cfg.get("prestige_level"), f"Prestígio: nível {cfg.get('prestige_level')}"),
+            (cfg.get("dam_prize"), f"Represa: {cfg.get('dam_prize')} moedas"),
+            (cfg.get("starboard_channel_id"), f"Destaques: <#{cfg.get('starboard_channel_id')}>"),
         ) if ligado]
-        linhas.append(f"<:y_parceiro:1585486266441662474> **Extras:** {' · '.join(extras) or 'nenhum ligado'} (`/config`)")
-        return embeds.base("⚙️ Configurações do servidor", "\n".join(linhas), footer_text=f"Poin · {guild.name}"[:2048])
+
+        emb = embeds.base("<:y_suporte:1585486277640200262> Configurações do servidor", "Escolha uma categoria no menu abaixo para alterar.", footer_text=f"Poin · {guild.name}"[:2048])
+        emb.add_field(name="⚡ XP por mensagem", value=f"**{cfg.get('min_xp', 15)} a {cfg.get('max_xp', 25)}** de XP\nEspera de {cfg.get('cooldown', 60)}s", inline=True)
+        emb.add_field(name="<:y_novidades:1585486261278212207> Aviso de level up", value=aviso, inline=True)
+        emb.add_field(name="<:y_usuario:1585488784206594089> Cargos", value=f"Nível: {stack.lower()}\nEntrada: " + (f"<@&{entrada}>" if entrada and entrada != "Nenhum" else "nenhum"), inline=True)
+        emb.add_field(name="<:y_grafico:1585488787985797170> Semanal", value=liga(cfg.get("weekly_system")), inline=True)
+        emb.add_field(name="<:y_som:1585488837625520163> XP em voz", value=liga(cfg.get("voice_enabled")), inline=True)
+        emb.add_field(name="<:y_parceiro:1585486266441662474> Premium", value=liga(premium), inline=True)
+        emb.add_field(name="<:y_grafico:1585488787985797170> Multiplicadores", value=f"Global {cfg.get('xp_multiplier') or 1}x · {boosts} por cargo ou canal", inline=True)
+        emb.add_field(name="<:negative:1566274395603738634> Sem XP", value=f"{sem_xp} cargo(s) e canal(is)", inline=True)
+        emb.add_field(name="<:y_presente:1585488794344493178> Extras (`/config`)", value="\n".join(extras) or "Nenhum ligado", inline=False)
+        if guild.icon:
+            emb.set_thumbnail(url=guild.icon.url)
+        return emb
 
     async def create_levels_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
         rewards = await self.db.get_level_rewards(str(guild.id))
         entrada = cfg.get("join_role_id")
-        stack = "acumulam" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "só o mais alto"
-        niveis = ", ".join(str(r["level_required"]) for r in rewards[:15]) + (f" e mais {len(rewards) - 15}" if len(rewards) > 15 else "")
-        return embeds.base("<:y_grafico:1585488787985797170> Níveis e cargos", "\n".join([
-            f"<:y_usuario:1585488784206594089> **Cargos de nível:** {stack}",
-            f"<:y_presente:1585488794344493178> **Recompensas nos níveis:** {niveis or 'nenhuma'}",
-            f"<:y_bot:1585488834827784343> **Cargo na entrada:** {f'<@&{entrada}>' if entrada and entrada != 'Nenhum' else 'nenhum'}",
-            f"{'🟢' if cfg.get('weekly_system') else '🔴'} Ranking semanal · {'🟢' if cfg.get('coleave') else '🔴'} Perder o XP ao sair",
-        ]))
+        stack = "Acumulam" if _normalize_stack(cfg.get("stack_roles")) == "acumular" else "Só o mais alto"
+        linhas = [f"Nível **{r['level_required']}** → <@&{r['role_id']}>" if r.get("role_id") else f"Nível **{r['level_required']}**" for r in rewards[:10]]
+        if len(rewards) > 10:
+            linhas.append(f"e mais {len(rewards) - 10}")
+
+        def liga(valor) -> str:
+            return "<:positive:1566274397466009691> Ligado" if valor else "<:negative:1566274395603738634> Desligado"
+
+        emb = embeds.base("<:y_grafico:1585488787985797170> Níveis e cargos", "O que cada pessoa ganha ao subir de nível.")
+        emb.add_field(name="<:y_presente:1585488794344493178> Recompensas", value="\n".join(linhas) or "Nenhuma ainda. Adicione pelo menu abaixo.", inline=False)
+        emb.add_field(name="<:y_usuario:1585488784206594089> Cargos de nível", value=stack, inline=True)
+        emb.add_field(name="<:y_bot:1585488834827784343> Cargo na entrada", value=f"<@&{entrada}>" if entrada and entrada != "Nenhum" else "Nenhum", inline=True)
+        emb.add_field(name="\u200b", value="\u200b", inline=True)
+        emb.add_field(name="<:y_grafico:1585488787985797170> Ranking semanal", value=liga(cfg.get("weekly_system")), inline=True)
+        emb.add_field(name="<:negative:1566274395603738634> Perder XP ao sair", value=liga(cfg.get("coleave")), inline=True)
+        return emb
 
     async def create_xp_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
@@ -1742,11 +1752,13 @@ class SettingsSlash(commands.Cog):
         campos = len(cfg.get("announce_fields") or [])
         rodape = "sem rodapé" if cfg.get("announce_footer_text") == "" else "com rodapé"
         avatar = "com avatar" if cfg.get("announce_show_avatar", True) else "sem avatar"
-        emb.description = (
-            f"<:y_novidades:1585486261278212207> **Envio:** {modo_txt}{f' ({canal_str})' if modo_raw == 'canal' else ''}\n"
-            f"🎨 **Visual:** {estilo} · `{cor}` · {avatar} · {rodape} · {campos} campo(s)\n"
-            f"```{_truncate(titulo, 200)}\n{_truncate(msg, 300)}```"
-        )
+        emb.description = "Como o bot comemora quando alguém sobe de nível."
+        emb.add_field(name="<:y_novidades:1585486261278212207> Envio", value=f"{modo_txt}{f' ({canal_str})' if modo_raw == 'canal' else ''}", inline=True)
+        emb.add_field(name="<:y_editar:1585488781035708517> Estilo", value=estilo, inline=True)
+        emb.add_field(name="🎨 Cor", value=f"`{cor}`", inline=True)
+        emb.add_field(name="<:y_docs:1585486252973625426> Extras", value=f"{avatar.capitalize()} · {rodape} · {campos} campo(s)", inline=False)
+        emb.add_field(name="Título", value=f"```{_truncate(titulo, 200)}```", inline=False)
+        emb.add_field(name="Mensagem", value=f"```{_truncate(msg, 300)}```", inline=False)
 
         if formato_valido(cfg.get("announce_image")):
             emb.set_thumbnail(url=cfg["announce_image"])
@@ -1755,7 +1767,7 @@ class SettingsSlash(commands.Cog):
 
     async def create_multipliers_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        return embeds.base("🌟 Multiplicadores [Premium]", "\n".join([
+        return embeds.base("<:y_parceiro:1585486266441662474> Multiplicadores [Premium]", "\n".join([
             f"<:y_site:1585486273995481158> **Global:** {cfg.get('xp_multiplier', 1.0)}x · 🎙️ **Voz:** {cfg.get('voice_multiplier', 1.0)}x",
             f"<:y_mod:1585486258589802517> **Cargos:** {self._fmt_boosters(cfg.get('role_boosters'), 'role_id')}",
             f"<:y_editar:1585488781035708517> **Canais:** {self._fmt_boosters(cfg.get('channel_boosters'), 'channel_id')}",
@@ -1772,7 +1784,7 @@ class SettingsSlash(commands.Cog):
 
     async def create_blacklists_embed(self, guild: discord.Guild) -> discord.Embed:
         cfg = await self.db.get_guild_settings(str(guild.id))
-        return embeds.base("<:y_ban_x:1585486248389247067> Lista negra de XP", "\n".join([
+        return embeds.base("<:negative:1566274395603738634> Lista negra de XP", "\n".join([
             f"<:y_mod:1585486258589802517> **Cargos:** {self._fmt_blacklist(cfg.get('blacklisted_roles'), True)}",
             f"<:y_suporte:1585486277640200262> **Texto:** {self._fmt_blacklist(cfg.get('blacklisted_text_channels'), False)}",
             f"<:y_som:1585488837625520163> **Voz:** {self._fmt_blacklist(cfg.get('blacklisted_voice_channels'), False)}",

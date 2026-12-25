@@ -393,7 +393,7 @@ class LoggingCog(commands.Cog):
 
         if resumo_conteudo:
             emb.add_field(
-                name="📄 Conteúdo Recuperado do Cache",
+                name="<:y_docs:1585486252973625426> Conteúdo Recuperado do Cache",
                 value=f"```{resumo_conteudo}```",
                 inline=False,
             )
@@ -479,7 +479,7 @@ class LoggingCog(commands.Cog):
                 name="<:y_bot:1585488834827784343> Bot", value=f"`{member.name}`\n`{member.id}`", inline=True,
             )
             if entry and entry.reason:
-                emb.add_field(name="📄 Motivo", value=f"`{entry.reason}`", inline=False)
+                emb.add_field(name="<:y_docs:1585486252973625426> Motivo", value=f"`{entry.reason}`", inline=False)
             self._set_footer_author(emb, entry, "Poin Security Logger")
             return await self._enviar(guild, ["mem_leave", "members"], emb)
 
@@ -498,7 +498,7 @@ class LoggingCog(commands.Cog):
         )
         if is_kick:
             emb.add_field(
-                name="📄 Motivo",
+                name="<:y_docs:1585486252973625426> Motivo",
                 value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                 inline=False,
             )
@@ -527,7 +527,7 @@ class LoggingCog(commands.Cog):
         )
         if entry:
             emb.add_field(
-                name="📄 Motivo",
+                name="<:y_docs:1585486252973625426> Motivo",
                 value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                 inline=True,
             )
@@ -546,7 +546,7 @@ class LoggingCog(commands.Cog):
         )
         if entry:
             emb.add_field(
-                name="📄 Motivo",
+                name="<:y_docs:1585486252973625426> Motivo",
                 value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                 inline=True,
             )
@@ -574,7 +574,7 @@ class LoggingCog(commands.Cog):
                 )
                 if entry:
                     emb.add_field(
-                        name="📄 Motivo",
+                        name="<:y_docs:1585486252973625426> Motivo",
                         value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
                         inline=False,
                     )
@@ -783,8 +783,8 @@ class LoggingCog(commands.Cog):
             inline=True,
         )
         if duracao:
-            emb.add_field(name="⏱️ Duração", value=duracao, inline=True)
-        emb.add_field(name="📄 Motivo", value=motivo or "Não especificado", inline=False)
+            emb.add_field(name="<:y_tempo:1585488774459039787> Duração", value=duracao, inline=True)
+        emb.add_field(name="<:y_docs:1585486252973625426> Motivo", value=motivo or "Não especificado", inline=False)
 
         if hasattr(autor, "display_avatar"):
             emb.set_author(name=f"Por: {autor.name}", icon_url=autor.display_avatar.url)

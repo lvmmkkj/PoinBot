@@ -205,7 +205,7 @@ class ShopCog(commands.Cog):
                 msg = f"Você não tem moedas suficientes. O item custa **{int(res['price']):,}** {sym}."
             else:
                 msg = ERROS_COMPRA.get(err, "Ocorreu um erro.")
-            return await inter.followup.send(embed=embeds.error(f"<:y_ban_x:1585486248389247067> {msg}"), ephemeral=True)
+            return await inter.followup.send(embed=embeds.error(f"<:negative:1566274395603738634> {msg}"), ephemeral=True)
 
         expira = res.get("expires_at")
         aviso_cargo = ""
@@ -216,7 +216,7 @@ class ShopCog(commands.Cog):
             membro = inter.user
             if role is None:
                 falhou_cargo = True
-                aviso_cargo = "\n<:y_aviso:1585488768666705960> O cargo deste item não existe mais. Avise a staff do servidor."
+                aviso_cargo = "\n<:warning:1566274393787731978> O cargo deste item não existe mais. Avise a staff do servidor."
             if role and isinstance(membro, discord.Member):
                 if role in membro.roles:
                     if expira and res.get("renewed"):
@@ -241,7 +241,7 @@ class ShopCog(commands.Cog):
                             role.id, membro.id, e,
                         )
                         aviso_cargo = (
-                            "\n<:y_aviso:1585488768666705960> Não consegui entregar o cargo deste item (meu cargo precisa "
+                            "\n<:warning:1566274393787731978> Não consegui entregar o cargo deste item (meu cargo precisa "
                             "estar acima dele). Avise a staff do servidor."
                         )
 
@@ -250,7 +250,7 @@ class ShopCog(commands.Cog):
             saldo = await self.service.undo_purchase(inter.user.id, inter.guild_id, int(item["id"]))
             if saldo is not None:
                 return await inter.followup.send(embed=embeds.error(
-                    "<:y_ban_x:1585486248389247067> Não consegui entregar o cargo, então a compra foi cancelada e as moedas "
+                    "<:negative:1566274395603738634> Não consegui entregar o cargo, então a compra foi cancelada e as moedas "
                     f"voltaram. Saldo: **{saldo:,}** {sym}. Avise a staff do servidor."
                 ), ephemeral=True)
 
@@ -259,7 +259,7 @@ class ShopCog(commands.Cog):
         new_balance = int(res.get("new_balance", 0))
         preco = int(res.get("price") or 0)
         c = comp.container(accent=embeds.SUCCESS)
-        c.add_item(comp.text("## <:y_acesso_total:1585486243397902376> Compra Realizada!"))
+        c.add_item(comp.text("## <:positive:1566274397466009691> Compra Realizada!"))
         c.add_item(comp.section(
             f"Você comprou **{item.get('name') or 'Item'}** por **{preco:,}** {sym}.{aviso_cargo}\n\n"
             f"*Saldo atual:* **{new_balance:,}** {sym}",

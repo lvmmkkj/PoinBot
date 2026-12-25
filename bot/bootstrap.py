@@ -11,6 +11,7 @@ import aiohttp
 import discord
 from discord.ext import commands, tasks
 
+from bot.organizar import organizar
 from bot.errors import install as install_error_handler, report_error
 from shared.novidades import publicar_novidades
 from shared.supabase_client import build_database
@@ -142,20 +143,18 @@ class LevelBot(commands.AutoShardedBot):
         return intents
 
     def _registrar_emojis(self) -> None:
-        self.correct = "<:y_acesso_total:1585486243397902376>"
-        self.incorrect = "<:y_ban_x:1585486248389247067>"
-        self.warning = "<:y_aviso:1585488768666705960>"
+        self.correct = "<:positive:1566274397466009691>"
+        self.incorrect = "<:negative:1566274395603738634>"
+        self.warning = "<:warning:1566274393787731978>"
         self.star = "<:y_parceiro:1585486266441662474>"
         self.premium = "<:y_gema:1585488812648173610>"
         self.heart = "<:y_apoiador:1585486245927059456>"
         self.loading = "<:y_tempo:1585488774459039787>"
-        self.sleep = "<:poin_sleep:1553782203853447290>"
-        self.wave = "<:poin_wave:1553782207313879140>"
         self.streak = "<:y_fogo:1585488804310032395>"
-        self.badge_staff = "<:y_mod:1585486258589802517>"
-        self.badge_bug = "<:poin_bug_hunter:1548095353738362961>"
-        self.badge_beta = "<:y_pocao:1585488825839394957>"
-        self.badge_premium = "<:y_gema:1585488812648173610>"
+        self.badge_staff = "<:staff:1566274391774601277>"
+        self.badge_bug = "<:bug_hunter:1566274388846706788>"
+        self.badge_beta = "<:beta_user:1566274386892427284>"
+        self.badge_premium = "<:premium:1566274385025704088>"
         self.badge_dev = "<:y_yngs_dev:1585486283403436053>"
         self.badge_apoiador = "<:y_apoiador:1585486245927059456>"
 
@@ -190,6 +189,8 @@ class LevelBot(commands.AutoShardedBot):
             except Exception as e:
                 self.extensions_falhas.append(ext)
                 logger.exception("❌ %s: %s", ext, e)
+
+        organizar(self)
 
         try:
             synced = await self.tree.sync()

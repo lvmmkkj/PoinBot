@@ -290,7 +290,7 @@ class AutoMod(commands.Cog):
         if target_channel:
             try:
                 msg = await target_channel.send(
-                    f"<:y_aviso:1585488768666705960> {member.mention}, sua mensagem "
+                    f"<:warning:1566274393787731978> {member.mention}, sua mensagem "
                     f"{'foi removida' if 'delete' in actions else 'quebrou uma regra do servidor'}. "
                     f"Motivo: *{reason}*"
                 )

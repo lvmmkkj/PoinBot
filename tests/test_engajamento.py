@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import discord
 from discord.ext import commands
 
+from bot.organizar import organizar
 from cogs import destaques, missoes, prestigio, sorteios
 from cogs.commands.leaderboard import LeaderboardCog
 from cogs.config.logs import LoggingCog
@@ -146,6 +147,7 @@ class Tags(unittest.IsolatedAsyncioTestCase):
         with patch.object(sorteios.tasks.Loop, "start"):
             for ext in re.findall(r'"(cogs\.[\w.]+)"', texto):
                 await bot.load_extension(ext)
+        organizar(bot)
         ajuda = {nome: desc for itens in COMANDOS.values() for nome, desc, _ in itens}
         nomes = set()
         for c in bot.tree.walk_commands():

@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Dict, Iterable, List, Optional, Tuple
 
 CMD_GROUP_NAME = "travas"
-RESERVED_COMMANDS = frozenset({CMD_GROUP_NAME, "ajuda", "help"})
+RESERVED_COMMANDS = frozenset({CMD_GROUP_NAME, f"config {CMD_GROUP_NAME}", "ajuda", "help"})
 MODOS = ("blacklist", "whitelist")
 MAX_CMDS = 100
 
@@ -45,6 +45,26 @@ NOMES_ANTIGOS: Dict[str, tuple] = {
     "info usuario": ("info user",), "info servidor": ("info server",),
     "xp definir-nivel": ("xp dar",), "xp adicionar": ("xp modificar",), "xp remover": ("xp modificar",),
 }
+
+# nome antigo -> nome atual. bot/organizar.py move os comandos conforme esta tabela.
+RENOMEADOS: Dict[str, str] = {
+    **{f"niveis {c}": f"config {c}" for c in ("xp", "anuncio", "multiplicador", "voz")},
+    **{f"boost {c}": f"config boost {c}" for c in ("cargo", "canal")},
+    **{c: f"config {c}" for c in ("autorole", "logs", "listanegra", "travas", "tribunal", "testar-entrada")},
+    **{c: f"diversao {c}" for c in ("aura", "mog", "medidor", "ship", "f", "interagir", "sorte")},
+    **{c: f"perfil {c}" for c in ("conquistas", "inventario")},
+    "massa": "lote",
+    "dev setarpremium": "dev premium dar", "dev removerpremium": "dev premium remover",
+    "dev darbadge": "dev badge dar", "dev removerbadge": "dev badge remover",
+    "dev feature-ocultar": "dev feature ocultar", "dev feature-mostrar": "dev feature mostrar",
+}
+for _antigo, _novo in RENOMEADOS.items():
+    _partes = _antigo.split()
+    # o nome e o grupo antigos (ex.: "niveis xp" e "niveis") continuam travando o comando novo
+    NOMES_ANTIGOS[_novo] = (
+        *(" ".join(_partes[:i]) for i in range(len(_partes), 0, -1)),
+        *NOMES_ANTIGOS.pop(_antigo, ()),
+    )
 
 # "diversao" numa trava vale para todos os comandos de diversão de uma vez
 COMANDOS_DIVERSAO = frozenset({"aura", "mog", "medidor", "ship", "f", "interagir", "sorte", "jogo"})
@@ -71,7 +91,7 @@ def normalizar_cmds(valores: Iterable[str], *, permitir_asterisco: bool = True) 
         if c == "*" and not permitir_asterisco:
             ruins.append("*")
             continue
-        if c.split()[0] in RESERVED_COMMANDS:
+        if c.split()[0] in RESERVED_COMMANDS or c in RESERVED_COMMANDS:
             ruins.append(c)
             continue
         if c not in ok:
@@ -99,6 +119,22 @@ def poinmod_role_id(settings: dict) -> Optional[str]:
     return str(v) if v not in (None, "", 0, "0") else None
 
 
+# "comandos só nestes canais": guardado em blocked_commands["*"] (lista de IDs), sem coluna nova no banco
+SOMENTE = "*"
+
+
+def canais_somente(settings) -> list:
+    return [str(c) for c in ((settings or {}).get("blocked_commands") or {}).get(SOMENTE) or []]
+
+
+def payload_somente(settings, ids) -> dict:
+    blocked = dict((settings or {}).get("blocked_commands") or {})
+    blocked.pop(SOMENTE, None)
+    if ids:
+        blocked[SOMENTE] = [str(i) for i in ids]
+    return {"blocked_commands": blocked}
+
+
 def avaliar(
     settings: dict, *, qualified: str, root: str, channel_ids: Iterable[str],
     role_ids: Iterable[str], is_staff: bool,
@@ -108,7 +144,7 @@ def avaliar(
     channel_ids: canal atual + canal pai (threads herdam as travas do canal).
     is_staff: admin ou PoinMod.
     """
-    if root in RESERVED_COMMANDS:
+    if root in RESERVED_COMMANDS or qualified in RESERVED_COMMANDS:
         return None
     if is_staff and settings.get("cmd_block_ignore_admins", True) is not False:
         return None
@@ -130,6 +166,9 @@ def avaliar(
             return {"motivo": "cargo_whitelist", "comando": qualified}
 
     # 5) canal
+    somente = canais_somente(settings)
+    if somente and not {str(c) for c in channel_ids} & set(somente):
+        return {"motivo": "fora_do_canal", "comando": qualified, "canais": somente}
     wl = settings.get("whitelisted_channels") or {}
     bl = settings.get("blocked_commands") or {}
     for cid in channel_ids:

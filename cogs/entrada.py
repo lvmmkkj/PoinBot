@@ -14,7 +14,7 @@ from utils.rate_limiter import rate_limiter
 logger = logging.getLogger(__name__)
 
 SUPPORT_URL = "https://discord.gg/snGDwy79Rs"
-OTTER_EMOJI_URL = "https://cdn.discordapp.com/emojis/1548061433521119343.png"
+OTTER_EMOJI_URL = "https://poin.yngs.dev/static/img/otters/positive.png"
 
 CANAL_PRIORITARIO = (
     "geral", "general", "chat", "bate-papo", "main",
@@ -57,20 +57,20 @@ class JoinMessageCog(commands.Cog):
         ))
         c.add_item(comp.separator())
         c.add_item(comp.section(
-            "### 🚀 Primeiros Passos\n"
+            "### <:y_novidades:1585486261278212207> Primeiros Passos\n"
             "Use o comando `/setup` para configurar automaticamente cargos, "
             "canais e logs do servidor de forma rápida e fácil.\n\n"
-            "### 📋 O que configurar?\n"
+            "### <:y_docs:1585486252973625426> O que configurar?\n"
             "• **XP & Níveis:** `/painel`\n"
-            "• **Moderação & Logs:** `/logs`\n"
-            "• **Cargos Automáticos:** `/autorole`",
+            "• **Moderação & Logs:** `/config logs`\n"
+            "• **Cargos Automáticos:** `/config autorole`",
             accessory=comp.thumb(OTTER_EMOJI_URL),
         ))
         c.add_item(comp.separator())
         c.add_item(comp.text(
-            "### 🛠️ Precisa de ajuda?\n"
+            "### <:y_suporte:1585486277640200262> Precisa de ajuda?\n"
             "Junte-se ao nosso servidor de suporte oficial:\n"
-            f"🔗 [Clique aqui para entrar]({SUPPORT_URL})"
+            f"<:y_site:1585486273995481158> [Clique aqui para entrar]({SUPPORT_URL})"
         ))
 
         view = ui.LayoutView(timeout=None)

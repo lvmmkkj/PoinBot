@@ -7,6 +7,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from shared.conquistas import CONQUISTAS, POR_ID, atingidas, valor_campo
+from shared.supabase_client import buscar_tudo
 from utils import embeds
 
 logger = logging.getLogger(__name__)
@@ -130,16 +131,17 @@ class Conquistas(commands.Cog):
     async def scan_loop(self):
         """Confere conquistas de quem teve XP (por data) ou ficou em call desde o último scan."""
         desde = self._ultimo_scan.isoformat()
-        self._ultimo_scan = datetime.now(timezone.utc)
+        agora = datetime.now(timezone.utc)
         em_call, self._em_call = self._em_call, {}
         campos = "guild_id,user_id,level,message_count,voice_seconds,streak"
         linhas: dict[tuple[str, str], dict] = {}
         try:
-            res = await self.db._run(
+            # o Supabase corta em 1000 linhas por resposta: busca página por página
+            recentes = await self.db._run(lambda: buscar_tudo(
                 lambda: self.bot.supabase.table("user_levels").select(campos)
-                .gt("updated_at", desde).order("updated_at").limit(2000).execute()
-            )
-            for row in res.data or []:
+                .gt("updated_at", desde).order("updated_at").order("guild_id").order("user_id")
+            ), timeout=300)
+            for row in recentes:
                 linhas[(str(row["guild_id"]), str(row["user_id"]))] = row
             for gid, uids in em_call.items():
                 lista = sorted(uids)
@@ -151,8 +153,12 @@ class Conquistas(commands.Cog):
                     )
                     for row in res.data or []:
                         linhas[(str(row["guild_id"]), str(row["user_id"]))] = row
+            self._ultimo_scan = agora
         except Exception as e:
             logger.warning("[conquistas] scan: %s", e)
+            # tenta o mesmo período e o mesmo pessoal de call no próximo scan
+            for gid, uids in em_call.items():
+                self._em_call.setdefault(gid, set()).update(uids)
         for row in linhas.values():
             try:
                 await self.verificar(row["guild_id"], row["user_id"], row)
@@ -186,7 +192,7 @@ class Conquistas(commands.Cog):
         linhas = []
         for cid, emoji, nome, desc, campo, meta in CONQUISTAS:
             if cid in ja:
-                linhas.append(f"{emoji} **{nome}** — {desc} <:y_acesso_total:1585486243397902376>")
+                linhas.append(f"{emoji} **{nome}** — {desc} <:positive:1566274397466009691>")
             else:
                 atual = min(valor_campo(row, campo), meta)
                 linhas.append(f"<:y_cadeado:1585488777357295759> {nome} — {desc} `{atual}/{meta}`")

@@ -146,7 +146,7 @@ class MiniGames(commands.Cog):
             result = await self.db.increment_xp(gid, uid, exp=xp, weekly_exp=xp)
         except Exception as e:
             logger.warning("[minigames] xp user=%s: %s", uid, e)
-            return "\n<:y_aviso:1585488768666705960> Não consegui salvar o XP agora."
+            return "\n<:warning:1566274393787731978> Não consegui salvar o XP agora."
         _xp_hoje.set(chave, _xp_hoje.get(chave, 0) + xp)
 
         try:
@@ -199,7 +199,7 @@ class MiniGames(commands.Cog):
         random.shuffle(opcoes)
         view = QuizView(interaction.user.id, opcoes, certa)
         await interaction.response.send_message(
-            embed=embeds.info(f"**{pergunta}**\n\n⏱️ Você tem 20 segundos.", title="🧠 Quiz"),
+            embed=embeds.info(f"**{pergunta}**\n\n<:y_tempo:1585488774459039787> Você tem 20 segundos.", title="🧠 Quiz"),
             view=view,
         )
         await view.wait()
@@ -230,7 +230,7 @@ class MiniGames(commands.Cog):
                 mostrada = " ".join(c.upper() if c in certas else "\\_" for c in palavra)
                 return (
                     f"{FORCA_DESENHO[len(erradas)]}\n**{mostrada}**\n\n"
-                    f"<:y_ban_x:1585486248389247067> Erradas: {', '.join(erradas).upper() or '—'}\n"
+                    f"<:negative:1566274395603738634> Erradas: {', '.join(erradas).upper() or '—'}\n"
                     f"Digite uma letra ou a palavra inteira no chat. `sair` para desistir.{extra}"
                 )
 

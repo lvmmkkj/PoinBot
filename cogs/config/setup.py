@@ -119,7 +119,7 @@ class ToggleButton(ui.Button):
         super().__init__(
             style=discord.ButtonStyle.success if initial_state else discord.ButtonStyle.secondary,
             label=f"{self.base_label}: {'Ativado' if initial_state else 'Desativado'}",
-            emoji="<:y_acesso_total:1585486243397902376>" if initial_state else "<:y_ban_x:1585486248389247067>",
+            emoji="<:positive:1566274397466009691>" if initial_state else "<:negative:1566274395603738634>",
             row=self._get_target_row(),
         )
 
@@ -138,7 +138,7 @@ class ToggleButton(ui.Button):
             else discord.ButtonStyle.secondary
         )
         self.label = f"{self.base_label}: {'Ativado' if self._on else 'Desativado'}"
-        self.emoji = "<:y_acesso_total:1585486243397902376>" if self._on else "<:y_ban_x:1585486248389247067>"
+        self.emoji = "<:positive:1566274397466009691>" if self._on else "<:negative:1566274395603738634>"
         return self._on
 
 
@@ -165,7 +165,7 @@ class SetupView(ui.View):
             self.add_item(btn)
 
         self.role_select = ui.RoleSelect(
-            placeholder="Selecione o cargo Staff / Admin para permissões...",
+            placeholder="Clique e digite para buscar o cargo Staff...",
             min_values=1, max_values=1, row=3,
         )
         self.role_select.callback = self._on_role_select
@@ -180,7 +180,7 @@ class SetupView(ui.View):
 
         self.btn_cancel = ui.Button(
             label="Cancelar", style=discord.ButtonStyle.danger,
-            emoji="<:y_ban_x:1585486248389247067>", row=4,
+            emoji="<:negative:1566274395603738634>", row=4,
         )
         self.btn_cancel.callback = self._on_cancel
         self.add_item(self.btn_cancel)
@@ -197,7 +197,7 @@ class SetupView(ui.View):
         # @everyone como gestão tornaria o #poin-logs público.
         if selected_role.is_default():
             return await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> O `@everyone` não pode ser o cargo de gestão.",
+                "<:negative:1566274395603738634> O `@everyone` não pode ser o cargo de gestão.",
                 ephemeral=True,
             )
         self.opts.management_role_id = selected_role.id
@@ -206,7 +206,7 @@ class SetupView(ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> Apenas o autor deste comando pode interagir com o painel.",
+                "<:negative:1566274395603738634> Apenas o autor deste comando pode interagir com o painel.",
                 ephemeral=True,
             )
             return False
@@ -214,7 +214,7 @@ class SetupView(ui.View):
 
     def build_embed(self) -> discord.Embed:
         embed = discord.Embed(
-            title="🛠️ Assistente de Setup Automático",
+            title="<:y_suporte:1585486277640200262> Assistente de Setup Automático",
             description=(
                 "Personalize abaixo quais componentes deseja criar e aplicar no servidor.\n"
                 "Ao finalizar, clique em **Aplicar Setup**."
@@ -249,7 +249,7 @@ class SetupView(ui.View):
     async def _on_confirm(self, interaction: discord.Interaction):
         if self.opts.create_channels and not self.opts.management_role_id:
             return await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> Selecione um **Cargo de Moderação / Gestão** antes de criar os canais.",
+                "<:negative:1566274395603738634> Selecione um **Cargo de Moderação / Gestão** antes de criar os canais.",
                 ephemeral=True,
             )
 
@@ -283,7 +283,7 @@ class SetupView(ui.View):
             except Exception:
                 pass
 
-            await progress_msg.edit(content="<:y_ban_x:1585486248389247067> Ocorreu um erro ao aplicar o setup. Verifique minhas permissões e tente novamente.")
+            await progress_msg.edit(content="<:negative:1566274395603738634> Ocorreu um erro ao aplicar o setup. Verifique minhas permissões e tente novamente.")
 
     async def _on_cancel(self, interaction: discord.Interaction):
         for item in self.children:
@@ -355,10 +355,11 @@ class SetupCog(commands.Cog):
     )
     @app_commands.guild_only()  # ─── FIX ───
     @app_commands.check(is_admin_or_poinmod)
-    async def setup(self, interaction: discord.Interaction):
+    @app_commands.describe(cargo_staff="Cargo da equipe (digite o nome para buscar)")
+    async def setup(self, interaction: discord.Interaction, cargo_staff: Optional[discord.Role] = None):
         if not interaction.guild:
             return await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> Este comando só pode ser utilizado dentro de um servidor.",
+                "<:negative:1566274395603738634> Este comando só pode ser utilizado dentro de um servidor.",
                 ephemeral=True,
             )
 
@@ -366,7 +367,7 @@ class SetupCog(commands.Cog):
         # ─── FIX: `me` pode ser None em edge cases ───
         if me is None:
             return await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> Não consegui obter o membro do bot no servidor.",
+                "<:negative:1566274395603738634> Não consegui obter o membro do bot no servidor.",
                 ephemeral=True,
             )
 
@@ -378,12 +379,15 @@ class SetupCog(commands.Cog):
 
         if missing_perms:
             return await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> O bot não possui permissões suficientes para realizar o setup:\n"
+                "<:negative:1566274395603738634> O bot não possui permissões suficientes para realizar o setup:\n"
                 + "\n".join(f"• {p}" for p in missing_perms),
                 ephemeral=True,
             )
 
         view = SetupView(self, interaction.user.id, interaction.guild)
+        # @everyone como gestão tornaria o #poin-logs público.
+        if cargo_staff and not cargo_staff.is_default():
+            view.opts.management_role_id = cargo_staff.id
         await interaction.response.send_message(
             embed=view.build_embed(), view=view, ephemeral=True,
         )
@@ -529,14 +533,14 @@ class SetupCog(commands.Cog):
 
         if isinstance(original, (app_commands.CheckFailure, app_commands.MissingPermissions)):
             return await _avisar(
-                "<:y_ban_x:1585486248389247067> Você precisa ser um Administrador ou possuir o cargo PoinMod "
+                "<:negative:1566274395603738634> Você precisa ser um Administrador ou possuir o cargo PoinMod "
                 "para utilizar este comando."
             )
 
         if isinstance(original, app_commands.CommandOnCooldown):
             return await _avisar(f"<:y_tempo:1585488774459039787> Comando em cooldown. Tente em {original.retry_after:.1f}s.")
 
-        await _avisar("<:y_ban_x:1585486248389247067> Ocorreu um erro não tratado durante o setup. A equipe já foi notificada.")
+        await _avisar("<:negative:1566274395603738634> Ocorreu um erro não tratado durante o setup. A equipe já foi notificada.")
         try:
             
             cmd = interaction.command.name if interaction.command else "?"

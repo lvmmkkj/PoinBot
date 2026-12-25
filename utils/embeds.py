@@ -17,12 +17,12 @@ HONEY = 0xFEE75C      # Dourado
 PRIMARY = 0xF08742    # Laranja Poin (Cor da marca)
 
 # Emojis próprios do Poin (os mesmos de bootstrap._registrar_emojis); não funcionam em rodapé
-CORRECT = "<:poin_correct:1548061433521119343>"
-INCORRECT = "<:poin_incorrect:1548061392647487488>"
-WARNING = "<:poin_warning:1548062626460868609>"
-STAR = "<:poin_star:1553782200049336401>"
-GEM = "<:poin_gem:1553782198178553908>"
-STREAK = "<:poin_streak:1553782201940840518>"
+CORRECT = "<:positive:1566274397466009691>"
+INCORRECT = "<:negative:1566274395603738634>"
+WARNING = "<:warning:1566274393787731978>"
+STAR = "<:y_parceiro:1585486266441662474>"
+GEM = "<:y_gema:1585488812648173610>"
+STREAK = "<:y_fogo:1585488804310032395>"
 
 DEFAULT_FOOTER = "🦦 Poin • A lontra mais fofa do Discord"
 

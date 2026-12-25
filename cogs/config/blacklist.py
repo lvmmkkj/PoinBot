@@ -54,7 +54,7 @@ class BlacklistPanel(ui.View):
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
                 embed=embeds.error(
-                    "Este painel não pertence a você. Use `/listanegra` para abrir o seu."
+                    "Este painel não pertence a você. Use `/config listanegra` para abrir o seu."
                 ),
                 ephemeral=True,
             )
@@ -94,9 +94,9 @@ class BlacklistPanel(ui.View):
 
             msg = []
             if adicionados:
-                msg.append(f"<:y_ban_x:1585486248389247067> **Bloqueados:** {', '.join(adicionados)}")
+                msg.append(f"<:negative:1566274395603738634> **Bloqueados:** {', '.join(adicionados)}")
             if removidos:
-                msg.append(f"<:y_acesso_total:1585486243397902376> **Desbloqueados:** {', '.join(removidos)}")
+                msg.append(f"<:positive:1566274397466009691> **Desbloqueados:** {', '.join(removidos)}")
 
             await select_interaction.response.send_message(
                 embed=embeds.success("\n".join(msg), title="Blacklist Atualizada"),
@@ -147,9 +147,9 @@ class BlacklistPanel(ui.View):
 
             msg = []
             if adicionados:
-                msg.append(f"<:y_ban_x:1585486248389247067> **Bloqueados:** {', '.join(adicionados)}")
+                msg.append(f"<:negative:1566274395603738634> **Bloqueados:** {', '.join(adicionados)}")
             if removidos:
-                msg.append(f"<:y_acesso_total:1585486243397902376> **Desbloqueados:** {', '.join(removidos)}")
+                msg.append(f"<:positive:1566274397466009691> **Desbloqueados:** {', '.join(removidos)}")
 
             await select_interaction.response.send_message(
                 embed=embeds.success("\n".join(msg), title="Blacklist Atualizada"),
@@ -247,7 +247,7 @@ class BlacklistCog(commands.Cog):
             roles, chans = valid_roles, valid_chans
 
         emb = embeds.base(
-            title="<:y_ban_x:1585486248389247067> Lista negra de XP",
+            title="<:negative:1566274395603738634> Lista negra de XP",
             description=(
                 f"<:y_mod:1585486258589802517> **Cargos:** {_truncate_list(roles, '<@&{}>') if roles else 'nenhum'}\n"
                 f"<:y_editar:1585488781035708517> **Canais:** {_truncate_list(chans, '<#{}>') if chans else 'nenhum'}"

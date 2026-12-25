@@ -67,6 +67,42 @@ def _safe_color(member) -> int:
     return cor.value if (cor and cor.value != 0) else embeds.PRIMARY
 
 
+def _opcoes(itens, atual: str) -> list[app_commands.Choice[str]]:
+    atual = atual.lower()
+    return [app_commands.Choice(name=nome[:100], value=str(valor)) for nome, valor in itens
+            if atual in nome.lower() or atual in str(valor)][:25]
+
+
+async def _ac_usuario(interaction: discord.Interaction, atual: str):
+    membros = interaction.guild.members if interaction.guild else [interaction.user]
+    return _opcoes(((f"{m.display_name} ({m.name})", m.id) for m in membros), atual)
+
+
+async def _ac_emoji(interaction: discord.Interaction, atual: str):
+    emojis = interaction.guild.emojis if interaction.guild else []
+    return _opcoes(((e.name, e.id) for e in emojis), atual)
+
+
+async def _ac_servidor(interaction: discord.Interaction, atual: str):
+    # só os servidores em que a própria pessoa está: os outros não são da conta dela
+    return _opcoes(((g.name, g.id) for g in interaction.client.guilds if g.get_member(interaction.user.id)), atual)
+
+
+async def _achar_usuario(interaction: discord.Interaction, texto: str) -> discord.abc.User | None:
+    texto = texto.strip().strip("<@!>")
+    guild = interaction.guild
+    if texto.isdigit():
+        return (guild and guild.get_member(int(texto))) or await _buscar_usuario(interaction.client, int(texto))
+    return guild.get_member_named(texto) if guild else None
+
+
+async def _buscar_usuario(bot, uid: int) -> discord.User | None:
+    try:
+        return await bot.fetch_user(uid)
+    except (discord.HTTPException, OverflowError):
+        return None
+
+
 class InfoCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -107,7 +143,7 @@ class InfoCog(commands.Cog):
             accessory=comp.thumb(
                 bot.user.display_avatar.url
                 if bot.user and bot.user.display_avatar
-                else "https://cdn.discordapp.com/emojis/1548061433521119343.png"
+                else "https://poin.yngs.dev/static/img/otters/positive.png"
             ),
         ))
         c.add_item(comp.row(
@@ -124,12 +160,15 @@ class InfoCog(commands.Cog):
         name="usuario",
         description="[Todos] Mostra o perfil detalhado, estatísticas de nível e cargos de um usuário.",
     )
-    @app_commands.describe(membro="Usuário alvo (deixe vazio para consultar o seu próprio perfil)")
+    @app_commands.describe(membro="Escolha a pessoa (vazio = você)", busca="Ou digite o nome ou o ID")
+    @app_commands.autocomplete(busca=_ac_usuario)
     async def user_info(
-        self, interaction: discord.Interaction, membro: discord.Member = None,
+        self, interaction: discord.Interaction, membro: discord.Member = None, busca: str = None,
     ):
         await interaction.response.defer()
-        alvo = membro or interaction.user
+        alvo = await _achar_usuario(interaction, busca) if busca else (membro or interaction.user)
+        if alvo is None:
+            return await interaction.followup.send(embed=embeds.error("Não achei ninguém com esse nome ou ID."))
 
         dados = None
         nivel = 0
@@ -176,7 +215,7 @@ class InfoCog(commands.Cog):
             if cargos:
                 texto_cargos = " ".join(cargos)
                 if len(texto_cargos) > 1000:
-                    texto_cargos = texto_cargos[:1000] + " ... (truncado)"
+                    texto_cargos = texto_cargos[:1000].rsplit(" ", 1)[0] + " ... (truncado)"  # não corta menção ao meio
                 c.add_item(comp.text(f"**🏷️ Cargos ({len(cargos)})**\n{texto_cargos}"))
 
         view = ui.LayoutView()
@@ -187,15 +226,22 @@ class InfoCog(commands.Cog):
         name="servidor",
         description="[Todos] Exibe informações completas e estatísticas do servidor atual.",
     )
-    @app_commands.guild_only()
-    async def server_info(self, interaction: discord.Interaction):
-        if not interaction.guild:
-            return await interaction.response.send_message(
-                embed=embeds.error("Só em servidores."), ephemeral=True,
-            )
-
+    @app_commands.describe(busca="Nome ou ID de um servidor seu, ou um link de convite (vazio = este)")
+    @app_commands.autocomplete(busca=_ac_servidor)
+    async def server_info(self, interaction: discord.Interaction, busca: str = None):
         await interaction.response.defer()
         g = interaction.guild
+        texto = (busca or "").strip()
+        if texto.isdigit():
+            g = interaction.client.get_guild(int(texto))
+            if g is None or g.get_member(interaction.user.id) is None:
+                return await interaction.followup.send(embed=embeds.error("Só mostro servidores em que você e eu estamos. Para outros, envie um convite."))
+        elif "discord.gg/" in texto or "discord.com/invite/" in texto:
+            return await interaction.followup.send(embed=await self._info_convite(interaction.client, texto))
+        elif texto:
+            g = next((x for x in interaction.client.guilds if x.name.lower() == texto.lower() and x.get_member(interaction.user.id)), None)
+        if g is None:
+            return await interaction.followup.send(embed=embeds.error("Não achei esse servidor."))
         premium = await self.db.is_premium(str(g.id)) if self.db else False
 
         c = comp.container(accent=embeds.PRIMARY)
@@ -203,7 +249,7 @@ class InfoCog(commands.Cog):
             f"## 🏰 Servidor: {g.name}\n*{g.description or 'Sem descrição definida'}*",
             accessory=comp.thumb(
                 g.icon.url if g.icon
-                else "https://cdn.discordapp.com/emojis/1548061433521119343.png"
+                else "https://poin.yngs.dev/static/img/otters/positive.png"
             ),
         ))
         c.add_item(comp.separator())
@@ -238,13 +284,34 @@ class InfoCog(commands.Cog):
         view.add_item(c)
         await interaction.followup.send(view=view)
 
+    @staticmethod
+    async def _info_convite(bot, link: str) -> discord.Embed:
+        try:
+            convite = await bot.fetch_invite(link, with_counts=True)
+        except (discord.HTTPException, ValueError):
+            return embeds.error("Convite inválido ou vencido.")
+        g = convite.guild
+        if g is None:
+            return embeds.error("Esse convite não é de um servidor.")
+        emb = embeds.info(g.description or "Sem descrição definida", title=f"🏰 {g.name}")
+        emb.add_field(name="ID", value=f"`{g.id}`", inline=True)
+        emb.add_field(name="Membros", value=str(convite.approximate_member_count or "?"), inline=True)
+        emb.add_field(name="Online", value=str(convite.approximate_presence_count or "?"), inline=True)
+        emb.add_field(name="Criado", value=f"<t:{int(g.created_at.timestamp())}:R>", inline=True)
+        if g.icon:
+            emb.set_thumbnail(url=g.icon.url)
+        return emb
+
     @group.command(
         name="avatar",
         description="[Todos] Mostra o avatar em alta resolução com link de download.",
     )
-    @app_commands.describe(membro="Membro (padrão: você)")
-    async def avatar(self, interaction: discord.Interaction, membro: discord.Member = None):
-        alvo = membro or interaction.user
+    @app_commands.describe(membro="Escolha a pessoa (vazio = você)", busca="Ou digite o nome ou o ID")
+    @app_commands.autocomplete(busca=_ac_usuario)
+    async def avatar(self, interaction: discord.Interaction, membro: discord.Member = None, busca: str = None):
+        alvo = await _achar_usuario(interaction, busca) if busca else (membro or interaction.user)
+        if alvo is None:
+            return await interaction.response.send_message(embed=embeds.error("Não achei ninguém com esse nome ou ID."), ephemeral=True)
         av = alvo.display_avatar
         emb = embeds.info(
             f"[<:y_caixa:1585488828825731133> Clique aqui para baixar a imagem]({av.with_size(1024).url})",
@@ -257,18 +324,24 @@ class InfoCog(commands.Cog):
         name="emoji",
         description="[Todos] Mostra detalhes e link de download de um emoji customizado.",
     )
-    @app_commands.describe(emoji="O emoji (ex: <:poin_star:1553782200049336401>)")
+    @app_commands.describe(emoji="Cole o emoji ou digite o nome ou o ID")
+    @app_commands.autocomplete(emoji=_ac_emoji)
     async def emoji_info(self, interaction: discord.Interaction, emoji: str):
+        texto = emoji.strip()
+        if not texto.startswith("<"):  # nome ou ID: acha o emoji e segue como se tivesse sido colado
+            achado = (interaction.client.get_emoji(int(texto)) if texto.isdigit()
+                      else discord.utils.get(interaction.guild.emojis if interaction.guild else [], name=texto.strip(":")))
+            emoji = str(achado) if achado else (f"<:emoji:{texto}>" if texto.isdigit() and len(texto) >= 15 else texto)
         match = re.search(r"<a?:(\w+):(\d+)>", emoji)
         if not match:
             return await interaction.response.send_message(
                 embed=embeds.error(
-                    "Forneça um emoji customizado válido (ex: `<:poin_star:123>`)."
+                    "Forneça um emoji customizado válido (ex: `<:y_parceiro:123>`)."
                 ),
                 ephemeral=True,
             )
         nome, eid = match.group(1), match.group(2)
-        ext = "gif" if emoji.startswith("<a:") else "png"
+        ext = "gif" if match.group(0).startswith("<a:") else "png"
         url = f"https://cdn.discordapp.com/emojis/{eid}.{ext}?size=128"
 
         emb = embeds.info(

@@ -62,16 +62,16 @@ COMANDOS = {
         ("limpar", "[Mod] Apaga mensagens em massa", "🧹"),
         ("canal", "[Mod] Bloqueia, desbloqueia ou ativa modo lento", "🔒"),
         ("historico-staff", "[Mod] Punições aplicadas por um membro da equipe", "📜"),
-        ("massa", "[Mod] Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
+        ("lote", "[Mod] Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
         ("denunciar", "[Staff] Abre um caso no tribunal da staff", "⚖️"),
-        ("tribunal", "[Admin] Painel do tribunal: fórum, cargos e motivos", "🏛️"),
+        ("config tribunal", "[Admin] Painel do tribunal: fórum, cargos e motivos", "🏛️"),
     ],
     "xp": [
         ("perfil ver", "[Todos] Exibe o perfil completo em embed", "👤"),
         ("perfil rank", "[Todos] Gera o card visual de rank em PNG", "🖼️"),
         ("perfil editar", "[Todos] Bio, insígnias, cor, fonte, fundo e moldura do card", "📝"),
         ("ranking", "[Todos] Ranking de XP do servidor (chat, voz, semanal, temporada)", "🏆"),
-        ("conquistas", "[Todos] Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
+        ("perfil conquistas", "[Todos] Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
         ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
         ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
         ("xp remover", "[Admin] Tira XP de um membro", "➖"),
@@ -82,16 +82,16 @@ COMANDOS = {
     ],
     "config": [
         ("painel", "[Admin] Painel interativo de configuração", "🎛️"),
-        ("niveis xp", "[Admin] XP por mensagem e tempo de espera", "📊"),
-        ("niveis anuncio", "[Admin] Canal, texto e visual do aviso de level up", "📢"),
-        ("autorole", "[Admin] Define, remove ou mostra o cargo de entrada", "🤖"),
-        ("listanegra", "[Admin] Painel para bloquear XP em cargos e canais", "🚫"),
-        ("travas", "[Admin] Bloqueia ou libera comandos por canal e por cargo", "🎛️"),
+        ("config xp", "[Admin] XP por mensagem e tempo de espera", "📊"),
+        ("config anuncio", "[Admin] Canal, texto e visual do aviso de level up", "📢"),
+        ("config autorole", "[Admin] Define, remove ou mostra o cargo de entrada", "🤖"),
+        ("config listanegra", "[Admin] Painel para bloquear XP em cargos e canais", "🚫"),
+        ("config travas", "[Admin] Bloqueia ou libera comandos por canal e por cargo", "🎛️"),
         ("config temporada", "[Admin] Cargo para o top 3 de cada temporada", "🏁"),
         ("config prestigio", "[Admin] Nível para subir de prestígio (0 desliga)", "⭐"),
         ("config destaques", "[Admin] Canal que recebe as mensagens com muitas ⭐", "🌟"),
         ("config represa", "[Admin] Meta de XP do servidor inteiro, com prêmio para todos", "🦫"),
-        ("logs", "[Admin] Configura canais de auditoria de logs", "📋"),
+        ("config logs", "[Admin] Configura canais de auditoria de logs", "📋"),
         ("setup", "[Admin] Configuração guiada do bot em 1 clique", "⚡"),
     ],
     "economy": [
@@ -101,7 +101,7 @@ COMANDOS = {
         ("missoes", "[Todos] Suas missões do dia e da semana, que valem moedas e XP", "🎯"),
         ("pagar", "[Todos] Transfira moedas para outro membro", "💸"),
         ("loja", "[Todos] Abre a loja de itens do servidor", "🛒"),
-        ("inventario", "[Todos] Veja os itens que você comprou", "🎒"),
+        ("perfil inventario", "[Todos] Veja os itens que você comprou", "🎒"),
     ],
     "util": [
         ("ajuda", "[Todos] Abre a central de ajuda interativa", "❓"),
@@ -113,18 +113,19 @@ COMANDOS = {
         ("info votar", "[Todos] Ajude o bot votando nas plataformas", "❤️"),
         ("afk", "[Todos] Define o seu status como ausente", "💤"),
         ("bug", "[Todos] Reporta um bug diretamente à equipe", "🐛"),
-        ("testar-entrada", "[Dev] Simula mensagem de boas-vindas", "🧪"),
+        ("config testar-entrada", "[Dev] Simula mensagem de boas-vindas", "🧪"),
     ],
     "fun": [
         ("sorteio criar", "[Admin] Sorteio com prévia, regras e chance extra por cargo", "🎉"),
+        ("sorteio lista", "[Todos] Sorteios abertos agora", "🎉"),
         ("sorteio gerenciar", "[Admin] Encerra, cancela, muda o prazo ou sorteia de novo", "🔁"),
-        ("aura", "[Todos] Mede a aura de hoje", "✨"),
-        ("mog", "[Todos] Duelo de aura contra alguém", "🗿"),
-        ("medidor", "[Todos] Sigma, rizz, gado, NPC e mais", "📏"),
-        ("ship", "[Todos] Compatibilidade entre duas pessoas", "💗"),
-        ("f", "[Todos] Aperte F para prestar respeito", "🫡"),
-        ("interagir", "[Todos] Abrace, cutuque ou pague um café", "🤗"),
-        ("sorte", "[Todos] Bola 8, dado, moeda ou escolher", "🎲"),
+        ("diversao aura", "[Todos] Mede a aura de hoje", "✨"),
+        ("diversao mog", "[Todos] Duelo de aura contra alguém", "🗿"),
+        ("diversao medidor", "[Todos] Sigma, rizz, gado, NPC e mais", "📏"),
+        ("diversao ship", "[Todos] Compatibilidade entre duas pessoas", "💗"),
+        ("diversao f", "[Todos] Aperte F para prestar respeito", "🫡"),
+        ("diversao interagir", "[Todos] Abrace, cutuque ou pague um café", "🤗"),
+        ("diversao sorte", "[Todos] Bola 8, dado, moeda ou escolher", "🎲"),
         ("jogo quiz", "[Todos] Pergunta de conhecimentos gerais (dá XP)", "🧠"),
         ("jogo forca", "[Todos] Jogo da forca no chat (dá XP)", "🪢"),
         ("jogo adivinhar", "[Todos] Adivinhe o número de 1 a 100 (dá XP)", "🔢"),
@@ -132,21 +133,19 @@ COMANDOS = {
     "prem": [
         ("premium status", "[Todos] Verifica o estado da assinatura", "📊"),
         ("premium comprar", "[Admin] Gera o pagamento para ativar o Premium", "💳"),
-        ("niveis multiplicador", "[Admin · Premium] Multiplicador global de XP", "🌟"),
-        ("niveis voz", "[Admin · Premium] Ganho de XP por tempo em call", "🎙️"),
-        ("boost cargo", "[Admin · Premium] Multiplicador de XP por cargo (0 remove)", "🛡️"),
-        ("boost canal", "[Admin · Premium] Multiplicador de XP por canal (0 remove)", "📝"),
+        ("config multiplicador", "[Admin · Premium] Multiplicador global de XP", "🌟"),
+        ("config voz", "[Admin · Premium] Ganho de XP por tempo em call", "🎙️"),
+        ("config boost cargo", "[Admin · Premium] Multiplicador de XP por cargo (0 remove)", "🛡️"),
+        ("config boost canal", "[Admin · Premium] Multiplicador de XP por canal (0 remove)", "📝"),
     ],
 }
 
 PAIS: dict[str, str] = {
     "perfil": "Veja, personalize e compartilhe o seu perfil e card de rank.",
     "premium": "Gerencie o Premium do servidor (ativar, renovar, estado).",
-    "boost": "Aplique multiplicadores de XP personalizados por cargo ou canal.",
-    "listanegra": "Bloqueie a obtenção de XP em cargos e canais específicos.",
     "xp": "Gerencie o nível e o XP dos membros manualmente.",
-    "niveis": "Configure como o servidor ganha XP e como o level up aparece.",
-    "config": "Recursos extras: temporada, prestígio, represa e destaques.",
+    "config": "Configure XP, level up, logs, travas, lista negra e os extras.",
+    "diversao": "Brincadeiras: aura, ship, medidor, sorte e mais.",
     "sorteio": "Crie sorteios com regras, chance extra por cargo e prévia, e gerencie os abertos.",
     "info": "Consulte informações detalhadas e links úteis.",
 }
@@ -164,7 +163,7 @@ DETALHES: dict[str, dict] = {
         ],
         "notas": "Requer a permissão de **Banir Membros**.",
     },
-    "massa": {
+    "lote": {
         "resumo": "Aplica uma ação em vários membros de uma vez.",
         "explicacao": "Escolha a ação e informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
         "args": [
@@ -175,16 +174,16 @@ DETALHES: dict[str, dict] = {
             {"nome": "cargo", "tipo": "Cargo", "obrigatorio": False, "desc": "Só para Dar ou Tirar cargo."},
         ],
         "exemplos": [
-            {"cmd": "/massa acao:Banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
-            {"cmd": "/massa acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
+            {"cmd": "/lote acao:Banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
+            {"cmd": "/lote acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
         ],
         "notas": "Cada ação exige a permissão correspondente. Limite de 100 membros por vez.",
     },
-    "tribunal": {
+    "config tribunal": {
         "resumo": "[Admin] Configura o tribunal da staff.",
         "explicacao": "Abre um painel para ligar o tribunal, escolher o fórum dos casos, os cargos que votam, o prazo e os motivos. Dá para fazer o mesmo no site, em Tribunal.",
         "args": [],
-        "exemplos": [{"cmd": "/tribunal", "desc": "Abre o painel."}],
+        "exemplos": [{"cmd": "/config tribunal", "desc": "Abre o painel."}],
     },
     "denunciar": {
         "resumo": "Abre um caso no tribunal para a staff votar.",
@@ -263,13 +262,9 @@ DETALHES: dict[str, dict] = {
     },
     "sorteio criar": {
         "resumo": "[Admin] Cria um sorteio, com prévia antes de publicar.",
-        "explicacao": "Informe o prêmio e a duração. Aparece uma prévia só para você, onde dá para escolher o canal, os cargos que podem participar, cargos com mais chance, descrição, imagem, nível mínimo, XP da semana e dias no servidor. Se não precisar de nada disso, é só publicar.",
-        "args": [
-            {"nome": "premio", "tipo": "Texto", "obrigatorio": True, "desc": "O que será sorteado."},
-            {"nome": "duracao", "tipo": "Texto", "obrigatorio": True, "desc": "Ex.: 30m, 2h, 1d 12h."},
-            {"nome": "ganhadores", "tipo": "Número", "obrigatorio": False, "desc": "Padrão 1, até 20."},
-        ],
-        "exemplos": [{"cmd": "/sorteio criar premio:Nitro duracao:2d", "desc": "Abre a prévia de um sorteio de 2 dias."}],
+        "explicacao": "Abre um formulário com prêmio, duração, ganhadores, descrição e imagem. Depois aparece uma prévia só para você, onde dá para escolher o canal, os cargos que podem participar, cargos com mais chance, nível mínimo, XP da semana e dias no servidor. Se não precisar de nada disso, é só publicar.",
+        "args": [],
+        "exemplos": [{"cmd": "/sorteio criar", "desc": "Abre o formulário."}],
     },
     "sorteio gerenciar": {
         "resumo": "[Admin] Cuida dos sorteios abertos e encerrados.",
@@ -283,15 +278,15 @@ DETALHES: dict[str, dict] = {
         "args": [],
         "exemplos": [{"cmd": "/missoes", "desc": "Vê as missões e o progresso."}],
     },
-    "conquistas": {
+    "perfil conquistas": {
         "resumo": "Mostra as conquistas de um membro neste servidor.",
-        "explicacao": "Lista todas as conquistas: as desbloqueadas com <:y_acesso_total:1585486243397902376> e as bloqueadas com o progresso (ex: `340/1000`). Elas são ganhas sozinhas por nível, mensagens, horas em call, sequência de dias e vitórias em mini-games, e o Poin avisa no chat quando você desbloqueia uma.",
+        "explicacao": "Lista todas as conquistas: as desbloqueadas com <:positive:1566274397466009691> e as bloqueadas com o progresso (ex: `340/1000`). Elas são ganhas sozinhas por nível, mensagens, horas em call, sequência de dias e vitórias em mini-games, e o Poin avisa no chat quando você desbloqueia uma.",
         "args": [
             {"nome": "membro", "tipo": "Usuário", "obrigatorio": False, "desc": "De quem ver (padrão: você)"},
         ],
         "exemplos": [
-            {"cmd": "/conquistas", "desc": "Vê as suas conquistas."},
-            {"cmd": "/conquistas membro:@amigo", "desc": "Vê as conquistas de outra pessoa."},
+            {"cmd": "/perfil conquistas", "desc": "Vê as suas conquistas."},
+            {"cmd": "/perfil conquistas membro:@amigo", "desc": "Vê as conquistas de outra pessoa."},
         ],
     },
     "ranking": {
@@ -346,7 +341,7 @@ DETALHES: dict[str, dict] = {
         "exemplos": [{"cmd": "/setup", "desc": "Abre o preview e aplica o padrão."}],
         "notas": "Requer ser **Admin** ou **PoinMod**.",
     },
-    "travas": {
+    "config travas": {
         "resumo": "[Admin] Bloqueia ou libera comandos por canal e por cargo.",
         "explicacao": "Abre um painel. Escolha um canal ou cargo, clique em **Adicionar** e escreva os comandos. Em blacklist, os listados ficam bloqueados; em whitelist, só os listados funcionam. Use `diversao` para todos os comandos de diversão e `*` para tudo.",
         "args": [
@@ -354,8 +349,8 @@ DETALHES: dict[str, dict] = {
             {"nome": "cargo", "tipo": "Cargo", "obrigatorio": False, "desc": "Abre direto as travas do cargo."},
         ],
         "exemplos": [
-            {"cmd": "/travas", "desc": "Abre o painel com todas as travas."},
-            {"cmd": "/travas canal:#geral", "desc": "Abre as travas do canal."},
+            {"cmd": "/config travas", "desc": "Abre o painel com todas as travas."},
+            {"cmd": "/config travas canal:#geral", "desc": "Abre as travas do canal."},
         ],
     },
     "ajuda": {
@@ -377,14 +372,14 @@ DETALHES: dict[str, dict] = {
         ],
         "exemplos": [{"cmd": "/info usuario @Usuario", "desc": "Vê infos do usuário."}],
     },
-    "aura": {
+    "diversao aura": {
         "resumo": "Mede a aura de hoje.",
         "explicacao": "Vai de -1.000 a +10.000 e muda uma vez por dia. É só brincadeira: não mexe em XP nem em moedas.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mede a sua."},
         ],
-        "exemplos": [{"cmd": "/aura @Amigo", "desc": "Mede a aura de alguém."}],
-        "notas": "Para desligar a diversão em um canal: `/travas`, escolha o canal e adicione `diversao`.",
+        "exemplos": [{"cmd": "/diversao aura @Amigo", "desc": "Mede a aura de alguém."}],
+        "notas": "Para desligar a diversão em um canal: `/config travas`, escolha o canal e adicione `diversao`.",
     },
     "afk": {
         "resumo": "Marca você como ausente.",
@@ -400,12 +395,12 @@ DETALHES: dict[str, dict] = {
     },
     "premium comprar": {
         "resumo": "[Admin] Gera faturamento para ativação Premium.",
-        "explicacao": "Cria uma ordem de pagamento via Mercado Pago com chave Pix imediata.",
+        "explicacao": "Gera um link e um QR Code do Mercado Pago (Pix, cartão ou boleto). Depois de pagar, clique em **Verificar pagamento**.",
         "args": [],
         "exemplos": [{"cmd": "/premium comprar", "desc": "Gera o QR Code de assinatura."}],
         "notas": "💳 Custo único de **R$ 15,00**. Ativação vitalícia automática após confirmação.",
     },
-    "niveis voz": {
+    "config voz": {
         "resumo": "[Premium] Configura o sistema de XP por voz.",
         "explicacao": "Ativa/desativa XP por tempo em call, define quanto XP por minuto e quantos usuários mínimo na call pra contar.",
         "args": [
@@ -414,7 +409,7 @@ DETALHES: dict[str, dict] = {
             {"nome": "min_usuarios", "tipo": "Número", "obrigatorio": False, "desc": "Mínimo de pessoas na call."},
         ],
         "exemplos": [
-            {"cmd": "/niveis voz ativado:True multiplicador:5 min_usuarios:3", "desc": "5 XP/min a partir de 3 pessoas."},
+            {"cmd": "/config voz ativado:True multiplicador:5 min_usuarios:3", "desc": "5 XP/min a partir de 3 pessoas."},
         ],
         "notas": "Exige **Premium** ativo.",
     },
@@ -464,7 +459,7 @@ class HelpView(ui.LayoutView):
         self.add_item(ui.ActionRow(CategoriaSelect(current)))
 
         b_support = ui.Button(
-            label="Servidor de Suporte", emoji="🛠️",
+            label="Servidor de Suporte", emoji="<:y_suporte:1585486277640200262>",
             style=discord.ButtonStyle.link,
             url="https://discord.gg/snGDwy79Rs",
         )
@@ -482,7 +477,7 @@ class HelpView(ui.LayoutView):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "<:y_ban_x:1585486248389247067> Este menu interativo não pertence a você. "
+                "<:negative:1566274395603738634> Este menu interativo não pertence a você. "
                 "Utilize `/ajuda` para abrir o seu próprio painel.",
                 ephemeral=True,
             )
@@ -584,7 +579,7 @@ class HelpCog(commands.Cog):
 
         if det.get("notas"):
             cont.add_item(comp.separator())
-            cont.add_item(comp.text(f"<:y_aviso:1585488768666705960> **Notas Importantes**\n{det['notas']}"))
+            cont.add_item(comp.text(f"<:warning:1566274393787731978> **Notas Importantes**\n{det['notas']}"))
 
         cont.add_item(comp.separator())
         cont.add_item(comp.text(
@@ -626,7 +621,7 @@ class HelpCog(commands.Cog):
 
             if not achado:
                 return await interaction.response.send_message(
-                    f"<:y_ban_x:1585486248389247067> O comando `{chave}` especificado não foi encontrado "
+                    f"<:negative:1566274395603738634> O comando `{chave[:100]}` especificado não foi encontrado "
                     f"na base de dados.",
                     ephemeral=True,
                 )
@@ -656,14 +651,14 @@ class HelpCog(commands.Cog):
                 pass
 
         if isinstance(original, (app_commands.CheckFailure, app_commands.MissingPermissions)):
-            return await _avisar("<:y_ban_x:1585486248389247067> Você não tem permissão para usar este comando.")
+            return await _avisar("<:negative:1566274395603738634> Você não tem permissão para usar este comando.")
 
         if isinstance(original, app_commands.CommandOnCooldown):
             return await _avisar(
                 f"<:y_tempo:1585488774459039787> Comando em cooldown. Tente em {original.retry_after:.1f}s."
             )
 
-        await _avisar("<:y_ban_x:1585486248389247067> Ocorreu um erro ao processar o comando de ajuda. "
+        await _avisar("<:negative:1566274395603738634> Ocorreu um erro ao processar o comando de ajuda. "
                       "A equipe já foi notificada.")
         cmd = interaction.command.name if interaction.command else "?"
         logger.exception(
