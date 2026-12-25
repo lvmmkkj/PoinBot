@@ -2,7 +2,7 @@ titulo: 🦦 Comandos organizados, /travas mais fácil e artes dos nossos artist
 ---
 Olá a todos!
 
-O Poin ganhou uma arrumação grande.
+O Poin ganhou uma arrumação grande: comandos em grupos, travas por canal, ações em massa, o `/dashboard` e um ranking só com quem está por aqui.
 
 ### 🗂️ Comandos em grupos
 Ficou bem mais fácil achar as coisas no menu do `/`:
@@ -25,7 +25,7 @@ Quer que o Poin responda apenas no canal de comandos? Use `/config travas soment
 - Os emojis de lontra voltaram às mensagens. 🤎
 
 ### 🏆 Ranking do site
-A coluna **Servidor principal** agora mostra o servidor com mais XP em que o Poin ainda está.
+Os rankings globais (no site e no `/ranking`) agora mostram só pessoas e servidores onde o Poin continua ativo.
 
 ### 🌐 Painel web
 Use `/dashboard` para abrir o painel. O login agora fica salvo por 7 dias no navegador.
