@@ -1,0 +1,33 @@
+titulo: 🦦 Comandos organizados, /travas mais fácil e artes dos nossos artistas
+---
+Olá a todos!
+
+O Poin ganhou uma arrumação grande.
+
+### 🗂️ Comandos em grupos
+Ficou bem mais fácil achar as coisas no menu do `/`:
+
+- **Configuração** agora fica em `/config` (XP, anúncio, autorole, logs, boost, travas, tribunal e mais).
+- **Diversão** fica em `/diversao` (aura, ship, medidor, interagir e outros).
+- **Conquistas** e **inventário** foram para `/perfil`.
+- O antigo `/massa` agora é `/lote`.
+
+As travas que você já tinha criado continuam valendo, mesmo com os nomes novos.
+
+### 🔒 Comandos só no canal certo
+Quer que o Poin responda apenas no canal de comandos? Use `/config travas somente:#canal`, ou escolha até 10 canais no painel de travas. Por padrão, a equipe continua podendo usar em qualquer lugar.
+
+### ✨ Painéis mais bonitos e práticos
+- Painéis de **logs**, **level up**, **níveis** e **autorole** refeitos, com mais informação.
+- No `/setup`, dá para pesquisar o cargo Staff digitando o nome.
+- Nos comandos de informação, busque usuários, avatares e emojis por nome ou ID.
+- O `/sorteio criar` agora abre um formulário, e o `/sorteio lista` mostra os sorteios.
+- Os emojis de lontra voltaram às mensagens. 🤎
+
+### 🏆 Ranking do site
+A coluna **Servidor principal** agora mostra o servidor com mais XP em que o Poin ainda está.
+
+### 🎨 Artes dos Artistas do Poin
+Na comunidade oficial, os artistas podem enviar artes pelo `/arte`. Depois da avaliação, elas viram packs que aparecem no editor de perfil do site.
+
+Até a próxima! 🦦
