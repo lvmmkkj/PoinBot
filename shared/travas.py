@@ -36,8 +36,6 @@ NOMES_ANTIGOS: Dict[str, tuple] = {
     "perfil editar": ("perfil badge", "perfil bio", "perfil moldura", "perfil cor", "perfil fonte",
                       "perfil opacidade", "perfil plano-de-fundo", "perfil resetar", "perfil site"),
     "sorteio gerenciar": ("sorteio encerrar", "sorteio refazer"),
-    "massa": ("massban", "masskick", "massmute", "massrole",
-              "massa banir", "massa expulsar", "massa silenciar", "massa cargo"),
     "canal": ("bloquear-canal", "desbloquear-canal", "modolento"),
     "autorole": ("autorole definir", "autorole remover", "autorole ver"),
     "sorte": ("sorte bola8", "sorte dado", "sorte moeda", "sorte escolher"),
@@ -53,7 +51,6 @@ RENOMEADOS: Dict[str, str] = {
     **{c: f"config {c}" for c in ("autorole", "logs", "listanegra", "travas", "tribunal", "testar-entrada")},
     **{c: f"diversao {c}" for c in ("aura", "mog", "medidor", "ship", "f", "interagir", "sorte")},
     **{c: f"perfil {c}" for c in ("conquistas", "inventario")},
-    "massa": "moderar",
     "dev setarpremium": "dev premium dar", "dev removerpremium": "dev premium remover",
     "dev darbadge": "dev badge dar", "dev removerbadge": "dev badge remover",
     "dev feature-ocultar": "dev feature ocultar", "dev feature-mostrar": "dev feature mostrar",
@@ -66,8 +63,12 @@ for _antigo, _novo in RENOMEADOS.items():
         *NOMES_ANTIGOS.pop(_antigo, ()),
     )
 
-# "lote" foi o nome por um dia: trava criada com ele segue valendo
-NOMES_ANTIGOS["moderar"] += ("lote",)
+# os -massa eram um comando só (massa, depois lote e moderar): trava antiga segue valendo
+NOMES_ANTIGOS.update({
+    novo: ("massa", "lote", "moderar", antigo, f"massa {sub}")
+    for novo, antigo, sub in (("banir-massa", "massban", "banir"), ("expulsar-massa", "masskick", "expulsar"),
+                              ("silenciar-massa", "massmute", "silenciar"), ("cargo-massa", "massrole", "cargo"))
+})
 
 # "diversao" numa trava vale para todos os comandos de diversão de uma vez
 COMANDOS_DIVERSAO = frozenset({"aura", "mog", "medidor", "ship", "f", "interagir", "sorte", "jogo"})

@@ -25,7 +25,7 @@ async def main():
         await bot.load_extension(e)
     organizar(bot)
     antes = nomes(bot)
-    for esperado in ("config xp", "config autorole", "config boost cargo", "diversao ship", "perfil conquistas", "moderar", "dev premium dar"):
+    for esperado in ("config xp", "config autorole", "config boost cargo", "diversao ship", "perfil conquistas", "banir-massa", "cargo-massa", "dev premium dar"):
         assert esperado in antes, esperado
     for e in ("cogs.config.quick", "cogs.config.joinrole", "cogs.owner", "cogs.fun", "cogs.commands.profile"):
         await bot.reload_extension(e)

@@ -62,7 +62,10 @@ COMANDOS = {
         ("limpar", "[Mod] Apaga mensagens em massa", "🧹"),
         ("canal", "[Mod] Bloqueia, desbloqueia ou ativa modo lento", "🔒"),
         ("historico-staff", "[Mod] Punições aplicadas por um membro da equipe", "📜"),
-        ("moderar", "[Mod] Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
+        ("banir-massa", "[Mod] Bane vários membros de uma vez", "🔨"),
+        ("expulsar-massa", "[Mod] Expulsa vários membros de uma vez", "👢"),
+        ("silenciar-massa", "[Mod] Silencia vários membros de uma vez", "🔇"),
+        ("cargo-massa", "[Mod] Dá ou tira um cargo de vários membros", "🏷️"),
         ("denunciar", "[Staff] Abre um caso no tribunal da staff", "⚖️"),
         ("config tribunal", "[Admin] Painel do tribunal: fórum, cargos e motivos", "🏛️"),
     ],
@@ -163,21 +166,55 @@ DETALHES: dict[str, dict] = {
         ],
         "notas": "Requer a permissão de **Banir Membros**.",
     },
-    "moderar": {
-        "resumo": "Aplica uma ação em vários membros de uma vez.",
-        "explicacao": "Escolha a ação e informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
+    "banir-massa": {
+        "resumo": "Bane vários membros de uma vez.",
+        "explicacao": "Informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
         "args": [
-            {"nome": "acao", "tipo": "Escolha", "obrigatorio": True, "desc": "Banir, Expulsar, Silenciar, Dar cargo ou Tirar cargo."},
             {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
             {"nome": "motivo", "tipo": "Texto", "obrigatorio": False, "desc": "Motivo aplicado a todos."},
-            {"nome": "minutos", "tipo": "Número", "obrigatorio": False, "desc": "Duração, só para Silenciar."},
-            {"nome": "cargo", "tipo": "Cargo", "obrigatorio": False, "desc": "Só para Dar ou Tirar cargo."},
         ],
         "exemplos": [
-            {"cmd": "/moderar acao:Banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
-            {"cmd": "/moderar acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
+            {"cmd": "/banir-massa membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários."},
         ],
-        "notas": "Cada ação exige a permissão correspondente. Limite de 100 membros por vez.",
+        "notas": "Requer a permissão de **Banir Membros**. Limite de 100 membros por vez.",
+    },
+    "expulsar-massa": {
+        "resumo": "Expulsa vários membros de uma vez.",
+        "explicacao": "Informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
+        "args": [
+            {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
+            {"nome": "motivo", "tipo": "Texto", "obrigatorio": False, "desc": "Motivo aplicado a todos."},
+        ],
+        "exemplos": [
+            {"cmd": "/expulsar-massa membros:123,456", "desc": "Expulsa dois membros."},
+        ],
+        "notas": "Requer a permissão de **Expulsar Membros**. Limite de 100 membros por vez.",
+    },
+    "silenciar-massa": {
+        "resumo": "Silencia vários membros de uma vez.",
+        "explicacao": "Informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
+        "args": [
+            {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
+            {"nome": "minutos", "tipo": "Número", "obrigatorio": True, "desc": "Duração do castigo."},
+            {"nome": "motivo", "tipo": "Texto", "obrigatorio": False, "desc": "Motivo aplicado a todos."},
+        ],
+        "exemplos": [
+            {"cmd": "/silenciar-massa membros:123,456 minutos:60", "desc": "Silencia por 1 hora."},
+        ],
+        "notas": "Requer a permissão de **Moderar Membros**. Limite de 100 membros por vez.",
+    },
+    "cargo-massa": {
+        "resumo": "Dá ou tira um cargo de vários membros.",
+        "explicacao": "Informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
+        "args": [
+            {"nome": "acao", "tipo": "Escolha", "obrigatorio": True, "desc": "Dar ou Tirar."},
+            {"nome": "cargo", "tipo": "Cargo", "obrigatorio": True, "desc": "Cargo."},
+            {"nome": "membros", "tipo": "Texto", "obrigatorio": True, "desc": "IDs separados por vírgula."},
+        ],
+        "exemplos": [
+            {"cmd": "/cargo-massa acao:Dar cargo:@Membro membros:123,456", "desc": "Dá o cargo aos dois."},
+        ],
+        "notas": "Requer a permissão de **Gerenciar Cargos**. Limite de 100 membros por vez.",
     },
     "config tribunal": {
         "resumo": "[Admin] Configura o tribunal da staff.",

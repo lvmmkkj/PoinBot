@@ -140,34 +140,62 @@ class MassActions(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="massa", description="[Mod] Aplica uma ação em vários membros de uma vez.")
+    @app_commands.command(name="banir-massa", description="[Mod] Bane vários membros de uma vez.")
     @app_commands.guild_only()
-    @app_commands.describe(
-        acao="O que fazer com os membros",
-        membros="IDs dos membros, separados por vírgula",
-        motivo="Motivo (banir, expulsar e silenciar)",
-        minutos="Duração do castigo, de 1 a 40320 (só para silenciar)",
-        cargo="Cargo (só para dar ou tirar cargo)",
-    )
-    @app_commands.choices(acao=[
-        app_commands.Choice(name="Banir", value="ban"),
-        app_commands.Choice(name="Expulsar", value="kick"),
-        app_commands.Choice(name="Silenciar", value="mute"),
-        app_commands.Choice(name="Dar cargo", value="role_add"),
-        app_commands.Choice(name="Tirar cargo", value="role_remove"),
-    ])
-    @app_commands.default_permissions(moderate_members=True)
-    async def massa(
-        self, interaction: discord.Interaction,
-        acao: app_commands.Choice[str], membros: str,
+    @app_commands.default_permissions(ban_members=True)
+    @app_commands.describe(membros="IDs dos membros, separados por vírgula", motivo="Motivo aplicado a todos")
+    async def banir_massa(
+        self, interaction: discord.Interaction, membros: str,
         motivo: app_commands.Range[str, 1, 400] = "Não especificado",
-        minutos: app_commands.Range[int, 1, MAX_MUTE_MINUTES] | None = None,
+    ):
+        await self._massa(interaction, "ban", membros, motivo)
+
+    @app_commands.command(name="expulsar-massa", description="[Mod] Expulsa vários membros de uma vez.")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(kick_members=True)
+    @app_commands.describe(membros="IDs dos membros, separados por vírgula", motivo="Motivo aplicado a todos")
+    async def expulsar_massa(
+        self, interaction: discord.Interaction, membros: str,
+        motivo: app_commands.Range[str, 1, 400] = "Não especificado",
+    ):
+        await self._massa(interaction, "kick", membros, motivo)
+
+    @app_commands.command(name="silenciar-massa", description="[Mod] Silencia vários membros de uma vez.")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(moderate_members=True)
+    @app_commands.describe(
+        membros="IDs dos membros, separados por vírgula",
+        minutos="Duração do castigo, de 1 a 40320",
+        motivo="Motivo aplicado a todos",
+    )
+    async def silenciar_massa(
+        self, interaction: discord.Interaction, membros: str,
+        minutos: app_commands.Range[int, 1, MAX_MUTE_MINUTES],
+        motivo: app_commands.Range[str, 1, 400] = "Não especificado",
+    ):
+        await self._massa(interaction, "mute", membros, motivo, minutos=minutos)
+
+    @app_commands.command(name="cargo-massa", description="[Mod] Dá ou tira um cargo de vários membros.")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_roles=True)
+    @app_commands.describe(acao="Dar ou tirar", cargo="Cargo", membros="IDs dos membros, separados por vírgula")
+    @app_commands.choices(acao=[
+        app_commands.Choice(name="Dar", value="role_add"),
+        app_commands.Choice(name="Tirar", value="role_remove"),
+    ])
+    async def cargo_massa(
+        self, interaction: discord.Interaction,
+        acao: app_commands.Choice[str], cargo: discord.Role, membros: str,
+    ):
+        await self._massa(interaction, acao.value, membros, cargo=cargo)
+
+    async def _massa(
+        self, interaction: discord.Interaction, tipo: str, membros: str,
+        motivo: str = "Não especificado", minutos: int | None = None,
         cargo: discord.Role | None = None,
     ):
         assert interaction.guild is not None and isinstance(interaction.user, discord.Member)
         guild, autor = interaction.guild, interaction.user
-        tipo = acao.value
-
         async def erro(texto: str):
             await interaction.response.send_message(embed=embeds.error(texto), ephemeral=True)
 
@@ -182,11 +210,7 @@ class MassActions(commands.Cog):
             if tribunal and not await tribunal.pode_punir_direto(autor):
                 return await erro("O tribunal está ativo: punições passam por votação. Use **/denunciar**.")
 
-        if tipo == "mute" and not minutos:
-            return await erro("Informe **minutos** para silenciar.")
         if tipo.startswith("role_"):
-            if cargo is None:
-                return await erro("Escolha o **cargo**.")
             if cargo >= guild.me.top_role:
                 return await erro("Esse cargo está acima do meu. Mova meu cargo para cima.")
             if autor != guild.owner and cargo >= autor.top_role:
