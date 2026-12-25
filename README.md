@@ -20,3 +20,8 @@
 O Poin **não é open-source**. Todos os direitos reservados: não é permitido copiar, modificar, redistribuir nem hospedar este código, no todo ou em parte, sem autorização por escrito.
 
 Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte](https://discord.gg/snGDwy79Rs).
+
+---
+
+<!-- assinatura -->
+Feito por **Lucas Vinicius de Moura Medeiros** ([lvmmkkj](https://github.com/lvmmkkj) · yngs_ · yngskkj · yangss666 · lucas.vmm) · [yngs.dev](https://yngs.dev)
