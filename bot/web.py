@@ -301,7 +301,8 @@ def _get_invite_cached(guild: discord.Guild) -> str | None:
 
     # Nunca reaproveita convite alheio nem abre porta por canal restrito
     if me:
-        for ch in guild.text_channels:
+        # Regras primeiro: o topo da lista costuma ser verificação ou canal-armadilha
+        for ch in filter(None, [guild.rules_channel, *guild.text_channels]):
             if not (ch.permissions_for(guild.default_role).view_channel
                     and ch.permissions_for(me).create_instant_invite):
                 continue
