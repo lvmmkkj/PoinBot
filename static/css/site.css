@@ -344,6 +344,7 @@ tr.is-link { cursor: pointer; }
 .mock-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #2a221d; color: var(--muted); font-size: .85rem; font-weight: 600; }
 .mock-bar .dots { display: flex; gap: 6px; margin-right: 6px; }
 .mock-bar .dots i { width: 10px; height: 10px; border-radius: 50%; background: #3a2f28; display: block; }
+.mock-print { display: block; width: 100%; height: auto; }
 .mock-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 
 /* Card de rank (mock) */

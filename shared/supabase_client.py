@@ -7,7 +7,9 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+import httpx
 from supabase import Client, create_client
+from supabase.lib.client_options import SyncClientOptions
 from shared.cache import guild_cache
 
 logger = logging.getLogger(__name__)
@@ -18,7 +20,10 @@ def _build_sync_client() -> Client:
     key = os.getenv("SUPABASE_KEY")
     if not url or not key:
         raise RuntimeError("SUPABASE_URL e SUPABASE_KEY são obrigatórios no .env")
-    return create_client(url, key)
+    # HTTP/1.1 de propósito: o padrão da biblioteca é HTTP/2, que divide uma só conexão entre
+    # as threads do _run e falha às vezes com "[Errno 11] Resource temporarily unavailable".
+    http = httpx.Client(http2=False, timeout=30.0, follow_redirects=True)
+    return create_client(url, key, options=SyncClientOptions(httpx_client=http))
 
 
 def _invalidate_guild(gid: str) -> None:
