@@ -24,4 +24,4 @@ Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte
 ---
 
 <!-- assinatura -->
-Feito por **Lucas Vinicius de Moura Medeiros** ([lvmmkkj](https://github.com/lvmmkkj) · yngs_ · yngskkj · yangss666 · lucas.vmm) · [yngs.dev](https://yngs.dev)
+Feito por **lucas.vmm** (yngs_) · [yngs.dev](https://yngs.dev)
