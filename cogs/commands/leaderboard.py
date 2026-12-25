@@ -9,6 +9,7 @@ from discord import app_commands, ui
 from discord.ext import commands, tasks
 
 from cogs.missoes import BRT, hoje
+from shared.ranking import lideres_ativos
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
@@ -187,8 +188,11 @@ class LeaderboardCog(commands.Cog):
                 query = query.eq("guild_id", gid)
             if escolha == "temporada":
                 query = query.gt(order_col, 0)
-            res = await self.db._run(lambda: query.execute())
-            data = res.data or []
+            if escolha == "global":
+                pares = await self.db._run(lambda: lideres_ativos(self.bot.supabase, self.bot, 10))
+                data = [r for r, _ in pares]
+            else:
+                data = (await self.db._run(lambda: query.execute())).data or []
         except Exception as e:
             logger.error(f"Cog: Leaderboard | Cmd: /ranking | Guild: {gid}", exc_info=e)
             return await interaction.followup.send(

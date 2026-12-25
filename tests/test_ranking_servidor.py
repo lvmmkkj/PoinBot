@@ -1,33 +1,32 @@
-"""Ranking global: mostra o servidor de mais XP em que o bot ainda está."""
+"""Ranking global: só quem tem XP em servidor com o bot, mostrando o de mais XP entre eles."""
 from types import SimpleNamespace as N
 
-from bot import web
+from shared.ranking import lideres_ativos
 
 
 class _Q:
     def __init__(self, dados):
-        self.dados = dados
+        self.dados, self.filtros = dados, {}
 
     def __getattr__(self, _):
         return lambda *a, **k: self
 
+    def in_(self, campo, valores):
+        self.filtros[campo] = valores
+        return self
+
     def execute(self):
-        return N(data=self.dados)
+        return N(data=[d for d in self.dados if all(d[c] in v for c, v in self.filtros.items())])
 
 
 def main():
-    servidores = {"1": [{"guild_id": "9"}, {"guild_id": "5"}], "2": [{"guild_id": "9"}], "3": []}
-
-    class Levels(_Q):
-        def eq(self, _, uid):
-            return _Q(servidores[uid])
-
-    ranking = [{"user_id": u, "total_xp": 100} for u in servidores]
-    bot = N(supabase=N(table=lambda t: Levels([]) if t == "user_levels" else _Q(ranking if t == "global_ranking" else [])),
-            get_guild=lambda i: N(name="Vivo", icon=None) if i == 5 else None, guilds=[])
-    web._resolver_usuarios_ranking = lambda bot, ids: {}
-    top = web._montar_ranking(bot)["top_users"]
-    assert [u["guild_name"] for u in top] == ["Vivo", "Servidor sem o Poin", "—"], top
+    ranking = [{"user_id": u, "total_xp": x} for u, x in (("1", 300), ("2", 200), ("3", 100))]
+    niveis = [{"user_id": "1", "guild_id": "9"}, {"user_id": "1", "guild_id": "5"}, {"user_id": "2", "guild_id": "9"}]
+    supabase = N(table=lambda t: _Q(ranking if t == "global_ranking" else niveis))
+    vivo = N(id=5)
+    bot = N(guilds=[vivo], get_guild=lambda i: vivo if i == 5 else None)
+    assert lideres_ativos(supabase, bot) == [(ranking[0], vivo)]
+    assert lideres_ativos(supabase, N(guilds=[])) == []
     print("ok")
 
 

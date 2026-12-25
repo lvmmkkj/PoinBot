@@ -20,6 +20,7 @@ from markupsafe import Markup
 from PIL import Image
 import time as _time
 from shared.cache import TTLCache, guild_cache
+from shared.ranking import lideres_ativos
 
 import aiohttp
 import discord
@@ -916,11 +917,9 @@ def _montar_ranking(bot) -> dict:
     limite = 10
     try:
         # Folga para repor quem apagou a conta
-        res = bot.supabase.table("global_ranking") \
-            .select("user_id, total_xp") \
-            .order("total_xp", desc=True).limit(limite + 10).execute()
-
-        candidatos = res.data or []
+        pares = lideres_ativos(bot.supabase, bot, limite + 10)
+        principal = {str(u["user_id"]): g for u, g in pares}
+        candidatos = [u for u, _ in pares]
         top_users = []
         idx = 0
         # Resolve só quem vai aparecer; busca o próximo apenas se alguém sair
@@ -943,25 +942,9 @@ def _montar_ranking(bot) -> dict:
                 top_users.append(u)
 
         for u in top_users:
-            uid = str(u["user_id"])
-            u["guild_name"] = "—"
-            u["guild_icon_url"] = None
-            try:
-                res_guild = bot.supabase.table("user_levels") \
-                    .select("guild_id") \
-                    .eq("user_id", uid) \
-                    .order("exp", desc=True).execute()
-                linhas = res_guild.data or []
-                if linhas:
-                    # O de mais XP em que o Poin ainda está: ele não sabe o nome de onde já saiu
-                    guild = next(filter(None, (bot.get_guild(int(r["guild_id"])) for r in linhas)), None)
-                    if guild:
-                        u["guild_name"] = guild.name
-                        u["guild_icon_url"] = guild.icon.url if guild.icon else None
-                    else:
-                        u["guild_name"] = "Servidor sem o Poin"
-            except Exception:
-                pass
+            guild = principal[str(u["user_id"])]
+            u["guild_name"] = guild.name
+            u["guild_icon_url"] = guild.icon.url if guild.icon else None
 
             u["level"] = int((u["total_xp"] / 10) ** 0.5)
             u["exp"] = u["total_xp"]
