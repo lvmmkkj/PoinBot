@@ -950,12 +950,16 @@ def _montar_ranking(bot) -> dict:
                 res_guild = bot.supabase.table("user_levels") \
                     .select("guild_id") \
                     .eq("user_id", uid) \
-                    .order("exp", desc=True).limit(1).execute()
-                if res_guild.data:
-                    guild = bot.get_guild(int(res_guild.data[0]["guild_id"]))
-                    if guild:  # sem guild = bot saiu do servidor: fica o traço
+                    .order("exp", desc=True).execute()
+                linhas = res_guild.data or []
+                if linhas:
+                    # O de mais XP em que o Poin ainda está: ele não sabe o nome de onde já saiu
+                    guild = next(filter(None, (bot.get_guild(int(r["guild_id"])) for r in linhas)), None)
+                    if guild:
                         u["guild_name"] = guild.name
                         u["guild_icon_url"] = guild.icon.url if guild.icon else None
+                    else:
+                        u["guild_name"] = "Servidor sem o Poin"
             except Exception:
                 pass
 
