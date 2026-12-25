@@ -53,7 +53,7 @@ RENOMEADOS: Dict[str, str] = {
     **{c: f"config {c}" for c in ("autorole", "logs", "listanegra", "travas", "tribunal", "testar-entrada")},
     **{c: f"diversao {c}" for c in ("aura", "mog", "medidor", "ship", "f", "interagir", "sorte")},
     **{c: f"perfil {c}" for c in ("conquistas", "inventario")},
-    "massa": "lote",
+    "massa": "moderar",
     "dev setarpremium": "dev premium dar", "dev removerpremium": "dev premium remover",
     "dev darbadge": "dev badge dar", "dev removerbadge": "dev badge remover",
     "dev feature-ocultar": "dev feature ocultar", "dev feature-mostrar": "dev feature mostrar",
@@ -65,6 +65,9 @@ for _antigo, _novo in RENOMEADOS.items():
         *(" ".join(_partes[:i]) for i in range(len(_partes), 0, -1)),
         *NOMES_ANTIGOS.pop(_antigo, ()),
     )
+
+# "lote" foi o nome por um dia: trava criada com ele segue valendo
+NOMES_ANTIGOS["moderar"] += ("lote",)
 
 # "diversao" numa trava vale para todos os comandos de diversão de uma vez
 COMANDOS_DIVERSAO = frozenset({"aura", "mog", "medidor", "ship", "f", "interagir", "sorte", "jogo"})

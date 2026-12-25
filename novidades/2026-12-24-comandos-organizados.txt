@@ -10,7 +10,7 @@ Ficou bem mais fácil achar as coisas no menu do `/`:
 - **Configuração** agora fica em `/config` (XP, anúncio, autorole, logs, boost, travas, tribunal e mais).
 - **Diversão** fica em `/diversao` (aura, ship, medidor, interagir e outros).
 - **Conquistas** e **inventário** foram para `/perfil`.
-- O antigo `/massa` agora é `/lote`.
+- O antigo `/massa` agora é `/moderar`.
 
 As travas que você já tinha criado continuam valendo, mesmo com os nomes novos.
 

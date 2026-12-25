@@ -62,7 +62,7 @@ COMANDOS = {
         ("limpar", "[Mod] Apaga mensagens em massa", "🧹"),
         ("canal", "[Mod] Bloqueia, desbloqueia ou ativa modo lento", "🔒"),
         ("historico-staff", "[Mod] Punições aplicadas por um membro da equipe", "📜"),
-        ("lote", "[Mod] Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
+        ("moderar", "[Mod] Bane, expulsa, silencia ou dá cargo a vários de uma vez", "🔨"),
         ("denunciar", "[Staff] Abre um caso no tribunal da staff", "⚖️"),
         ("config tribunal", "[Admin] Painel do tribunal: fórum, cargos e motivos", "🏛️"),
     ],
@@ -163,7 +163,7 @@ DETALHES: dict[str, dict] = {
         ],
         "notas": "Requer a permissão de **Banir Membros**.",
     },
-    "lote": {
+    "moderar": {
         "resumo": "Aplica uma ação em vários membros de uma vez.",
         "explicacao": "Escolha a ação e informe os IDs separados por vírgula. O bot pede confirmação antes de aplicar.",
         "args": [
@@ -174,8 +174,8 @@ DETALHES: dict[str, dict] = {
             {"nome": "cargo", "tipo": "Cargo", "obrigatorio": False, "desc": "Só para Dar ou Tirar cargo."},
         ],
         "exemplos": [
-            {"cmd": "/lote acao:Banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
-            {"cmd": "/lote acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
+            {"cmd": "/moderar acao:Banir membros:123456789,987654321 motivo:Raid", "desc": "Bane dois usuários de uma vez."},
+            {"cmd": "/moderar acao:Dar cargo membros:123,456 cargo:@Membro", "desc": "Dá o cargo @Membro aos usuários."},
         ],
         "notas": "Cada ação exige a permissão correspondente. Limite de 100 membros por vez.",
     },
