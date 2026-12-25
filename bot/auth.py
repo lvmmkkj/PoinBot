@@ -74,7 +74,7 @@ def _oauth_url(state: str) -> str:
         "response_type": "code",
         "scope": "identify guilds",
         "state": state,
-        "prompt": "consent",
+        "prompt": "none",  # quem já autorizou não vê a tela de novo
     }
     return f"https://discord.com/oauth2/authorize?{urlencode(params)}"
 
@@ -246,6 +246,7 @@ def callback():
     access_token = token_data["access_token"]
     # Nova sessão a cada login (evita session fixation) + novo token CSRF
     session.clear()
+    session.permanent = True  # sobrevive a fechar o navegador
     session["csrf_token"] = secrets.token_urlsafe(32)
     session["discord_token"] = access_token
 

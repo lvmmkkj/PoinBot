@@ -11,6 +11,7 @@ from cogs.leveling.rewards import (
     DEFAULT_FOOTER, DEFAULT_MSG, DEFAULT_TITLE, testar_anuncio, validar_anuncio,
 )
 from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
+from shared.constants import WEBSITE_URL
 from utils import embeds
 from utils.imagem_url import formato_valido
 
@@ -1789,6 +1790,18 @@ class SettingsSlash(commands.Cog):
             f"<:y_suporte:1585486277640200262> **Texto:** {self._fmt_blacklist(cfg.get('blacklisted_text_channels'), False)}",
             f"<:y_som:1585488837625520163> **Voz:** {self._fmt_blacklist(cfg.get('blacklisted_voice_channels'), False)}",
         ]), color=embeds.ERROR)
+
+    @app_commands.command(name="dashboard", description="[Todos] Abre o painel web do Poin.")
+    async def dashboard(self, interaction: discord.Interaction):
+        membro = interaction.user
+        gerencia = interaction.guild is not None and membro.guild_permissions.manage_guild
+        url = f"{WEBSITE_URL}/dashboard/{interaction.guild.id}" if gerencia else f"{WEBSITE_URL}/meus-servidores"
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="Abrir painel", url=url))
+        await interaction.response.send_message(
+            embed=embeds.info("O login fica salvo por 7 dias neste navegador.", title="Painel web"),
+            view=view, ephemeral=True,
+        )
 
     @app_commands.command(
         name="painel",

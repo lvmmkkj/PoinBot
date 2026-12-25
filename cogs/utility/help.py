@@ -85,6 +85,7 @@ COMANDOS = {
     ],
     "config": [
         ("painel", "[Admin] Painel interativo de configuração", "🎛️"),
+        ("dashboard", "[Todos] Link do painel web", "🌐"),
         ("config xp", "[Admin] XP por mensagem e tempo de espera", "📊"),
         ("config anuncio", "[Admin] Canal, texto e visual do aviso de level up", "📢"),
         ("config autorole", "[Admin] Define, remove ou mostra o cargo de entrada", "🤖"),

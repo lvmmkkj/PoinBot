@@ -179,7 +179,9 @@ def create_flask_app(bot) -> Flask:
         SESSION_COOKIE_SECURE=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        PERMANENT_SESSION_LIFETIME=3600,
+        # O token do Discord vale 7 dias e o cookie não se renova: os dois vencem juntos
+        PERMANENT_SESSION_LIFETIME=604800,
+        SESSION_REFRESH_EACH_REQUEST=False,
         MAX_CONTENT_LENGTH=MAX_CORPO,
     )
 

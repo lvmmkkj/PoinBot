@@ -27,6 +27,9 @@ Quer que o Poin responda apenas no canal de comandos? Use `/config travas soment
 ### 🏆 Ranking do site
 A coluna **Servidor principal** agora mostra o servidor com mais XP em que o Poin ainda está.
 
+### 🌐 Painel web
+Use `/dashboard` para abrir o painel. O login agora fica salvo por 7 dias no navegador.
+
 ### 🎨 Artes dos Artistas do Poin
 Na comunidade oficial, os artistas podem enviar artes pelo `/arte`. Depois da avaliação, elas viram packs que aparecem no editor de perfil do site.
 
