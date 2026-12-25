@@ -303,7 +303,7 @@ def _get_invite_cached(guild: discord.Guild) -> str | None:
     if me:
         # Regras primeiro: o topo da lista costuma ser verificação ou canal-armadilha
         for ch in filter(None, [guild.rules_channel, *guild.text_channels]):
-            if not (ch.permissions_for(guild.default_role).view_channel
+            if "armadilha" in ch.name or not (ch.permissions_for(guild.default_role).view_channel
                     and ch.permissions_for(me).create_instant_invite):
                 continue
             new_inv = _run_async(
