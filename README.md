@@ -24,4 +24,4 @@ Para dúvidas, sugestões ou parcerias, fale com a gente no [servidor de suporte
 ---
 
 <!-- assinatura -->
-Feito por **lucas.vmm** (yngs_) · [yngs.dev](https://yngs.dev)
+Feito por **lucas.vmm** (yngs_) · [yngs.dev](https://yngs.dev) · [Yin Client](https://lvmmkkj.github.io/Yin-Client/) · [Poin](https://poin.yngs.dev)
