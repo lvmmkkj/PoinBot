@@ -39,6 +39,11 @@ except ValueError:
     pass
 
 
+sb = MagicMock()
+artes.bloquear(sb, "1", "abuso", "2")
+assert sb.table.return_value.update.call_args_list.count((({"status": "retirada"},), {})) == 2
+
+
 async def main():
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
     await bot.load_extension("cogs.artes")

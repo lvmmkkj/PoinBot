@@ -93,6 +93,9 @@ def bloquear(sb, user_id: str, motivo: str, por: str) -> None:
     sb.table("perfil_bloqueios").upsert({"user_id": user_id, "motivo": motivo, "por": por}).execute()
     # regravar dispara o gatilho, que limpa imagem, bio, cursor, links e URL personalizada
     sb.table("user_profiles").update({"background_url": None}).eq("user_id", user_id).execute()
+    # o que ainda não saiu em pack não pode ser aprovado nem publicado; o arquivo fica guardado
+    for status in ("pendente", "aprovada"):
+        sb.table("artes").update({"status": "retirada"}).eq("artista_id", user_id).eq("status", status).execute()
 
 
 def desbloquear(sb, user_id: str) -> bool:
