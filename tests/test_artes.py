@@ -1,4 +1,5 @@
 import asyncio
+import unittest
 import io
 import os
 import sys
@@ -54,5 +55,10 @@ async def main():
     grupo.to_dict(bot.tree)
 
 
-asyncio.run(main())
-print("ok")
+class Artes(unittest.TestCase):
+    def test_artes(self):
+        asyncio.run(main())
+
+
+if __name__ == "__main__":
+    unittest.main()

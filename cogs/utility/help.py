@@ -71,10 +71,10 @@ COMANDOS = {
     ],
     "xp": [
         ("perfil ver", "[Todos] Exibe o perfil completo em embed", "👤"),
-        ("perfil rank", "[Todos] Gera o card visual de rank em PNG", "🖼️"),
+        ("rank", "[Todos] Gera o card visual de rank em PNG", "🖼️"),
         ("perfil editar", "[Todos] Bio, insígnias, cor, fonte, fundo e moldura do card", "📝"),
         ("ranking", "[Todos] Ranking de XP do servidor (chat, voz, semanal, temporada)", "🏆"),
-        ("perfil conquistas", "[Todos] Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
+        ("conquistas", "[Todos] Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
         ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
         ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
         ("xp remover", "[Admin] Tira XP de um membro", "➖"),
@@ -95,6 +95,7 @@ COMANDOS = {
         ("config prestigio", "[Admin] Nível para subir de prestígio (0 desliga)", "⭐"),
         ("config destaques", "[Admin] Canal que recebe as mensagens com muitas ⭐", "🌟"),
         ("config represa", "[Admin] Meta de XP do servidor inteiro, com prêmio para todos", "🦫"),
+        ("config vitrine", "[Admin] Mostra ou esconde o servidor no site", "🪟"),
         ("config logs", "[Admin] Configura canais de auditoria de logs", "📋"),
         ("setup", "[Admin] Configuração guiada do bot em 1 clique", "⚡"),
     ],
@@ -105,16 +106,16 @@ COMANDOS = {
         ("missoes", "[Todos] Suas missões do dia e da semana, que valem moedas e XP", "🎯"),
         ("pagar", "[Todos] Transfira moedas para outro membro", "💸"),
         ("loja", "[Todos] Abre a loja de itens do servidor", "🛒"),
-        ("perfil inventario", "[Todos] Veja os itens que você comprou", "🎒"),
+        ("inventario", "[Todos] Veja os itens que você comprou", "🎒"),
     ],
     "util": [
         ("ajuda", "[Todos] Abre a central de ajuda interativa", "❓"),
-        ("info bot", "[Todos] Informações técnicas e status", "🤖"),
-        ("info usuario", "[Todos] Informações detalhadas de um usuário", "👤"),
-        ("info servidor", "[Todos] Informações do servidor atual", "🏰"),
-        ("info avatar", "[Todos] Mostra o avatar em alta resolução", "🖼️"),
-        ("info emoji", "[Todos] Detalhes de um emoji personalizado", "😀"),
-        ("info votar", "[Todos] Ajude o bot votando nas plataformas", "❤️"),
+        ("botinfo", "[Todos] Informações técnicas e status", "🤖"),
+        ("usuario", "[Todos] Informações detalhadas de um usuário", "👤"),
+        ("servidor", "[Todos] Informações do servidor atual", "🏰"),
+        ("avatar", "[Todos] Mostra o avatar em alta resolução", "🖼️"),
+        ("emoji", "[Todos] Detalhes de um emoji personalizado", "😀"),
+        ("votar", "[Todos] Ajude o bot votando nas plataformas", "❤️"),
         ("afk", "[Todos] Define o seu status como ausente", "💤"),
         ("bug", "[Todos] Reporta um bug diretamente à equipe", "🐛"),
         ("config testar-entrada", "[Dev] Simula mensagem de boas-vindas", "🧪"),
@@ -123,16 +124,16 @@ COMANDOS = {
         ("sorteio criar", "[Admin] Sorteio com prévia, regras e chance extra por cargo", "🎉"),
         ("sorteio lista", "[Todos] Sorteios abertos agora", "🎉"),
         ("sorteio gerenciar", "[Admin] Encerra, cancela, muda o prazo ou sorteia de novo", "🔁"),
-        ("diversao aura", "[Todos] Mede a aura de hoje", "✨"),
-        ("diversao mog", "[Todos] Duelo de aura contra alguém", "🗿"),
-        ("diversao medidor", "[Todos] Sigma, rizz, gado, NPC e mais", "📏"),
-        ("diversao ship", "[Todos] Compatibilidade entre duas pessoas", "💗"),
-        ("diversao f", "[Todos] Aperte F para prestar respeito", "🫡"),
-        ("diversao interagir", "[Todos] Abrace, cutuque ou pague um café", "🤗"),
-        ("diversao sorte", "[Todos] Bola 8, dado, moeda ou escolher", "🎲"),
-        ("jogo quiz", "[Todos] Pergunta de conhecimentos gerais (dá XP)", "🧠"),
-        ("jogo forca", "[Todos] Jogo da forca no chat (dá XP)", "🪢"),
-        ("jogo adivinhar", "[Todos] Adivinhe o número de 1 a 100 (dá XP)", "🔢"),
+        ("aura", "[Todos] Mede a aura de hoje", "✨"),
+        ("mog", "[Todos] Duelo de aura contra alguém", "🗿"),
+        ("medidor", "[Todos] Sigma, rizz, gado, NPC e mais", "📏"),
+        ("ship", "[Todos] Compatibilidade entre duas pessoas", "💗"),
+        ("f", "[Todos] Aperte F para prestar respeito", "🫡"),
+        ("interagir", "[Todos] Abrace, cutuque ou pague um café", "🤗"),
+        ("sorte", "[Todos] Bola 8, dado, moeda ou escolher", "🎲"),
+        ("quiz", "[Todos] Pergunta de conhecimentos gerais (dá XP)", "🧠"),
+        ("forca", "[Todos] Jogo da forca no chat (dá XP)", "🪢"),
+        ("adivinhar", "[Todos] Adivinhe o número de 1 a 100 (dá XP)", "🔢"),
     ],
     "prem": [
         ("premium status", "[Todos] Verifica o estado da assinatura", "📊"),
@@ -247,13 +248,13 @@ DETALHES: dict[str, dict] = {
             {"cmd": "/perfil ver @Amigo", "desc": "Espia o perfil de outro membro."},
         ],
     },
-    "perfil rank": {
+    "rank": {
         "resumo": "Gera o card visual de rank em PNG.",
         "explicacao": "Imagem 930x280 com avatar, nome, bio, badges, nível, XP, ranking atual e ranking semanal.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, gera o seu."},
         ],
-        "exemplos": [{"cmd": "/perfil rank", "desc": "Gera seu card de rank."}],
+        "exemplos": [{"cmd": "/rank", "desc": "Gera seu card de rank."}],
         "notas": "Se você tem **Premium**, o card usa suas cores, fonte e fundo personalizados automaticamente.",
     },
     "perfil editar": {
@@ -289,6 +290,12 @@ DETALHES: dict[str, dict] = {
         "args": [{"nome": "premio", "tipo": "Número", "obrigatorio": True, "desc": "Moedas por pessoa, de 0 a 100.000."}],
         "exemplos": [{"cmd": "/config represa premio:500", "desc": "500 moedas para cada um que ajudar."}],
     },
+    "config vitrine": {
+        "resumo": "[Admin] Mostra ou esconde este servidor no site do Poin.",
+        "explicacao": "Vale para Servidores em destaque e para o nome do servidor no ranking global. Só aparecem servidores com Comunidade ativada, na Descoberta ou com URL personalizada.",
+        "args": [{"nome": "mostrar", "tipo": "Sim/Não", "obrigatorio": True, "desc": "Não = esconde."}],
+        "exemplos": [{"cmd": "/config vitrine mostrar:False", "desc": "Esconde o servidor do site."}],
+    },
     "config destaques": {
         "resumo": "[Admin] Liga o mural de mensagens com muitas <:y_parceiro:1585486266441662474>.",
         "explicacao": "A mensagem que chegar ao mínimo de <:y_parceiro:1585486266441662474> é copiada para o canal escolhido e o autor ganha 50 XP. Estrela do próprio autor e de bots não conta. Mensagens de canais restritos não vão para o mural.",
@@ -316,15 +323,15 @@ DETALHES: dict[str, dict] = {
         "args": [],
         "exemplos": [{"cmd": "/missoes", "desc": "Vê as missões e o progresso."}],
     },
-    "perfil conquistas": {
+    "conquistas": {
         "resumo": "Mostra as conquistas de um membro neste servidor.",
         "explicacao": "Lista todas as conquistas: as desbloqueadas com <:positive:1566274397466009691> e as bloqueadas com o progresso (ex: `340/1000`). Elas são ganhas sozinhas por nível, mensagens, horas em call, sequência de dias e vitórias em mini-games, e o Poin avisa no chat quando você desbloqueia uma.",
         "args": [
             {"nome": "membro", "tipo": "Usuário", "obrigatorio": False, "desc": "De quem ver (padrão: você)"},
         ],
         "exemplos": [
-            {"cmd": "/perfil conquistas", "desc": "Vê as suas conquistas."},
-            {"cmd": "/perfil conquistas membro:@amigo", "desc": "Vê as conquistas de outra pessoa."},
+            {"cmd": "/conquistas", "desc": "Vê as suas conquistas."},
+            {"cmd": "/conquistas membro:@amigo", "desc": "Vê as conquistas de outra pessoa."},
         ],
     },
     "ranking": {
@@ -402,21 +409,21 @@ DETALHES: dict[str, dict] = {
             {"cmd": "/ajuda banir", "desc": "Mostra a ajuda de /banir."},
         ],
     },
-    "info usuario": {
+    "usuario": {
         "resumo": "Informações detalhadas de um usuário.",
         "explicacao": "ID, datas, boost, cargos e — se estiver no servidor — nível, XP e progresso.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mostra as suas infos."},
         ],
-        "exemplos": [{"cmd": "/info usuario @Usuario", "desc": "Vê infos do usuário."}],
+        "exemplos": [{"cmd": "/usuario @Usuario", "desc": "Vê infos do usuário."}],
     },
-    "diversao aura": {
+    "aura": {
         "resumo": "Mede a aura de hoje.",
         "explicacao": "Vai de -1.000 a +10.000 e muda uma vez por dia. É só brincadeira: não mexe em XP nem em moedas.",
         "args": [
             {"nome": "membro", "tipo": "Membro", "obrigatorio": False, "desc": "Se vazio, mede a sua."},
         ],
-        "exemplos": [{"cmd": "/diversao aura @Amigo", "desc": "Mede a aura de alguém."}],
+        "exemplos": [{"cmd": "/aura @Amigo", "desc": "Mede a aura de alguém."}],
         "notas": "Para desligar a diversão em um canal: `/config travas`, escolha o canal e adicione `diversao`.",
     },
     "afk": {

@@ -7,6 +7,7 @@ import discord
 from discord import app_commands, ui
 from discord.ext import commands, tasks
 
+from cogs.shop_telas import VitrineLoja, abrir_inventario
 from shared.shop_service import (
     ShopService, fmt_duracao, ler_data, preco_atual, promocao_ativa,
 )
@@ -51,6 +52,10 @@ def _detalhes_item(item: dict) -> list[str]:
     duracao = fmt_duracao(item.get("duration_hours"))
     if duracao:
         partes.append(f"Dura {duracao}")
+    if item.get("usable"):
+        partes.append("Usável")
+    if item.get("required_role_id") or item.get("required_item_id"):
+        partes.append("Tem requisito")
     nivel = _int(item.get("min_level"), 0)
     if nivel > 0:
         partes.append(f"Nível {nivel}+")
@@ -94,6 +99,7 @@ class ShopCog(commands.Cog):
                 embed=embeds.error("Erro ao carregar a loja."), ephemeral=True,
             )
 
+        items = [i for i in items if i.get("listed", True)]
         if not items:
             return await interaction.followup.send(
                 embed=embeds.info("A loja está vazia no momento.", title="🛒 Loja Vazia"),
@@ -105,84 +111,14 @@ class ShopCog(commands.Cog):
         sym = cfg.get("currency_symbol", "💰")
 
         items.sort(key=preco_atual)
-        items_by_id = {str(i["id"]): i for i in items}
-        options = []
-        promocoes = 0
-        for item in items[:25]:
-            preco = preco_atual(item)
-            em_promo = promocao_ativa(item)
-            promocoes += em_promo
-            label = f"{item.get('name') or 'Item'} — {preco:,} {sym}"
-            if em_promo:
-                label += f" (era {_int(item.get('price'), 0):,})"
-            detalhes = _detalhes_item(item) or ["Ilimitado"]
-            descricao = str(item.get("description") or "").strip()[:50]
-            texto = " · ".join(([descricao] if descricao else []) + detalhes)
-            options.append(discord.SelectOption(
-                label=label[:100],
-                value=str(item["id"]),
-                description=texto[:100],
-                emoji=_safe_emoji(item.get("icon")) or "<:y_caixa:1585488828825731133>",
-            ))
-
-        select = discord.ui.Select(placeholder="Selecione um item para comprar...", options=options)
-
-        async def _buy_callback(select_interaction: discord.Interaction):
-            item_id = select.values[0]
-            item = items_by_id.get(item_id)
-            if not item:
-                return await select_interaction.response.send_message(
-                    embed=embeds.error("Item não encontrado."), ephemeral=True,
-                )
-            # Compra + entrega de cargo podem passar de 3s: confirma a interação antes
-            await select_interaction.response.defer(ephemeral=True, thinking=True)
-            await self._comprar(select_interaction, item, sym)
-
-        select.callback = _buy_callback
-
-        cabecalho = (
-            f"## 🛒 Loja do Servidor\n"
-            f"Seu saldo atual é **{balance:,}** {sym}.\n"
-            f"Escolha um item no menu abaixo para comprar."
-        )
-        if promocoes:
-            cabecalho += f"\n🏷️ **{promocoes}** item(ns) em promoção agora."
-
-        c = comp.container(accent=embeds.PRIMARY)
-        c.add_item(comp.section(
-            cabecalho,
-            accessory=comp.thumb(
-                interaction.guild.icon.url if interaction.guild.icon
-                else interaction.user.display_avatar.url
-            ),
-        ))
-        c.add_item(comp.separator())
-        c.add_item(comp.text(
-            "-# Os itens comprados vão para o seu inventário (/inventario). "
-            "Cargos temporários saem sozinhos quando o tempo acaba."
-        ))
-
-        view = ui.LayoutView(timeout=180)
-        view.add_item(c)
-        view.add_item(ui.ActionRow(select))
-        # Se algum ícone passar na validação e o Discord recusar (ex.: emoji
-        # personalizado de outro servidor), troca só o ícone apontado no erro.
-        for _ in options:
-            try:
-                return await interaction.followup.send(view=view)
-            except discord.HTTPException as e:
-                recusado = re.search(r"options\.(\d+)\.emoji", str(e))
-                if e.code != 50035 or not recusado or int(recusado[1]) >= len(options):
-                    raise
-                opcao = options[int(recusado[1])]
-                logger.warning(
-                    "Cog: Shop | /loja | ícone recusado | Guild: %s | Item: %s",
-                    interaction.guild_id, opcao.value,
-                )
-                opcao.emoji = "<:y_caixa:1585488828825731133>"
-        await interaction.followup.send(view=view)
+        await VitrineLoja(self, interaction, items, balance, sym).enviar()
 
     async def _comprar(self, inter: discord.Interaction, item: dict, sym: str):
+        exigido = _int(item.get("required_role_id"), 0)
+        if exigido and not any(r.id == exigido for r in getattr(inter.user, "roles", [])):
+            return await inter.followup.send(
+                embed=embeds.error(f"Este item pede o cargo <@&{exigido}>."), ephemeral=True,
+            )
         try:
             res = await self.service.buy_item(inter.user.id, inter.guild_id, int(item["id"]))
         except Exception as e:
@@ -199,6 +135,8 @@ class ShopCog(commands.Cog):
             if err == "level_too_low":
                 msg = (f"Este item pede nível **{res.get('min_level')}**. "
                        f"Você está no nível **{res.get('level', 0)}**.")
+            elif err == "missing_item":
+                msg = f"Para comprar, você precisa ter o item **{res.get('item')}**."
             elif err == "limit_reached":
                 msg = f"Você já comprou este item o máximo de vezes permitido ({res.get('limit')})."
             elif err == "insufficient_balance" and res.get("price") is not None:
@@ -269,7 +207,7 @@ class ShopCog(commands.Cog):
         view_sucesso.add_item(c)
         await inter.followup.send(view=view_sucesso, ephemeral=True)
 
-    async def _avisar_staff(self, inter: discord.Interaction, item: dict, res: dict, sym: str):
+    async def _avisar_staff(self, inter: discord.Interaction, item: dict, res: dict, sym: str, acao: str = "comprou"):
         canal_id = _int(res.get("notify_channel_id") or item.get("notify_channel_id"), 0)
         if not canal_id or not inter.guild:
             return
@@ -278,8 +216,8 @@ class ShopCog(commands.Cog):
             return
         try:
             await canal.send(
-                f"🛒 {inter.user.mention} comprou **{item.get('icon') or '<:y_caixa:1585488828825731133>'} {item.get('name') or 'Item'}** "
-                f"por **{int(res.get('price') or 0):,}** {sym}.",
+                f"🛒 {inter.user.mention} {acao} **{item.get('icon') or '<:y_caixa:1585488828825731133>'} {item.get('name') or 'Item'}** "
+                + (f" por **{int(res.get('price') or 0):,}** {sym}." if acao == "comprou" else "."),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         except discord.HTTPException as e:
@@ -288,49 +226,11 @@ class ShopCog(commands.Cog):
                 inter.guild_id, canal_id, e,
             )
 
-    @app_commands.command(name="inventario", description="[Todos] Veja os itens que você comprou.")
+    @app_commands.command(name="inventario", description="[Todos] Veja, use, venda ou presenteie seus itens.")
     @app_commands.guild_only()
     async def inventario(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        try:
-            inv = await self.service.get_inventory(interaction.user.id, interaction.guild_id)
-        except Exception as e:
-            logger.exception(
-                "Cog: Shop | /inventario | User: %s | %s",
-                interaction.user.id, e,
-            )
-            return await interaction.followup.send(
-                embed=embeds.error("Erro ao carregar inventário."), ephemeral=True,
-            )
-
-        if not inv:
-            return await interaction.followup.send(
-                embed=embeds.info("Seu inventário está vazio."), ephemeral=True,
-            )
-
-        c = comp.container(accent=embeds.PRIMARY)
-        c.add_item(comp.text("## 🎒 Seu Inventário"))
-
-        if len(inv) > 10:
-            c.add_item(comp.text(f"-# Mostrando os 10 itens mais recentes de {len(inv)}."))
-
-        agora = discord.utils.utcnow()
-        for entry in inv[:10]:
-            item = entry.get("shop_items") or {}
-            comprado = _ts(entry.get("bought_at"), "d") or "data desconhecida"
-            nome = item.get("name") or entry.get("item_name") or "Item"
-            linha = f"**{item.get('icon') or '<:y_caixa:1585488828825731133>'} {nome}**\n> Comprado em {comprado}"
-            expira = ler_data(entry.get("expires_at"))
-            if expira:
-                if entry.get("role_removed_at") or expira <= agora:
-                    linha += " · expirou"
-                else:
-                    linha += f" · expira {_ts(entry['expires_at'])}"
-            c.add_item(comp.text(linha))
-
-        view = ui.LayoutView(timeout=None)
-        view.add_item(c)
-        await interaction.followup.send(view=view, ephemeral=True)
+        await abrir_inventario(self, interaction)
 
     # ═══════════════════════════════════════════════════════
     # Cargos temporários vencidos

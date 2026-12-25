@@ -189,10 +189,14 @@ Os administradores montam a loja pelo **Dashboard Web**. Cada item pode:
 - pedir um nível mínimo;
 - ter limite de compras por pessoa e estoque;
 - entrar em promoção com data de início e fim;
-- avisar a staff num canal quando alguém compra (bom para itens entregues à mão).
+- avisar a staff num canal quando alguém compra (bom para itens entregues à mão);
+- ser **usado** depois (mensagem e moedas), **revendido** para a loja, dado de presente ou **vendido a outro membro** (com a taxa do `/pagar`);
+- ficar fora da vitrine.
+
+A loja grátis tem até 25 itens. No **Premium** são até 200, com categorias, requisito por cargo ou item, cargo ou XP ao usar e prêmio aleatório.
 
 - **/loja** — Abre o menu da loja.
-- **/perfil inventario** — Mostra o que você comprou e quando cada cargo temporário vence.
+- **/inventario** — Mostra o que você tem, com botões para usar, vender (para a loja ou para um membro) ou presentear.
 
 ---
 
@@ -216,7 +220,7 @@ O coração do Poin. Recompense seus membros por participarem ativamente do serv
 ### /perfil ver
 Mostra o perfil completo de um membro em formato de embed (nível, XP, ranking, badges).
 
-### /perfil rank
+### /rank
 Gera o card visual do seu rank em formato de imagem (PNG) altamente personalizável.
 
 > **💎 Premium:** Se você é o comprador do Premium no servidor, o card usa suas cores, fonte, moldura e fundo personalizados automaticamente. Para alterar, use `/perfil editar` (ou o Dashboard Web).
@@ -233,7 +237,7 @@ Abre um menu com tudo o que dá para mudar:
 
 ---
 
-### /perfil conquistas
+### /conquistas
 Mostra as conquistas de um membro neste servidor: as desbloqueadas (✅) e o progresso das que faltam. Elas são ganhas automaticamente por nível, mensagens, horas em call, dias de sequência e vitórias em mini-games, e o Poin avisa no chat quando alguém desbloqueia uma. Também aparecem na página pública do perfil.
 
 | Argumento | Tipo | Obrigatório | Descrição |
@@ -311,6 +315,11 @@ Abre o painel visual para bloquear XP para membros com cargos específicos (ex: 
 ### /config travas
 Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Use `/config travas` para abrir o painel (ou `/config travas canal:` e `/config travas cargo:` para ir direto) ou o site, em Painel → Travas. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
 
+### /config vitrine
+**mostrar:** `Não` tira o servidor de Servidores em destaque e do ranking global. Só aparecem servidores com Comunidade, Descoberta ou URL personalizada.
+
+---
+
 ### /config temporada, /config prestigio e /config destaques
 Também ficam no painel do site, em **XP & Níveis**.
 - **temporada** `cargo:` — Cargo que passa para o top 3 a cada temporada.
@@ -339,22 +348,22 @@ Comandos gerais para consultar informações e facilitar o dia a dia.
 
 > **Nota:** Todos os comandos de informação agora estão agrupados sob o comando `/info`.
 
-### /info bot
+### /botinfo
 Mostra servidores, ping, tempo no ar e os botões de convite, suporte e site.
 
-### /info usuario
+### /usuario
 Mostra informações detalhadas de um usuário (ID, datas, cargos, nível, XP).
 
-### /info servidor
+### /servidor
 Mostra informações do servidor atual (dono, criação, boosts, canais, emojis).
 
-### /info avatar
+### /avatar
 Mostra o avatar de um usuário em alta resolução (1024x1024) com link de download.
 
-### /info emoji
+### /emoji
 Mostra detalhes e link de download de um emoji customizado.
 
-### /info votar
+### /votar
 Recebe o link para votar no bot no top.gg e ganhar recompensas.
 
 ---
@@ -384,31 +393,31 @@ Mande uma mensagem no privado do Poin para **enviar uma sugestão**, **reportar 
 Um extra para animar o chat. Só os mini-games (`/jogo`) dão XP; o resto não mexe em XP nem moedas.
 
 ### Memes
-- **/diversao aura** `membro:` — A aura do dia, de -1.000 a +10.000.
-- **/diversao mog** `membro:` — Duelo de aura: quem está mogando quem.
-- **/diversao medidor** `tipo:` `membro:` — Sigma, rizz, gado, NPC, sorte, preguiça ou fofura.
-- **/diversao ship** `pessoa:` `outra:` — Compatibilidade entre duas pessoas.
-- **/diversao f** `motivo:` — Aperte F para prestar respeito.
+- **/aura** `membro:` — A aura do dia, de -1.000 a +10.000.
+- **/mog** `membro:` — Duelo de aura: quem está mogando quem.
+- **/medidor** `tipo:` `membro:` — Sigma, rizz, gado, NPC, sorte, preguiça ou fofura.
+- **/ship** `pessoa:` `outra:` — Compatibilidade entre duas pessoas.
+- **/f** `motivo:` — Aperte F para prestar respeito.
 
 ### Interações
-- **/diversao interagir** `acao:` `membro:` — Abraçar, fazer cafuné, high five, cutucar, morder, dar um tapa, dançar ou pagar um café. Quem recebe pode retribuir.
+- **/interagir** `acao:` `membro:` — Abraçar, fazer cafuné, high five, cutucar, morder, dar um tapa, dançar ou pagar um café. Quem recebe pode retribuir.
 
 ### Sorteios
-- **/diversao sorte** `jogo:` Bola 8, Dado, Moeda ou Escolher
+- **/sorte** `jogo:` Bola 8, Dado, Moeda ou Escolher
 
 ### Mini-games (dão XP)
-- **/jogo quiz** — Pergunta de conhecimentos gerais com 4 opções. Acertou, ganha XP.
-- **/jogo forca** — Forca no chat: digite letras até descobrir a palavra.
-- **/jogo adivinhar** — Adivinhe o número de 1 a 100 em até 7 tentativas.
+- **/quiz** — Pergunta de conhecimentos gerais com 4 opções. Acertou, ganha XP.
+- **/forca** — Forca no chat: digite letras até descobrir a palavra.
+- **/adivinhar** — Adivinhe o número de 1 a 100 em até 7 tentativas.
 
-Cada vitória conta para as conquistas de mini-games (veja com `/perfil conquistas`).
+Cada vitória conta para as conquistas de mini-games (veja com `/conquistas`).
 
 ---
 
 ### Controle da moderação
-Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/config travas`, escolha o canal e adicione `diversao`. Para bloquear só um, informe o nome dele (ex: `ship` ou `jogo forca`). Também dá para travar por cargo, no mesmo painel ou na página **Travas** do site. Por padrão, administradores e PoinMod ignoram as travas (botão **Bypass de Admins**).
+Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/config travas`, escolha o canal e adicione `diversao`. Para bloquear só um, informe o nome dele (ex: `ship` ou `forca`). Também dá para travar por cargo, no mesmo painel ou na página **Travas** do site. Por padrão, administradores e PoinMod ignoram as travas (botão **Bypass de Admins**).
 
-O texto digitado em `/diversao f`, `/diversao sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
+O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
         """,
     },
     "premium": {

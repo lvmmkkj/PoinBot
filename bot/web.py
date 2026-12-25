@@ -285,6 +285,21 @@ def _servidor_publico(guild: discord.Guild) -> bool:
     return bool(guild.vanity_url_code) or not {"COMMUNITY", "DISCOVERABLE"}.isdisjoint(guild.features)
 
 
+def _ocultos_da_vitrine(bot) -> set[str] | None:
+    """Servidores escondidos pelo admin ou pela equipe. None = não deu para saber."""
+    try:
+        res = bot.supabase.table("featured_servers_ignore").select("guild_id").execute()
+        return {r["guild_id"] for r in res.data or []}
+    except Exception as e:
+        logger.warning("[vitrine] ocultos: %s", e)
+        return None
+
+
+def _na_vitrine(guild: discord.Guild, ocultos: set[str] | None) -> bool:
+    # na dúvida, esconde
+    return ocultos is not None and str(guild.id) not in ocultos and _servidor_publico(guild)
+
+
 def _get_invite_cached(guild: discord.Guild) -> str | None:
     """Retorna invite URL do cache ou busca (com TTL de 1h)."""
     if guild.vanity_url_code:
@@ -946,10 +961,12 @@ def _montar_ranking(bot) -> dict:
                 u["avatar_url"] = dados["avatar_url"] if dados else _AVATAR_PADRAO
                 top_users.append(u)
 
+        ocultos = _ocultos_da_vitrine(bot)
         for u in top_users:
             guild = principal[str(u["user_id"])]
-            u["guild_name"] = guild.name
-            u["guild_icon_url"] = guild.icon.url if guild.icon else None
+            visivel = _na_vitrine(guild, ocultos)
+            u["guild_name"] = guild.name if visivel else "Servidor particular"
+            u["guild_icon_url"] = guild.icon.url if visivel and guild.icon else None
 
             u["level"] = int((u["total_xp"] / 10) ** 0.5)
             u["exp"] = u["total_xp"]
@@ -959,10 +976,8 @@ def _montar_ranking(bot) -> dict:
         top_users = []
 
     try:
-        res_ign = bot.supabase.table("featured_servers_ignore").select("guild_id").execute()
-        ignored_ids = {r["guild_id"] for r in res_ign.data} if res_ign.data else set()
-
-        valid_guilds = [g for g in bot.guilds if str(g.id) not in ignored_ids and _servidor_publico(g)]
+        ocultos = _ocultos_da_vitrine(bot)
+        valid_guilds = [g for g in bot.guilds if _na_vitrine(g, ocultos)]
         top_guilds = sorted(valid_guilds, key=lambda g: g.member_count or 0, reverse=True)[:6]
 
         top_servers = [

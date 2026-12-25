@@ -56,6 +56,11 @@ def fmt_duracao(horas) -> str:
     return f"{horas} hora" + ("s" if horas > 1 else "")
 
 
+LIMITE_ITENS = {False: 25, True: 200}  # por servidor: grátis / Premium
+# Campos que só o Premium pode preencher no painel
+CAMPOS_PREMIUM = ("category", "use_xp", "use_role_id", "use_coins_max", "required_role_id", "required_item_id")
+
+
 class ShopService:
     def __init__(self, bot):
         self.bot = bot
@@ -110,6 +115,35 @@ class ShopService:
         except Exception as e:
             logger.warning("[ShopService.undo_purchase] user=%s item=%s: %s", user_id, item_id, e)
             return None
+
+    async def _rpc(self, nome: str, params: dict):
+        try:
+            res = await self.db._run(lambda: self.supabase.rpc(nome, params).execute())
+            return res.data
+        except Exception as e:
+            logger.exception("[ShopService.%s] %s: %s", nome, params, e)
+            return None
+
+    async def use_item(self, user_id, guild_id, inv_id: int) -> dict:
+        return await self._rpc("use_shop_item", {
+            "p_user_id": str(user_id), "p_guild_id": str(guild_id), "p_inv_id": inv_id,
+        }) or {"ok": False, "error": "internal_error"}
+
+    async def sell_item(self, user_id, guild_id, inv_id: int) -> dict:
+        return await self._rpc("sell_shop_item", {
+            "p_user_id": str(user_id), "p_guild_id": str(guild_id), "p_inv_id": inv_id,
+        }) or {"ok": False, "error": "internal_error"}
+
+    async def gift_item(self, de, para, guild_id, inv_id: int) -> bool:
+        return bool(await self._rpc("gift_shop_item", {
+            "p_from": str(de), "p_to": str(para), "p_guild_id": str(guild_id), "p_inv_id": inv_id,
+        }))
+
+    async def trade_item(self, vendedor, comprador, guild_id, inv_id: int, preco: int, recebe: int) -> dict:
+        return await self._rpc("trade_shop_item", {
+            "p_seller": str(vendedor), "p_buyer": str(comprador), "p_guild_id": str(guild_id),
+            "p_inv_id": inv_id, "p_price": preco, "p_received": recebe,
+        }) or {"ok": False, "error": "internal_error"}
 
     async def get_inventory(self, user_id: str, guild_id: str) -> list[dict]:
         """Retorna o inventário do usuário. Se o item foi deletado (FK órfã), ignora a entrada."""

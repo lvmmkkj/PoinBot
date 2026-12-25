@@ -50,4 +50,42 @@
   <label class="ec-field"><span>Promoção termina</span>
     <input class="ec-in" type="datetime-local" name="sale_ends_at" value="{{ it.get('sale_ends_local', '') }}">
     <small>Horário de Brasília. Vazio = até você tirar</small></label>
+
+  <label class="ec-field"><span>Vitrine</span>
+    <span class="ec-inline"><input type="checkbox" name="listed" value="1" {{ 'checked' if it.get('listed', true) }}> Aparece na /loja</span></label>
+  <label class="ec-field"><span>Revenda para a loja</span>
+    <input class="ec-in" type="number" name="sell_price" min="0" max="1000000000" value="{{ it.get('sell_price') or '' }}" placeholder="Não revende">
+    <small>Nunca devolve mais do que a pessoa pagou.</small></label>
+  <label class="ec-field"><span>Pode ser usado</span>
+    <span class="ec-inline"><input type="checkbox" name="usable" value="1" {{ 'checked' if it.get('usable') }}> Some ao usar</span></label>
+  <label class="ec-field wide"><span>Mensagem ao usar</span>
+    <input class="ec-in" type="text" name="use_message" maxlength="300" value="{{ it.get('use_message') or '' }}" placeholder="Ex.: A poção fez efeito!"></label>
+  <label class="ec-field"><span>Moedas ao usar</span>
+    <input class="ec-in" type="number" name="use_coins" min="0" max="1000000000" value="{{ it.get('use_coins') or '' }}" placeholder="Nenhuma"></label>
+
+  {% set off = '' if premium else 'disabled' %}
+  <label class="ec-field"><span>⭐ Prêmio aleatório até</span>
+    <input class="ec-in" type="number" name="use_coins_max" min="0" max="1000000000" value="{{ it.get('use_coins_max') or '' }}" {{ off }}>
+    <small>Premium. Sorteia entre "Moedas ao usar" e este valor.</small></label>
+  <label class="ec-field"><span>⭐ XP ao usar</span>
+    <input class="ec-in" type="number" name="use_xp" min="0" max="10000" value="{{ it.get('use_xp') or '' }}" {{ off }}>
+    <small>Premium. Ex.: uma poção de XP.</small></label>
+  <label class="ec-field"><span>⭐ Cargo ao usar</span>
+    <select class="ec-in" name="use_role_id" {{ off }}>
+      <option value="">Nenhum</option>
+      {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == it.get('use_role_id') }}>@{{ r.name }}</option>{% endfor %}
+    </select>
+    <small>Premium. Respeita a "Duração do cargo".</small></label>
+  <label class="ec-field"><span>⭐ Categoria</span>
+    <input class="ec-in" type="text" name="category" maxlength="30" value="{{ it.get('category') or '' }}" placeholder="Ex.: Cargos" {{ off }}></label>
+  <label class="ec-field"><span>⭐ Cargo exigido</span>
+    <select class="ec-in" name="required_role_id" {{ off }}>
+      <option value="">Nenhum</option>
+      {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == it.get('required_role_id') }}>@{{ r.name }}</option>{% endfor %}
+    </select></label>
+  <label class="ec-field"><span>⭐ Item exigido</span>
+    <select class="ec-in" name="required_item_id" {{ off }}>
+      <option value="">Nenhum</option>
+      {% for o in items if o.id != it.get('id') %}<option value="{{ o.id }}" {{ 'selected' if o.id == it.get('required_item_id') }}>{{ o.name }}</option>{% endfor %}
+    </select></label>
 </div>

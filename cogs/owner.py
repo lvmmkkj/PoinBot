@@ -403,7 +403,7 @@ class OwnerSlash(commands.Cog):
         try:
             await self.db._run(
                 lambda: self.bot.supabase.table("featured_servers_ignore")
-                .upsert({"guild_id": guild_id}).execute(),
+                .upsert({"guild_id": guild_id, "pelo_admin": False}).execute(),
             )
             await interaction.response.send_message(
                 f"<:positive:1566274397466009691> Servidor `{guild_id}` **ocultado** da vitrine do site.",

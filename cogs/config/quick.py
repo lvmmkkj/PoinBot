@@ -232,6 +232,36 @@ class QuickConfig(commands.Cog):
             else "Destaques desligados.",
         ), ephemeral=True)
 
+    @config_group.command(name="vitrine", description="[Admin] Mostra ou esconde este servidor no site do Poin.")
+    @app_commands.describe(mostrar="Aparecer em Servidores em destaque e no ranking global?")
+    @app_commands.check(is_admin_or_poinmod)
+    async def config_vitrine(self, interaction: discord.Interaction, mostrar: bool):
+        from bot.web import _servidor_publico
+
+        await interaction.response.defer(ephemeral=True)
+        gid = str(interaction.guild_id)
+
+        def _aplicar() -> bool:
+            """True se o servidor continua oculto."""
+            tabela = lambda: self.db.supabase.table("featured_servers_ignore")
+            if mostrar:
+                tabela().delete().eq("guild_id", gid).eq("pelo_admin", True).execute()
+            atual = tabela().select("guild_id").eq("guild_id", gid).execute().data
+            if not mostrar and not atual:
+                tabela().insert({"guild_id": gid, "pelo_admin": True}).execute()
+            return bool(atual) or not mostrar
+
+        oculto = await self.db._run(_aplicar)
+        if not mostrar:
+            texto = "Este servidor **não aparece** mais no site. A mudança leva até 1 minuto."
+        elif oculto:
+            texto = "A equipe do Poin ocultou este servidor. Fale com o suporte para voltar."
+        elif not _servidor_publico(interaction.guild):
+            texto = "Liberado, mas só aparecem servidores com **Comunidade** ativada ou URL personalizada."
+        else:
+            texto = "Este servidor **pode aparecer** no site. A mudança leva até 1 minuto."
+        await interaction.followup.send(embed=embeds.success(texto), ephemeral=True)
+
     async def cog_app_command_error(self, interaction, error):
         original = getattr(error, "original", error)
 

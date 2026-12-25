@@ -399,7 +399,8 @@ class PremiumCommands(commands.Cog):
                     "Ative com `/premium comprar` pra desbloquear:\n"
                     "• Multiplicadores de XP\n"
                     "• Sistema de XP por Voz\n"
-                    "• Personalização de perfil"
+                    "• Personalização de perfil\n"
+                    "• Loja avançada: até 200 itens, categorias, requisitos e prêmios"
                 ),
                 color=0xED4245,
             )

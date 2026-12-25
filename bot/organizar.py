@@ -4,7 +4,6 @@ from discord import app_commands
 from shared.travas import RENOMEADOS
 
 GRUPOS = {
-    "diversao": "Brincadeiras: aura, ship, sorte e mais.",
     "dev premium": "[Dev] Premium dos servidores.",
     "dev badge": "[Dev] Insígnias.",
     "dev feature": "[Dev] Recursos por servidor.",
@@ -48,7 +47,7 @@ def organizar(bot) -> None:
         else:
             cmd.parent = None
             bot.tree.add_command(cmd, override=True)
-    for nome in ("niveis", "boost"):
+    for nome in ("niveis", "boost", "jogo", "info"):
         grupo = bot.tree.get_command(nome)
         if isinstance(grupo, app_commands.Group) and not grupo.commands:
             bot.tree.remove_command(nome)

@@ -326,7 +326,7 @@ class PreviaPerfilView(discord.ui.View):
                 ephemeral=True,
             )
         await self._fechar(interaction, embeds.success(
-            f"{self.descricao}\n\nSalvo! Veja o resultado com `/perfil rank`."
+            f"{self.descricao}\n\nSalvo! Veja o resultado com `/rank`."
         ))
 
     @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary, emoji="<:negative:1566274395603738634>")

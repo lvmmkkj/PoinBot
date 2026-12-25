@@ -18,7 +18,7 @@ from bot.web import (
 from shared.economy_service import EconomyService, FRASES_TRABALHO, MULT_MAX
 from shared.emoji import emoji_valido
 from shared.supabase_client import buscar_tudo
-from shared.shop_service import fmt_duracao, ler_data, preco_atual, promocao_ativa
+from shared.shop_service import CAMPOS_PREMIUM, LIMITE_ITENS, fmt_duracao, ler_data, preco_atual, promocao_ativa
 from utils.checks import validar_cargo_automatico
 
 logger = logging.getLogger(__name__)
@@ -43,6 +43,8 @@ TIPOS = {
     "pay_refund": "Estorno",
     "shop_refund": "Compra cancelada",
     "shop_buy": "Compra na loja",
+    "shop_sell": "Venda para a loja",
+    "item_use": "Item usado",
     "admin": "Ajuste da staff",
     "admin_add": "Ajuste da staff",
     "admin_remove": "Ajuste da staff",
@@ -58,6 +60,8 @@ FILTROS_TIPO = [
     ("dam", "Represa da Lontra"),
     ("pay_out", "Pagamentos"),
     ("shop_buy", "Compras na loja"),
+    ("shop_sell", "Vendas para a loja"),
+    ("item_use", "Itens usados"),
     ("admin", "Ajustes da staff"),
 ]
 
@@ -309,7 +313,8 @@ def _erro_cargo_loja(guild_id: str, role_id: str) -> str | None:
     return erro.replace(role.mention, f"@{role.name}").replace("**", "") if erro else None
 
 
-def _dados_item_loja(form, guild_id: str, atual: dict | None = None) -> tuple[dict | None, str | None]:
+def _dados_item_loja(form, guild_id: str, atual: dict | None = None,
+                     premium: bool = False) -> tuple[dict | None, str | None]:
     """Valida o formulário de item da loja. Retorna (dados, erro)."""
     atual = atual or {}
     nome = (form.get("name") or "").strip()[:50]
@@ -340,8 +345,44 @@ def _dados_item_loja(form, guild_id: str, atual: dict | None = None) -> tuple[di
     if duracao is None or not 0 <= duracao * unidade <= 24 * 365:
         return None, "Duração inválida (máximo de 365 dias)."
     duracao_horas = duracao * unidade or None
-    if duracao_horas and not cargo:
+
+    # Sem Premium os campos pagos nem vão no formulário: ficam como estavam
+    extra = {k: (form.get(k) or "").strip() if premium else str(atual.get(k) or "") for k in CAMPOS_PREMIUM}
+    cargo_uso = extra["use_role_id"] or None
+    if cargo_uso and cargo_uso != str(atual.get("use_role_id") or ""):
+        erro = _erro_cargo_loja(guild_id, cargo_uso)
+        if erro:
+            return None, erro
+    usavel = bool(form.get("usable"))
+    if usavel and cargo:
+        return None, "Item que entrega cargo na compra não pode ser usável. Use o cargo ao usar (Premium)."
+    if duracao_horas and not (cargo or (usavel and cargo_uso)):
         return None, "Duração só vale para itens que entregam cargo."
+
+    venda = _int((form.get("sell_price") or "").strip() or 0)
+    if venda is None or not 0 <= venda <= preco:
+        return None, "Preço de revenda: de 0 (não revende) até o preço do item."
+    if venda and cargo:
+        return None, "Item com cargo na compra não pode ser revendido."
+    moedas = _int((form.get("use_coins") or "").strip() or 0)
+    moedas_max = _int(extra["use_coins_max"] or 0)
+    if moedas is None or moedas_max is None or not 0 <= moedas <= 1_000_000_000 or not 0 <= moedas_max <= 1_000_000_000:
+        return None, "Moedas ao usar precisam ser um número entre 0 e 1.000.000.000."
+    if moedas_max and not 0 < moedas <= moedas_max:
+        return None, "No prêmio aleatório, o máximo precisa ser maior ou igual ao mínimo."
+
+    xp = _int(extra["use_xp"] or 0)
+    if xp is None or not 0 <= xp <= 10_000:
+        return None, "XP ao usar: de 0 a 10.000."
+
+    cargo_req = extra["required_role_id"] or None
+    guild_req = _guild_obj(guild_id)
+    if cargo_req and (not cargo_req.isdigit() or not guild_req or not guild_req.get_role(int(cargo_req))):
+        return None, "Cargo exigido não encontrado."
+    item_req = _int(extra["required_item_id"] or 0) or None
+    if item_req and (item_req == atual.get("id") or not _get_bot().supabase.table("shop_items")
+                     .select("id").eq("id", item_req).eq("guild_id", guild_id).execute().data):
+        return None, "Item exigido não encontrado."
 
     limite = _int((form.get("per_user_limit") or "").strip() or 0)
     nivel = _int((form.get("min_level") or "").strip() or 0)
@@ -368,6 +409,11 @@ def _dados_item_loja(form, guild_id: str, atual: dict | None = None) -> tuple[di
         if inicio and fim and fim <= inicio:
             return None, "A promoção precisa terminar depois de começar."
 
+    # sem limite nem estoque, prêmio médio >= preço vira fábrica de moedas
+    if usavel and moedas and not limite and estoque == -1:
+        if (moedas + (moedas_max or moedas)) / 2 >= min(preco, promo_preco or preco):
+            return None, ("Esse item daria mais moedas do que custa, sem parar. Baixe o prêmio, "
+                          "ou ponha limite por pessoa ou estoque.")
     return {
         "name": nome,
         "description": (form.get("description") or "").strip()[:100],
@@ -382,6 +428,17 @@ def _dados_item_loja(form, guild_id: str, atual: dict | None = None) -> tuple[di
         "sale_price": promo_preco,
         "sale_starts_at": inicio,
         "sale_ends_at": fim,
+        "listed": bool(form.get("listed")),
+        "usable": usavel,
+        "use_message": (form.get("use_message") or "").strip()[:300] or None,
+        "use_coins": moedas or None,
+        "use_coins_max": moedas_max or None,
+        "use_role_id": cargo_uso if usavel else None,
+        "use_xp": xp or None,
+        "sell_price": venda or None,
+        "category": extra["category"][:30] or None,
+        "required_role_id": cargo_req,
+        "required_item_id": item_req,
     }, None
 
 
@@ -400,6 +457,14 @@ def _item_para_tela(item: dict, cargos: dict, canais: dict) -> dict:
         regras.append(f"nível {item['min_level']}+")
     if item.get("per_user_limit"):
         regras.append(f"máx. {item['per_user_limit']} por pessoa")
+    if not item.get("listed", True):
+        regras.append("fora da vitrine")
+    if item.get("usable"):
+        regras.append("usável")
+    if item.get("sell_price"):
+        regras.append(f"revende por {item['sell_price']}")
+    if item.get("category"):
+        regras.append(item["category"])
     cid = str(item.get("notify_channel_id") or "")
     if cid:
         regras.append(f"avisa em #{canais.get(cid, 'canal apagado')}")
@@ -417,6 +482,8 @@ def _item_para_tela(item: dict, cargos: dict, canais: dict) -> dict:
         **item,
         "stock": estoque,
         "role_id": rid,
+        "use_role_id": str(item.get("use_role_id") or ""),
+        "required_role_id": str(item.get("required_role_id") or ""),
         "notify_channel_id": cid,
         "preco_atual": preco_atual(item),
         "em_promocao": promocao_ativa(item),
@@ -436,6 +503,8 @@ def dashboard_economy_loja(guild_id: str):
         return err
     bot = _get_bot()
     destino = f"/dashboard/{guild_id}/economy/loja"
+    premium = ctx["premium_info"].get("status", False)
+    limite = LIMITE_ITENS[bool(premium)]
 
     if request.method == "POST":
         if not _check_csrf():
@@ -445,7 +514,12 @@ def dashboard_economy_loja(guild_id: str):
         item_id = _int(request.form.get("item_id"))
         try:
             if form_type == "shop_create":
-                dados, erro = _dados_item_loja(request.form, guild_id)
+                total = len(bot.supabase.table("shop_items").select("id").eq("guild_id", guild_id).execute().data or [])
+                if total >= limite:
+                    dados, erro = None, f"Sua loja chegou ao limite de {limite} itens." + (
+                        "" if premium else " Com o Premium são até 200.")
+                else:
+                    dados, erro = _dados_item_loja(request.form, guild_id, premium=premium)
                 if erro:
                     flash(erro, "error")
                 else:
@@ -457,7 +531,7 @@ def dashboard_economy_loja(guild_id: str):
                 if not atual:
                     flash("Item não encontrado.", "error")
                 else:
-                    dados, erro = _dados_item_loja(request.form, guild_id, atual[0])
+                    dados, erro = _dados_item_loja(request.form, guild_id, atual[0], premium)
                     if erro:
                         flash(erro, "error")
                     else:
@@ -494,6 +568,7 @@ def dashboard_economy_loja(guild_id: str):
     return render_template(
         "dashboard/economy_loja.html",
         aba="loja", config=config, items=itens_tela, roles=cargos, channels=canais,
+        premium=premium, limite_itens=limite,
         **ctx,
     )
 
@@ -775,7 +850,8 @@ def economia_publica(guild_id: str):
         res = bot.supabase.table("shop_items").select("*").eq("guild_id", guild_id).execute()
         cargos = {str(r.id): r.name for r in guild.roles}
         for i in res.data or []:
-            itens.append(_item_para_tela(i, cargos, {}))
+            if i.get("listed", True):
+                itens.append(_item_para_tela(i, cargos, {}))
         itens.sort(key=lambda i: i["preco_atual"])
     except Exception as e:
         logger.exception("[economia_publica] loja guild=%s: %s", guild_id, e)

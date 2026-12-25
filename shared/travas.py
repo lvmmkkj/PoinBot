@@ -49,8 +49,9 @@ RENOMEADOS: Dict[str, str] = {
     **{f"niveis {c}": f"config {c}" for c in ("xp", "anuncio", "multiplicador", "voz")},
     **{f"boost {c}": f"config boost {c}" for c in ("cargo", "canal")},
     **{c: f"config {c}" for c in ("autorole", "logs", "listanegra", "travas", "tribunal", "testar-entrada")},
-    **{c: f"diversao {c}" for c in ("aura", "mog", "medidor", "ship", "f", "interagir", "sorte")},
-    **{c: f"perfil {c}" for c in ("conquistas", "inventario")},
+    **{f"{g} {c}": c for g, cs in (("perfil", ("rank",)), ("info", ("avatar", "emoji", "votar")),
+                                   ("jogo", ("quiz", "forca", "adivinhar"))) for c in cs},
+    "info bot": "botinfo", "info usuario": "usuario", "info servidor": "servidor",
     "dev setarpremium": "dev premium dar", "dev removerpremium": "dev premium remover",
     "dev darbadge": "dev badge dar", "dev removerbadge": "dev badge remover",
     "dev feature-ocultar": "dev feature ocultar", "dev feature-mostrar": "dev feature mostrar",
@@ -70,8 +71,15 @@ NOMES_ANTIGOS.update({
                               ("silenciar-massa", "massmute", "silenciar"), ("cargo-massa", "massrole", "cargo"))
 })
 
+# já foram "/perfil x"
+NOMES_ANTIGOS.update({c: (f"perfil {c}", "perfil") for c in ("conquistas", "inventario")})
+
+# já foram "/diversao x": travas salvas com o nome antigo continuam valendo
+NOMES_ANTIGOS.update({c: (f"diversao {c}",) for c in ("aura", "mog", "medidor", "ship", "f", "interagir", "sorte")})
+
 # "diversao" numa trava vale para todos os comandos de diversão de uma vez
-COMANDOS_DIVERSAO = frozenset({"aura", "mog", "medidor", "ship", "f", "interagir", "sorte", "jogo"})
+COMANDOS_DIVERSAO = frozenset({"aura", "mog", "medidor", "ship", "f", "interagir", "sorte", "jogo",
+                              "quiz", "forca", "adivinhar"})
 
 
 def nomes_do_comando(qualified: str, root: str) -> set:

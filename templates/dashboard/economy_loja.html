@@ -27,7 +27,7 @@
 <div class="ec-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));">
   <section class="ec-box">
     <h3><i data-lucide="plus"></i> Novo item</h3>
-    <p class="ec-sub">Pode ser um cargo (para sempre ou por um tempo) ou um item que a staff entrega, como um pedido de música.</p>
+    <p class="ec-sub">Pode ser um cargo (para sempre ou por um tempo) ou um item que a staff entrega, como um pedido de música. Os campos com ⭐ são do <a href="/premium">Premium</a>.</p>
     <form method="POST">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="form_type" value="shop_create">
@@ -38,7 +38,7 @@
   </section>
 
   <section>
-    <h3 style="margin:0 0 12px;font-size:1.02rem">Itens na loja ({{ items | length }})</h3>
+    <h3 style="margin:0 0 12px;font-size:1.02rem">Itens na loja ({{ items | length }} de {{ limite_itens }})</h3>
     {% if not items %}
       <div class="ec-box ec-empty">Nenhum item na loja ainda.</div>
     {% else %}
