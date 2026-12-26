@@ -3,7 +3,7 @@ import asyncio
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
@@ -29,14 +29,13 @@ def pagina(info, dono=1, eu="1"):
         alvo.return_value = NS(data=[])
     bot = NS(supabase=sb, get_guild=lambda i: NS(id=5, name="A <b>", icon=None, owner_id=dono),
              db=NS(get_premium_info=lambda g: info, is_premium=lambda g: bool(info)))
-    web_perfil._get_bot = lambda: bot
-    web_perfil._run_async = lambda x, **k: x
-    web_perfil.bloqueio = lambda *a: None
-    web_perfil.packs_publicados = lambda *a: []
-    c = app.test_client()
-    with c.session_transaction() as s:
-        s["discord_user"] = {"id": eu, "username": "u", "global_name": "u", "avatar": None}
-    r = c.get("/meu-perfil?guild_id=5")
+    # só durante o pedido: trocar no módulo vazava para os outros testes da suíte
+    with patch.multiple(web_perfil, _get_bot=lambda: bot, _run_async=lambda x, **k: x,
+                        bloqueio=lambda *a: None, packs_publicados=lambda *a: []):
+        c = app.test_client()
+        with c.session_transaction() as s:
+            s["discord_user"] = {"id": eu, "username": "u", "global_name": "u", "avatar": None}
+        r = c.get("/meu-perfil?guild_id=5")
     assert r.status_code == 200
     return r.get_data(as_text=True)
 
