@@ -96,6 +96,8 @@ def montar_embed(s: dict, ganhadores: list[str] | None = None, total: int = 0) -
     embed = embeds.info("\n".join(linhas), title="<:y_festa:1585488798400122950> Sorteio" if ganhadores is None else "<:y_festa:1585488798400122950> Sorteio encerrado")
     if o.get("imagem"):
         embed.set_image(url=o["imagem"])
+    elif ganhadores is None:
+        embed.set_image(url=embeds.banner("sorteio"))
     return embed
 
 

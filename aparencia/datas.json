@@ -1,0 +1,18 @@
+{
+  "testar": "",
+  "datas": {
+    "ano_novo": {"de": "12-28", "ate": "01-03"},
+    "dia_dos_namorados": {"de": "02-13", "ate": "02-14"},
+    "carnaval": {"pascoa": [-52, -46]},
+    "dia_da_mulher": {"de": "03-08", "ate": "03-08"},
+    "sao_patricio": {"de": "03-17", "ate": "03-17"},
+    "pascoa": {"pascoa": [-7, 1]},
+    "dia_da_mentira": {"de": "04-01", "ate": "04-01"},
+    "dia_da_terra": {"de": "04-22", "ate": "04-22"},
+    "dia_do_trabalho": {"de": "05-01", "ate": "05-01"},
+    "festa_junina": {"de": "06-13", "ate": "06-29"},
+    "dia_do_amigo": {"de": "07-30", "ate": "07-30"},
+    "halloween": {"de": "10-24", "ate": "10-31"},
+    "natal": {"de": "12-01", "ate": "12-27"}
+  }
+}

@@ -143,7 +143,7 @@ class InfoCog(commands.Cog):
             accessory=comp.thumb(
                 bot.user.display_avatar.url
                 if bot.user and bot.user.display_avatar
-                else "https://poin.yngs.dev/static/img/otters/positive.png"
+                else "https://poin.yngs.dev/static/img/otters/positive.png?v=2"
             ),
         ))
         c.add_item(comp.row(
@@ -249,7 +249,7 @@ class InfoCog(commands.Cog):
             f"## 🏰 Servidor: {g.name}\n*{g.description or 'Sem descrição definida'}*",
             accessory=comp.thumb(
                 g.icon.url if g.icon
-                else "https://poin.yngs.dev/static/img/otters/positive.png"
+                else "https://poin.yngs.dev/static/img/otters/positive.png?v=2"
             ),
         ))
         c.add_item(comp.separator())

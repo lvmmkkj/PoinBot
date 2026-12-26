@@ -14,7 +14,7 @@ from utils.rate_limiter import rate_limiter
 logger = logging.getLogger(__name__)
 
 SUPPORT_URL = "https://discord.gg/snGDwy79Rs"
-OTTER_EMOJI_URL = "https://poin.yngs.dev/static/img/otters/positive.png"
+OTTER_EMOJI_URL = "https://poin.yngs.dev/static/img/otters/positive.png?v=2"
 
 CANAL_PRIORITARIO = (
     "geral", "general", "chat", "bate-papo", "main",

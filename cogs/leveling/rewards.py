@@ -10,6 +10,7 @@ from discord.ext import commands
 from shared.constants import xp_acumulado
 from utils import components as comp
 from utils.embeds import STAR, STREAK
+from utils.emojis_app import texto_original
 from utils.imagem_url import formato_valido
 from utils.rate_limiter import rate_limiter
 
@@ -238,7 +239,8 @@ def montar_anuncio(
 async def testar_anuncio(enviar, member: discord.Member, settings: dict) -> str | None:
     """Envia o anúncio de exemplo (nível 10) por `enviar`. Retorna o erro legível, ou None se deu certo."""
     try:
-        await enviar(**montar_anuncio(member, member.guild, 10, settings))
+        with texto_original():
+            await enviar(**montar_anuncio(member, member.guild, 10, settings))
     except discord.Forbidden:
         return "Não consegui te enviar a mensagem. Libere as DMs deste servidor e tente de novo."
     except discord.HTTPException as e:
@@ -248,7 +250,8 @@ async def testar_anuncio(enviar, member: discord.Member, settings: dict) -> str 
 
 async def _enviar_no_canal(canal, member: discord.Member, novo_nivel: int, kwargs: dict):
     """Se o Discord recusar o visual do servidor, manda o anúncio simples em vez de sumir com ele."""
-    msg = await rate_limiter.send(canal, **kwargs)
+    with texto_original():  # texto e emojis escolhidos pelo servidor
+        msg = await rate_limiter.send(canal, **kwargs)
     if msg is None:
         msg = await rate_limiter.send(
             canal, _format_template(DEFAULT_MSG, member, member.guild, novo_nivel),
@@ -277,7 +280,8 @@ async def processar_level_up(
         if announce_mode == "dm":
             try:
                 try:
-                    await member.send(**kwargs)
+                    with texto_original():
+                        await member.send(**kwargs)
                 except discord.Forbidden:
                     raise
                 except discord.HTTPException as e:

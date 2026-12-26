@@ -385,7 +385,7 @@ def create_flask_app(bot) -> Flask:
                     accessory=comp.thumb(
                         bot.user.display_avatar.url
                         if bot.user and bot.user.display_avatar
-                        else "https://poin.yngs.dev/static/img/otters/positive.png"
+                        else "https://poin.yngs.dev/static/img/otters/positive.png?v=2"
                     ),
                 ))
                 v = ui.LayoutView(timeout=None)

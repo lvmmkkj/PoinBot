@@ -83,6 +83,8 @@ class VitrineLoja:
 
         c = comp.container(accent=embeds.PRIMARY)
         guild = self.inter.guild
+        if not self.pagina:
+            c.add_item(comp.gallery(embeds.banner("loja")))
         c.add_item(comp.section(cabecalho, accessory=comp.thumb(
             guild.icon.url if guild.icon else self.inter.user.display_avatar.url)))
         c.add_item(comp.separator())

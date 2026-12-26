@@ -208,6 +208,7 @@ class LeaderboardCog(commands.Cog):
 
         # ─── Monta LayoutView ───
         c = comp.container(accent=0xF1C40F)
+        c.add_item(comp.gallery(embeds.banner("ranking")))
         c.add_item(comp.text(
             f"## <:y_trofeu:1585488801344528384> Ranking — {display_label}\n"
             f"Top 10 membros de **{interaction.guild.name}**."

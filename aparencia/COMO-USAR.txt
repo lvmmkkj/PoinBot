@@ -1,0 +1,19 @@
+ICONE E BANNER POR DATA
+
+1. Coloque a imagem na pasta da data, com o nome icone ou banner:
+     natal/icone.png      natal/banner.png
+   Formatos: png, jpg, webp ou gif. Icone quadrado (1024x1024). Banner 1360x480.
+2. Publique o bot. Ele confere as datas ao ligar e de hora em hora, e troca sozinho.
+3. Quando a data acaba, volta para as imagens da pasta padrao.
+
+- Data sem imagem e ignorada. Pode ter so o icone ou so o banner.
+- Se faltar imagem na pasta padrao, o bot guarda a que ja usa no Discord.
+- Se duas datas caem no mesmo dia, vale a que aparece primeiro em datas.json.
+
+DATAS (datas.json)
+- Dia fixo, em mes-dia:        "natal": {"de": "12-01", "ate": "12-27"}
+- Ligada a Pascoa, em dias:    "carnaval": {"pascoa": [-52, -46]}
+- Data nova: crie a pasta e some uma linha com o mesmo nome.
+- Para testar: "testar": "natal" e publique. Depois volte para "testar": "".
+
+estado.json e criado pelo bot; nao precisa mexer.

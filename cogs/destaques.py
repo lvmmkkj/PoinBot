@@ -7,6 +7,7 @@ import discord
 from discord.ext import commands
 
 from utils import embeds
+from utils.emojis_app import texto_original
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,8 @@ class Destaques(commands.Cog):
             "message_id": mid, "guild_id": str(msg.guild.id), "board_channel_id": str(mural.id),
         }).execute())
         try:
-            post = await mural.send(texto, embed=e, allowed_mentions=discord.AllowedMentions.none())
+            with texto_original():  # mensagem de membro vai como foi escrita
+                post = await mural.send(texto, embed=e, allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException:
             await self.db._run(lambda: self._tabela().delete().eq("message_id", mid).execute())
             raise

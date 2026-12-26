@@ -24,6 +24,21 @@ STAR = "<:y_parceiro:1585486266441662474>"
 GEM = "<:y_gema:1585488812648173610>"
 STREAK = "<:y_fogo:1585488804310032395>"
 
+# Poin com o símbolo de cada retorno (miniatura grande); ?v muda quando a arte muda
+_POIN = "https://poin.yngs.dev/static/img/otters/{}.png?v=2"
+_BANNER = "https://poin.yngs.dev/static/img/banners/{}.webp"
+
+
+def poin(pose: str) -> str:
+    """URL do Poin em uma pose (ver static/img/otters)."""
+    return _POIN.format(pose)
+
+
+def banner(nome: str) -> str:
+    """URL de um banner de comando (ver static/img/banners)."""
+    return _BANNER.format(nome)
+
+
 DEFAULT_FOOTER = "🦦 Poin • A lontra mais fofa do Discord"
 
 
@@ -54,15 +69,15 @@ def base(
 
 
 def success(description: str, *, title: str = f"{CORRECT} Sucesso!") -> discord.Embed:
-    return base(title, description, color=SUCCESS)
+    return base(title, description, color=SUCCESS).set_thumbnail(url=poin("positive"))
 
 
 def error(description: str, *, title: str = f"{INCORRECT} Ops... Algo deu errado") -> discord.Embed:
-    return base(title, description, color=ERROR)
+    return base(title, description, color=ERROR).set_thumbnail(url=poin("negative"))
 
 
 def warn(description: str, *, title: str = f"{WARNING} Atenção") -> discord.Embed:
-    return base(title, description, color=WARN)
+    return base(title, description, color=WARN).set_thumbnail(url=poin("warning"))
 
 
 def info(description: str, *, title: str = "") -> discord.Embed:
@@ -70,7 +85,7 @@ def info(description: str, *, title: str = "") -> discord.Embed:
 
 
 def premium(description: str, *, title: str = f"{GEM} Premium") -> discord.Embed:
-    return base(title, description, color=PREMIUM)
+    return base(title, description, color=PREMIUM).set_thumbnail(url=poin("premium"))
 
 
 # ============================================================
@@ -101,20 +116,20 @@ def modern(
 
 
 def modern_success(content: str, *, accessory=None, timeout: float | None = None) -> ui.LayoutView:
-    return modern(content, accent=SUCCESS, accessory=accessory, timeout=timeout)
+    return modern(content, accent=SUCCESS, accessory=accessory or ui.Thumbnail(poin("positive")), timeout=timeout)
 
 
 def modern_error(content: str, *, accessory=None, timeout: float | None = None) -> ui.LayoutView:
-    return modern(content, accent=ERROR, accessory=accessory, timeout=timeout)
+    return modern(content, accent=ERROR, accessory=accessory or ui.Thumbnail(poin("negative")), timeout=timeout)
 
 
 def modern_warn(content: str, *, accessory=None, timeout: float | None = None) -> ui.LayoutView:
-    return modern(content, accent=WARN, accessory=accessory, timeout=timeout)
+    return modern(content, accent=WARN, accessory=accessory or ui.Thumbnail(poin("warning")), timeout=timeout)
 
 
 __all__ = [
     "CLEAN", "SUCCESS", "ERROR", "WARN", "NEUTRAL", "PREMIUM", "HONEY", "PRIMARY",
-    "DEFAULT_FOOTER",
+    "DEFAULT_FOOTER", "poin", "banner",
     "base", "success", "error", "warn", "info", "premium",
     "modern", "modern_success", "modern_error", "modern_warn",
 ]

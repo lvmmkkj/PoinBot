@@ -6,12 +6,14 @@ import os
 import signal
 import threading
 import time
+from pathlib import Path
 
 import aiohttp
 import discord
 from discord.ext import commands, tasks
 
 from bot.organizar import organizar
+from utils import emojis_app
 from utils.artes import COMUNIDADE_ID
 from bot.errors import install as install_error_handler, report_error
 from shared.novidades import publicar_novidades
@@ -60,6 +62,7 @@ EXTENSIONS = [
     "cogs.fun",
     "cogs.discordforge",
     "cogs.artes",
+    "cogs.aparencia",
 ]
 
 
@@ -204,6 +207,10 @@ class LevelBot(commands.AutoShardedBot):
             await self.tree.sync(guild=discord.Object(id=COMUNIDADE_ID))
         except discord.HTTPException as e:
             logger.warning("⚠️ Sync do /arte na comunidade falhou: %s", e)
+
+        # Emojis próprios (assets/emojis) no lugar dos comuns; sobe os que faltam em segundo plano
+        self._task_emojis = asyncio.create_task(emojis_app.instalar(
+            self, Path(__file__).resolve().parent.parent / "assets" / "emojis"))
 
         # Posts novos da pasta novidades/ vão para a aba Novidades do site
         self._task_novidades = asyncio.create_task(publicar_novidades(self))

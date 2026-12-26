@@ -75,6 +75,7 @@ class Represa(commands.Cog):
             emb.add_field(name="🪵 Quem mais ajudou", inline=False, value="\n".join(
                 f"{m} <@{r['user_id']}> — `{_n(int(r['weekly_exp']))}` XP" for m, r in zip("🥇🥈🥉", linhas)
             ))
+        emb.set_image(url=embeds.banner("represa"))
         emb.set_footer(text="Todo XP de chat, jogos e missões vira tora. Se a meta não encher, a represa perde um andar.")
         await interaction.followup.send(embed=emb, allowed_mentions=discord.AllowedMentions.none())
 
