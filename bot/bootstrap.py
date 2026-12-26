@@ -63,6 +63,7 @@ EXTENSIONS = [
     "cogs.discordforge",
     "cogs.artes",
     "cogs.aparencia",
+    "cogs.retrospectiva",
 ]
 
 

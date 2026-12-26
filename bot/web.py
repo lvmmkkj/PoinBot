@@ -238,13 +238,6 @@ def _validar_form_perfil(form, guild_id: str, perfil_salvo: dict) -> tuple[dict,
 
 # Dicionário com os emojis customizados do Poin
 POIN_EMOJIS = {
-    "positive": "1566274397466009691",
-    "negative": "1566274395603738634",
-    "warning": "1566274393787731978",
-    "staff": "1566274391774601277",
-    "bug_hunter": "1566274388846706788",
-    "beta_user": "1566274386892427284",
-    "premium": "1566274385025704088",
     "homeicon": "1562655710813356052",
     "searchicon": "1562655698314330112",
     "devicon": "1562655706493227008",
@@ -259,11 +252,24 @@ POIN_EMOJIS = {
 }
 
 
+# Os que têm arte própria no site (nome no texto -> arquivo em img/icones)
+POIN_ARTES = {
+    "positive": "msg_sucesso", "negative": "msg_erro", "warning": "msg_aviso", "staff": "badge_mod",
+    "bug_hunter": "badge_bug", "beta_user": "badge_beta", "premium": "badge_premium",
+}
+
+
+def _img_arte(nome):
+    return f'<img class="discord-emoji" src="/static/img/icones/{POIN_ARTES[nome]}.webp" alt="{nome}">'
+
+
 def parse_emojis(text):
     def replace_discord_emoji(match):
         animated = match.group(1) == 'a'
         name = match.group(2)
         emoji_id = match.group(3)
+        if name in POIN_ARTES:
+            return _img_arte(name)
         ext = 'gif' if animated else 'png'
         return f'<img class="discord-emoji" src="https://cdn.discordapp.com/emojis/{emoji_id}.{ext}?size=48" alt="{name}">'
 
@@ -272,6 +278,8 @@ def parse_emojis(text):
     for shortcode, emoji_id in POIN_EMOJIS.items():
         img_tag = f'<img class="discord-emoji" src="https://cdn.discordapp.com/emojis/{emoji_id}.png?size=48" alt="{shortcode}">'
         text = text.replace(f":{shortcode}:", img_tag)
+    for nome in POIN_ARTES:
+        text = text.replace(f":{nome}:", _img_arte(nome))
 
     return text
 
@@ -345,6 +353,22 @@ def static_url(filename):
     except OSError:
         mtime = 0
     return url_for("web.static", filename=filename, v=mtime)
+
+
+# Badge do perfil -> arte (a mesma usada nos emojis do bot e no card)
+BADGE_ARTES = {"Staff": "badge_mod", "Bug": "badge_bug", "Beta": "badge_beta", "Premium": "badge_premium",
+               "Dev": "badge_dev", "Apoiador": "badge_apoiador"}
+
+
+@web_bp.app_template_global()
+def badge_img(nome):
+    arte = BADGE_ARTES.get((nome or "").strip())
+    return static_url(f"img/icones/{arte}.webp" if arte else "img/favicon.png")
+
+
+@web_bp.app_template_global()
+def badge_imgs():
+    return {nome: badge_img(nome) for nome in BADGE_ARTES}
 
 
 DISCORD_INVITE = "https://discord.gg/snGDwy79Rs"
@@ -585,7 +609,7 @@ def _security_headers(resp):
 @web_bp.app_context_processor
 def _inject_globals():
     bot = _get_bot()
-    bot_avatar = "/static/img/favicon.ico"
+    bot_avatar = "/static/img/favicon.png"
 
     if bot and getattr(bot, "user", None) and getattr(bot.user, "display_avatar", None):
         bot_avatar = bot.user.display_avatar.url
@@ -1022,6 +1046,9 @@ def _montar_ranking(bot) -> dict:
 
 
 _DISCLOUD_CACHE: dict = {"ts": 0.0, "apps": [], "erro": None}
+_discloud_trava = threading.Lock()
+# bots que aparecem em yngs.dev/status (id na Discloud -> nome); outros apps da conta ficam de fora
+BOTS_PUBLICOS = {"poinbot": "Poin", "1796946507127": "Red Study", "1797189108446": "Cas"}
 
 
 def _discloud_apps() -> list[dict]:
@@ -1032,6 +1059,17 @@ def _discloud_apps() -> list[dict]:
         return []
     if _time.time() - _DISCLOUD_CACHE["ts"] < 60:
         return _DISCLOUD_CACHE["apps"]
+    if not _discloud_trava.acquire(blocking=not _DISCLOUD_CACHE["ts"]):  # um só consulta; os outros usam o último
+        return _DISCLOUD_CACHE["apps"]
+    try:
+        if _time.time() - _DISCLOUD_CACHE["ts"] >= 60:
+            _consultar_discloud(token)
+    finally:
+        _discloud_trava.release()
+    return _DISCLOUD_CACHE["apps"]
+
+
+def _consultar_discloud(token: str) -> None:
     import json
     import urllib.request
 
@@ -1053,6 +1091,8 @@ def _discloud_apps() -> list[dict]:
             except (ValueError, ZeroDivisionError):
                 pass
             apps.append({
+                "id": str(a.get("id")),
+                "inicio": a.get("startedAt"),
                 "nome": nomes.get(a.get("id"), a.get("id")),
                 "online": str(a.get("container", "")).lower() == "online",
                 "cpu": a.get("cpu") or "—",
@@ -1066,7 +1106,28 @@ def _discloud_apps() -> list[dict]:
         logger.warning("[status] discloud: %s", e)
         _DISCLOUD_CACHE["erro"] = f"{type(e).__name__}: {e}"[:200]
         _DISCLOUD_CACHE["ts"] = _time.time() - 30  # tenta de novo em 30s
-    return _DISCLOUD_CACHE["apps"]
+
+
+@web_bp.route("/api/status")
+def api_status():
+    """Lido por yngs.dev/status. Só os bots de BOTS_PUBLICOS, sem o motivo de um erro interno."""
+    apps = {a["id"]: a for a in _discloud_apps()}
+    bots = []
+    for app_id, nome in BOTS_PUBLICOS.items():
+        a = apps.get(app_id)
+        bots.append({
+            "nome": nome,
+            "online": a["online"] if a else None,  # None = a Discloud não respondeu
+            "ram": a["ram"] if a else None,
+            "ram_pct": a["ram_pct"] if a else None,
+            "cpu": a["cpu"] if a else None,
+            "inicio": a["inicio"] if a else None,
+            "desde": a["desde"] if a else None,
+        })
+    resp = jsonify({"bots": bots, "desatualizado": bool(_DISCLOUD_CACHE.get("erro"))})
+    resp.headers["Access-Control-Allow-Origin"] = "https://yngs.dev"
+    resp.headers["Cache-Control"] = "public, max-age=30"
+    return resp
 
 
 @web_bp.route("/status")

@@ -75,6 +75,7 @@ COMANDOS = {
         ("perfil editar", "[Todos] Bio, insígnias, cor, fonte, fundo e moldura do card", "📝"),
         ("ranking", "[Todos] Ranking de XP do servidor (chat, voz, semanal, temporada)", "🏆"),
         ("conquistas", "[Todos] Suas conquistas (ou de alguém) e o progresso de cada uma", "🎖️"),
+        ("retrospectiva", "[Todos] Seu ano no servidor em uma imagem (dezembro e janeiro)", "🎆"),
         ("xp definir-nivel", "[Admin] Coloca um membro em um nível exato", "🎚️"),
         ("xp adicionar", "[Admin] Dá XP a um membro", "➕"),
         ("xp remover", "[Admin] Tira XP de um membro", "➖"),
@@ -332,6 +333,17 @@ DETALHES: dict[str, dict] = {
         "exemplos": [
             {"cmd": "/conquistas", "desc": "Vê as suas conquistas."},
             {"cmd": "/conquistas membro:@amigo", "desc": "Vê as conquistas de outra pessoa."},
+        ],
+    },
+    "retrospectiva": {
+        "resumo": "Mostra o seu ano neste servidor em uma imagem.",
+        "explicacao": "Reúne mensagens, XP, nível, conquistas, mini-games vencidos e a sua posição no ranking. Abre em 1º de dezembro e fica até 31 de janeiro; na virada do ano, os números são guardados e não mudam mais.",
+        "args": [
+            {"nome": "membro", "tipo": "Usuário", "obrigatorio": False, "desc": "De quem ver (padrão: você)"},
+        ],
+        "exemplos": [
+            {"cmd": "/retrospectiva", "desc": "Vê a sua retrospectiva."},
+            {"cmd": "/retrospectiva membro:@amigo", "desc": "Vê a de outra pessoa."},
         ],
     },
     "ranking": {

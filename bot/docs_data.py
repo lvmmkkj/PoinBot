@@ -246,6 +246,15 @@ Mostra as conquistas de um membro neste servidor: as desbloqueadas (✅) e o pro
 
 ---
 
+### /retrospectiva
+Seu ano neste servidor em uma imagem: mensagens, XP, nível, conquistas, mini-games vencidos e posição no ranking. Abre em 1º de dezembro e fica até 31 de janeiro.
+
+| Argumento | Tipo | Obrigatório | Descrição |
+| :--- | :--- | :---: | :--- |
+| `membro` | Usuário | ❌ | De quem ver (padrão: você) |
+
+---
+
 ### /prestigio
 No nível definido pelo servidor (`/config prestigio`), a pessoa volta ao nível 0 e ganha um emblema ⭐ permanente, que aparece no ranking. Moedas, conquistas, cargos e XP da temporada continuam.
 
@@ -346,7 +355,6 @@ A primeira tela mostra um resumo de toda a configuração. O botão **Resetar Co
         "content": """
 Comandos gerais para consultar informações e facilitar o dia a dia.
 
-> **Nota:** Todos os comandos de informação agora estão agrupados sob o comando `/info`.
 
 ### /botinfo
 Mostra servidores, ping, tempo no ar e os botões de convite, suporte e site.
@@ -390,7 +398,7 @@ Mande uma mensagem no privado do Poin para **enviar uma sugestão**, **reportar 
         "title": "Diversão",
         "icon": "🎉",
         "content": """
-Um extra para animar o chat. Só os mini-games (`/jogo`) dão XP; o resto não mexe em XP nem moedas.
+Um extra para animar o chat. Só os mini-games (`/quiz`, `/forca` e `/adivinhar`) dão XP; o resto não mexe em XP nem moedas.
 
 ### Memes
 - **/aura** `membro:` — A aura do dia, de -1.000 a +10.000.
@@ -424,7 +432,7 @@ O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proi
         "title": "Premium",
         "icon": "👑",
         "content": """
-O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você ajuda a manter o bot online e garante vantagens para a sua comunidade e para você.
+O Premium desbloqueia o potencial máximo do seu servidor. Ao comprar, você ajuda a manter o bot online e garante vantagens para a sua comunidade e para você.
 
 ### Vantagens Exclusivas
 
@@ -432,13 +440,15 @@ O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você aju
 | :--- | :---: | :---: |
 | Sistema de XP por texto | ✅ | ✅ |
 | Cargos por Nível | ✅ | ✅ |
+| Loja com até 25 itens e promoções | ✅ | ✅ |
+| **Loja avançada, até 200 itens** (Servidor) | ❌ | ✅ |
 | **XP por Voz** (Servidor) | ❌ | ✅ |
 | **Multiplicadores** (Servidor) | ❌ | ✅ |
 | **Ranking de Voz** (Servidor) | ❌ | ✅ |
 | **Personalização de Perfil** (Comprador) | ❌ | ✅ |
 | **Perfil Público / Bio-link** (Comprador) | ❌ | ✅ |
 
-> **⚠️ Importante:** Os recursos de *XP por Voz, Multiplicadores e Ranking* são aplicados para **todos os membros do servidor**. Já os recursos de *Personalização de Perfil e Perfil Público* são exclusivos para o **comprador do Premium**.
+> **⚠️ Importante:** Os recursos de *XP por Voz, Multiplicadores, Ranking e Loja avançada* são aplicados para **todos os membros do servidor**. Já os recursos de *Personalização de Perfil e Perfil Público* são exclusivos para o **comprador do Premium**: o card vale no servidor comprado, e a página pública vale para a conta. Se o Premium não tiver comprador registrado, o dono do servidor personaliza o card.
 
 ### Comandos Premium
 
@@ -451,6 +461,15 @@ O Premium desbloqueia o potencial máximo do seu servidor. Ao assinar, você aju
 - `/config boost cargo` `cargo:` `valor:` — Membros com o cargo específico ganham mais XP.
 - `/config boost canal` `canal:` `valor:` — Mensagens em um canal específico valem mais XP.
 - Para remover, use o mesmo comando com `valor:0`.
+
+### Loja avançada (Para todos os membros)
+
+Configurada na página **Economia & Loja** do painel:
+
+- Até **200 itens** (no grátis, 25).
+- **Categorias** para organizar a loja.
+- **Requisitos de compra**: ter um cargo ou outro item.
+- Itens que, ao usar, dão **XP**, um **cargo** ou uma quantia **aleatória de moedas**.
 
 ### Sistema de Voz (Para todos os membros)
 

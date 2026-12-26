@@ -1,0 +1,13 @@
+titulo: 🎆 Retrospectiva 2026: seu ano no servidor
+---
+Olá a todos!
+
+O ano está acabando, e o Poin preparou **uma imagem com o seu 2026**.
+
+### 🎆 /retrospectiva
+- Mostra suas mensagens, XP, nível, conquistas e mini-games vencidos no servidor.
+- Traz sua posição no ranking e um título conforme o seu ano.
+- Use `/retrospectiva membro:@amigo` para ver a de outra pessoa.
+- Fica disponível até 31 de janeiro. Na virada do ano, os números de 2026 são guardados e não mudam mais.
+
+Até a próxima atualização! 🦦🤎
