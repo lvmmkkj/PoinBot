@@ -57,7 +57,7 @@ class UtilitiesCog(commands.Cog):
             emb.set_thumbnail(url=interaction.user.display_avatar.url)
 
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not await entregar_equipe(self.bot, emb, "ERROR_WEBHOOK_URL"):
+        if not await entregar_equipe(self.bot, emb, "ERROR_WEBHOOK_URL", tipo="bug"):
             return await interaction.followup.send(
                 embed=embeds.error(f"Não consegui entregar agora. Reporte no servidor de suporte: {DISCORD_INVITE}"),
                 ephemeral=True,

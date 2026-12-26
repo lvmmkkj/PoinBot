@@ -2,8 +2,8 @@
 """Assistente do Poin na DM: sugestões, bugs e links úteis.
 
 Não é uma IA de verdade: reconhece palavras-chave e responde com um menu.
-Sugestões e bugs da DM vão para DM_WEBHOOK_URL. Se a webhook falhar, tenta o
-canal (SUGGESTION_CHANNEL_ID ou BUG_LOG_CHANNEL_ID) e depois a DM do dono.
+Sugestões vão para SUGGESTION_CHANNEL_ID e bugs para BUG_LOG_CHANNEL_ID. Se o
+canal falhar, tenta a webhook e depois a DM do dono.
 """
 from __future__ import annotations
 
@@ -77,19 +77,18 @@ def detectar_intencao(texto: str) -> str | None:
     return None
 
 
-def _canal_destino() -> int:
-    for nome in ("SUGGESTION_CHANNEL_ID", "BUG_LOG_CHANNEL_ID"):
+def _canal_destino(tipo: str = "sugestao") -> int:
+    nomes = ("BUG_LOG_CHANNEL_ID",) if tipo == "bug" else ("SUGGESTION_CHANNEL_ID", "BUG_LOG_CHANNEL_ID")
+    for nome in nomes:
         raw = (os.getenv(nome) or "").strip()
         if raw.isdigit() and int(raw):
             return int(raw)
     return 0
 
 
-async def entregar_equipe(bot, embed: discord.Embed, webhook: str = "DM_WEBHOOK_URL") -> bool:
-    """Manda para a webhook; se não der, para o canal da equipe ou a DM do dono."""
-    if await enviar_webhook(webhook, embed=embed):
-        return True
-    canal_id = _canal_destino()
+async def entregar_equipe(bot, embed: discord.Embed, webhook: str = "DM_WEBHOOK_URL", tipo: str = "sugestao") -> bool:
+    """Manda para o canal do tipo (sugestao/bug); se não der, webhook ou DM do dono."""
+    canal_id = _canal_destino(tipo)
     if canal_id:
         try:
             canal = bot.get_channel(canal_id) or await bot.fetch_channel(canal_id)
@@ -97,6 +96,8 @@ async def entregar_equipe(bot, embed: discord.Embed, webhook: str = "DM_WEBHOOK_
                 return True
         except Exception as e:
             logger.warning("[entrega] canal %s indisponível: %s", canal_id, e)
+    if await enviar_webhook(webhook, embed=embed):
+        return True
     if bot.owner_id:
         try:
             dono = bot.get_user(bot.owner_id) or await bot.fetch_user(bot.owner_id)
@@ -135,7 +136,7 @@ class EnvioModal(ui.Modal):
         emb.add_field(name="Autor", value=f"{interaction.user.mention}\n`{interaction.user.id}`")
         emb.set_thumbnail(url=interaction.user.display_avatar.url)
 
-        enviado = await entregar_equipe(interaction.client, emb)
+        enviado = await entregar_equipe(interaction.client, emb, tipo=self.tipo)
 
         if not enviado:
             _envio_cd.invalidate(chave)

@@ -113,6 +113,8 @@ class ChannelRateLimiter:
                     await asyncio.sleep(retry_after)
                     self._mark_sent(channel.id)
 
+                    if file is not None:  # o anexo já foi lido na primeira tentativa
+                        file.reset()
                     try:
                         return await self._run_send(
                             channel, content,

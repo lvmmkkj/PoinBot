@@ -153,7 +153,7 @@ def _validar_assinatura_mp() -> bool:
         hashlib.sha256,
     ).hexdigest()
 
-    ok = hmac.compare_digest(esperado, v1)
+    ok = hmac.compare_digest(esperado.encode(), v1.encode())
     if not ok:
         logger.warning("[MP WEBHOOK] Assinatura não bate.")
     return ok
@@ -303,7 +303,7 @@ def create_flask_app(bot) -> Flask:
 
         expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
 
-        if not hmac.compare_digest(signature, expected):
+        if not hmac.compare_digest(signature.encode(), expected.encode()):
             logger.warning("[FORGE WEBHOOK] Assinatura inválida — rejeitado.")
             return "invalid signature", 401
 
@@ -311,15 +311,24 @@ def create_flask_app(bot) -> Flask:
             event = json.loads(raw_body)
         except Exception:
             return "invalid payload", 400
+        if not isinstance(event, dict) or not isinstance(event.get("data") or {}, dict):
+            return "invalid payload", 400
+
+        data = event.get("data") or {}
+        if event.get("test") or data.get("test"):  # botão de teste do painel: não premia
+            logger.info("[FORGE WEBHOOK] Teste recebido com sucesso.")
+            return "", 204
 
         if event.get("type") == "vote.created":
-            data = event.get("data") or {}
-            voter_id = str((data.get("user") or {}).get("id") or "")
+            voter_id = str(data.get("voter_id") or "")
+            if not voter_id.isdigit():
+                logger.warning("[FORGE WEBHOOK] Voto sem voter_id válido.")
+                return "invalid payload", 400
             evento_id = str(event.get("id") or data.get("id") or "")
             loop = _get_bot_loop(bot)
             if loop is None:  # sem marcar como visto, o reenvio ainda vale
                 return "bot unavailable", 503
-            if voter_id.isdigit() and _voto_novo(f"forge:{evento_id or voter_id + ':' + str(int(time.time() // 3600))}"):
+            if _voto_novo(f"forge:{evento_id or voter_id + ':' + str(int(time.time() // 3600))}"):
                 logger.info("[FORGE WEBHOOK] Voto recebido de %s", voter_id)
                 asyncio.run_coroutine_threadsafe(
                     _processar_recompensa_voto(voter_id, "DiscordForge"), loop

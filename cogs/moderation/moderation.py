@@ -155,7 +155,7 @@ class ModeracaoCog(commands.Cog):
         if membro.id == guild.owner_id:
             return f"Não é possível {acao} o dono do servidor."
         if autor.id != guild.owner_id and membro.top_role >= autor.top_role:
-            return "Você não pode punir alguém com cargo **maior ou igual** ao seu."
+            return f"Você não pode {acao} alguém com cargo **maior ou igual** ao seu."
         if bot_age and membro.top_role >= guild.me.top_role:
             return (
                 f"Não consigo {acao} este membro: o cargo dele está **acima ou no mesmo "
@@ -359,6 +359,9 @@ class ModeracaoCog(commands.Cog):
         motivo: Motivo = "Não especificado",
     ):
         assert interaction.guild is not None
+        # O bot age com o cargo dele: sem isto, um cargo baixo tira o castigo de um superior
+        if erro := self._checar_alvo(interaction, membro, "desilenciar"):
+            return await interaction.response.send_message(embed=embeds.error(erro), ephemeral=True)
         if not membro.is_timed_out():
             return await interaction.response.send_message(
                 embed=embeds.error(f"{membro.mention} não está silenciado(a)."), ephemeral=True,
@@ -434,6 +437,8 @@ class ModeracaoCog(commands.Cog):
         assert interaction.guild is not None
         gid = str(interaction.guild.id)
 
+        await interaction.response.defer(ephemeral=True)
+
         # SEGURANÇA: filtra pelo servidor — sem isso, um moderador de qualquer
         # servidor poderia apagar infrações de outros servidores pelo ID.
         res = await self.db._run(
@@ -441,7 +446,7 @@ class ModeracaoCog(commands.Cog):
             .delete().eq("id", id_infracao).eq("guild_id", gid).execute()
         )
         if not res.data:
-            return await interaction.response.send_message(
+            return await interaction.followup.send(
                 embed=embeds.error(f"Infração `#{id_infracao}` não encontrada neste servidor."),
                 ephemeral=True,
             )
@@ -455,7 +460,7 @@ class ModeracaoCog(commands.Cog):
         ))
         view = ui.LayoutView()
         view.add_item(c)
-        await interaction.response.send_message(view=view, ephemeral=True)
+        await interaction.followup.send(view=view, ephemeral=True)
 
     @app_commands.command(name="advertencias", description="[Todos] Mostra o histórico de advertências.")
     @app_commands.guild_only()

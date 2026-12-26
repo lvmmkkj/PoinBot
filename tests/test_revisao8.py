@@ -27,12 +27,32 @@ def forge():
         return print("forge: pulado,", e)
     os.environ.update(FLASK_SECRET_KEY="x" * 40, FORGE_WEBHOOK_SECRET="s")
     bot = MagicMock(_loop=None, loop=None)
-    corpo = b'{"type":"vote.created","id":"1","data":{"user":{"id":"2"}}}'
-    assinatura = "sha256=" + hmac.new(b"s", corpo, hashlib.sha256).hexdigest()
     cliente = create_flask_app(bot).test_client()
+
+    def enviar(corpo, assinatura=None):
+        assinatura = assinatura or "sha256=" + hmac.new(b"s", corpo, hashlib.sha256).hexdigest()
+        return cliente.post("/forge/webhook", data=corpo, headers={"X-Forge-Signature": assinatura}).status_code
+
+    # Formato real do Webhooks v2: data.voter_id
+    voto = b'{"type":"vote.created","id":"evt_1","data":{"voter_id":"2","streak":1}}'
     for _ in range(2):
-        r = cliente.post("/forge/webhook", data=corpo, headers={"X-Forge-Signature": assinatura})
-        assert r.status_code == 503, r.status_code
+        assert enviar(voto) == 503
+    assert enviar(voto, "sha256=errada") == 401
+    assert enviar(voto, "sha256=\xe9") == 401
+    assert enviar(b'[]') == 400
+    assert enviar(b'{"type":"vote.created","id":"evt_2","data":{}}') == 400
+    assert enviar(b'{"type":"vote.created","id":"evt_3","test":true,"data":{"voter_id":"2"}}') == 204
+
+    # Com o bot no ar: premia o voter_id uma vez, mesmo com reenvio
+    from unittest.mock import patch
+    bot._loop = MagicMock()
+    bot._loop.is_closed.return_value = False
+    with patch("bot.internal_api.asyncio.run_coroutine_threadsafe") as agenda:
+        assert enviar(voto) == 204 and enviar(voto) == 204
+    assert agenda.call_count == 1
+    coro = agenda.call_args.args[0]
+    assert coro.cr_frame.f_locals["user_id"] == "2"
+    coro.close()
 
 
 asyncio.run(motivos())
