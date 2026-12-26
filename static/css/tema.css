@@ -38,7 +38,7 @@ body {
 }
 
 /* Navegação de vidro */
-.nav { background: rgba(14, 10, 8, .95) !important; border-bottom: 1px solid var(--line); }
+.nav { background: rgb(14, 10, 8) !important; border-bottom: 1px solid var(--line); }
 .nav-links a.active-nav { background: var(--primary-soft); }
 .nav-more-menu, .user-dropdown-menu { background: var(--card) !important; border: 1px solid var(--border) !important; box-shadow: var(--shadow); }
 

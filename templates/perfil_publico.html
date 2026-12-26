@@ -220,10 +220,9 @@
     {% set badges_str = perfil.get('selected_badges') %}
     {% if badges_str %}
       {% set badges_list = badges_str.split(',') %}
-      {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
       <div class="badges-container">
         {% for badge in badges_list %}
-          <img src="{{ badge_images.get(badge.strip(), '/static/img/favicon.ico') }}" alt="{{ badge }}" title="{{ badge }}">
+          <img src="{{ badge_img(badge.strip()) }}" alt="{{ badge }}" title="{{ badge }}">
         {% endfor %}
       </div>
     {% endif %}

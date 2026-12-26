@@ -129,12 +129,11 @@
             {% if not available_badges %}
               <p style="color: var(--muted); font-size: 0.85rem; text-align: center;">Você ainda não possui nenhuma badge.</p>
             {% else %}
-              {% set badge_images = {'Staff': '/static/img/otters/staff.png', 'Bug': '/static/img/otters/bug_hunter.png', 'Beta': '/static/img/otters/beta_user.png', 'Premium': '/static/img/otters/premium.png', 'Dev': '/static/img/otters/dev.png', 'Apoiador': '/static/img/otters/star.png'} %}
               {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do Poin.', 'Dev': 'Desenvolvedor do Poin.', 'Apoiador': 'Vota no bot diariamente.'} %}
               {% for badge in available_badges %}
                 <label class="badge-row">
                   <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" aria-describedby="err-badges" {% if badge in selected_badges %}checked{% endif %}>
-                  <img src="{{ badge_images.get(badge, '/static/img/favicon.ico') }}" alt="{{ badge }}" style="width: 32px; height: 32px; object-fit: contain;">
+                  <img src="{{ badge_img(badge) }}" alt="{{ badge }}" style="width: 32px; height: 32px; object-fit: contain;">
                   <div>
                     <div style="font-weight: 700; color: var(--text); font-size: 0.9rem;">{{ badge }}</div>
                     <div style="font-size: 0.75rem; color: var(--muted);">{{ badge_descs.get(badge, '') }}</div>

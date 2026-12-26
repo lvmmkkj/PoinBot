@@ -24,6 +24,7 @@ from bot.web import (
     web_bp,
 )
 
+from shared.supabase_client import pode_personalizar
 from utils.artes import bloqueio, packs_publicados
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ def meu_perfil():
         pass
 
     can_edit_profile = False
+    motivo = "sem_premium"  # por que a edição está fechada
 
     if guild_id != "global":
         try:
@@ -73,10 +75,13 @@ def meu_perfil():
                     info["status"] = is_guild_premium
                     premium_info = info
 
-                    if is_guild_premium and str(info.get("user_id")) == str(user_id):
+                    if pode_personalizar(info, user_id, guild_obj.owner_id):
                         can_edit_profile = True
+                    elif is_guild_premium:
+                        motivo = "outro_comprador"
         except Exception as e:
             logger.exception("[meu-perfil] Erro ao buscar guild: %s", e)
+            motivo = "falha"
     else:
         can_edit_profile = is_user_premium
         is_guild_premium = True
@@ -86,6 +91,7 @@ def meu_perfil():
             flash("Seu perfil está bloqueado para edição por uso indevido.", "error")
             return redirect(url_for("web.meu_perfil", guild_id=guild_id))
         can_edit_profile = False
+        motivo = "bloqueado"
         flash("Seu perfil está bloqueado para edição por uso indevido.", "error")
 
     erros: dict[str, str] = {}
@@ -246,6 +252,7 @@ def meu_perfil():
         premium_info=premium_info,
         is_guild_premium=is_guild_premium,
         can_edit_profile=can_edit_profile,
+        motivo=motivo,
         is_user_premium=is_user_premium,
         available_badges=available_badges,
         selected_badges=selected_badges,

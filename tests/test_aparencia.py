@@ -21,6 +21,7 @@ def test_datas():
     assert vale("ano_novo", 2026, 12, 31) and vale("ano_novo", 2027, 1, 1) and not vale("ano_novo", 2027, 1, 4)
     assert vale("carnaval", 2027, 2, 9) and not vale("carnaval", 2027, 2, 11)
     assert vale("pascoa", 2027, 3, 28)
+    assert ap.data_ativa({}, "icone", date(2027, 1, 1)) is None  # sem "datas" não derruba a troca
 
 
 def test_troca_e_volta():

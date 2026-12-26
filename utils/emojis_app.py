@@ -79,7 +79,7 @@ ANTIGOS = {
     "y_poin": "poin_feliz", "y_suporte": "conq_conversa", "y_yin_client": "conq_jogador", "y_presente": "msg_presente",
     "y_trofeu": "trofeu_ouro", "y_fogo": "conq_sequencia", "y_moeda": "conq_moedas", "y_gema": "conq_gemas",
     "y_espadas": "conq_batalha", "y_red_study": "rs_guerreiro", "staff": "badge_mod", "bug_hunter": "badge_bug",
-    "beta_user": "badge_beta", "premium": "badge_premium",
+    "beta_user": "badge_beta", "premium": "badge_premium", "badge_dev": "badge_dev",
 }
 
 _CUSTOM = r"<a?:(?P<nome>\w+):\d+>"

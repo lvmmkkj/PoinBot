@@ -247,6 +247,11 @@ class OwnerSlash(commands.Cog):
 
         try:
             dados_premium = {"status": True, "duration": tempo, "expires_at": expira}
+            if not user_id:  # sem comprador ninguém personaliza o card: vale o dono do servidor
+                atual = await self.db.get_premium_info(guild_id) or {}
+                guild = self.bot.get_guild(int(guild_id))
+                if not atual.get("user_id") and guild:
+                    user_id = str(guild.owner_id)
             if user_id:
                 dados_premium["user_id"] = user_id
 

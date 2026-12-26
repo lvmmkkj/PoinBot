@@ -110,9 +110,18 @@ def _get_bot_loop(bot):
 async def revogar_premium(db, payment_id: str) -> None:
     """Estorno ou chargeback: tira só o Premium que este pagamento ativou."""
     res = await db._run(lambda: db.supabase.table("bot_premium")
-                        .select("guild_id").eq("payment_id", payment_id).execute())
+                        .select("guild_id, user_id").eq("payment_id", payment_id).execute())
     for linha in res.data or []:
         await db.remove_premium(linha["guild_id"])
+        dono = linha.get("user_id")
+        if not dono:
+            continue
+        # sem outro servidor Premium, o perfil global também deixa de valer
+        outros = await db._run(lambda d=dono: db.supabase.table("bot_premium")
+                               .select("guild_id").eq("user_id", str(d)).limit(1).execute())
+        if not outros.data:
+            await db._run(lambda d=dono: db.supabase.table("user_badges").delete()
+                          .eq("user_id", str(d)).eq("badge_name", "Premium").execute())
         logger.warning("[MP WEBHOOK] Premium revogado: guild %s (pagamento %s)", linha["guild_id"], payment_id)
 
 

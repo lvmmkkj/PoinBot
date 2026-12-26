@@ -13,8 +13,4 @@ O Poin ganhou **um visual novo, dos emojis ao ícone**.
 ### 🎉 Ícone que muda com a data
 O ícone e o banner do Poin agora acompanham datas como Natal, Ano Novo, Carnaval, Páscoa, Festa Junina e Halloween.
 
-- **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
-- **Adicionar o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
-- **</> Comunidade yngs.dev (suporte):** [discord.gg/snGDwy79Rs](https://discord.gg/snGDwy79Rs)
-
 Até a próxima atualização! 🦦🤎

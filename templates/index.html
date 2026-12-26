@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set otter_emoji = "wave" %}
+{% set otter_emoji = "poin" %}
 {% block title %}Poin — Bot de Níveis, Economia e Moderação para Discord{% endblock %}
 {% block content %}
 {% set painel_url = '/meus-servidores' if session.get('discord_user') else '/auth/discord' %}
@@ -36,7 +36,7 @@
             </div>
           </div>
           <div class="dc-msg">
-            <img class="dc-avatar" src="{{ static_url('img/otters/wave.png') }}" alt="">
+            <img class="dc-avatar" src="{{ static_url('img/favicon.png') }}" alt="">
             <div class="dc-content">
               <div class="dc-meta"><strong class="dc-bot">Poin</strong> <span class="dc-tag">APP</span> <span>hoje às 14:02</span></div>
               <div class="dc-card">
@@ -243,7 +243,8 @@
         <h2 class="h-section">Mais XP, mais controle, pagando uma vez só</h2>
         <ul class="feat-list">
           <li><i data-lucide="check-circle-2"></i> XP por tempo em call</li>
-          <li><i data-lucide="check-circle-2"></i> Multiplicadores por cargo e canal</li>
+          <li><i data-lucide="check-circle-2"></i> Multiplicador global, por cargo e por canal</li>
+          <li><i data-lucide="check-circle-2"></i> Loja avançada, com até 200 itens</li>
           <li><i data-lucide="check-circle-2"></i> Perfil público e card personalizado</li>
           <li><i data-lucide="check-circle-2"></i> Suporte prioritário</li>
         </ul>

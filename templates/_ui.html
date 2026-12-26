@@ -1,5 +1,5 @@
 {# Componentes reutilizáveis do site público #}
-{% macro page_hero(icon, kicker, title, lead, otter='wave') -%}
+{% macro page_hero(icon, kicker, title, lead, otter='poin') -%}
 <section class="phero">
   <div class="wrap">
     <div>
@@ -8,7 +8,7 @@
       {% if lead %}<p>{{ lead }}</p>{% endif %}
       {% if caller %}<div class="phero-actions">{{ caller() }}</div>{% endif %}
     </div>
-    <img class="phero-otter" src="/static/img/otters/{{ otter }}.png" alt="" width="150" height="150" aria-hidden="true">
+    <img class="phero-otter" src="{{ static_url('img/otters/' ~ otter ~ '.png') }}" alt="" width="150" height="150" aria-hidden="true">
   </div>
 </section>
 {%- endmacro %}

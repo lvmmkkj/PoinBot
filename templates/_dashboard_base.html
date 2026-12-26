@@ -23,7 +23,7 @@
                 ('premium', 'premium', 'Premium', 'gem')]),
 ] %}
 {% set _paginas = {
-  'overview':   ('wave',     'Tudo o que está rolando no seu servidor.'),
+  'overview':   ('poin',     'Tudo o que está rolando no seu servidor.'),
   'levels':     ('star',     'Quanto XP cada um ganha e o que acontece ao subir de nível.'),
   'economy':    ('heart',    'Moedas, recompensas e os itens da sua loja.'),
   'moderation': ('salute',   'Cargo da staff e as punições mais recentes.'),
@@ -33,7 +33,7 @@
   'settings':   ('thinking', 'Canais de logs e lista negra de XP.'),
   'premium':    ('premium',  'Multiplicadores, XP por voz e mais.'),
 } %}
-{% set _otter, _desc = _paginas.get(active_page, ('wave', '')) %}
+{% set _otter, _desc = _paginas.get(active_page, ('poin', '')) %}
 {% set _premium = premium_info and premium_info.get('status') %}
 
 <div class="dx">
@@ -111,7 +111,7 @@
      data-docs="/docs" data-support="{{ discord_invite }}">
   <section class="lontra-chat" id="lontraChat" role="dialog" aria-label="Ajudante lontrinha" hidden>
     <header>
-      <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="40" height="40">
+      <img src="{{ static_url('img/otters/poin.png') }}" alt="" width="40" height="40">
       <div><strong>Lontrinha ajudante</strong><small>Respostas rápidas do painel</small></div>
       <button type="button" id="lontraFechar" aria-label="Fechar ajuda">✕</button>
     </header>
@@ -124,7 +124,7 @@
   </section>
   <span class="lontra-balao" id="lontraBalao" hidden>Precisa de ajuda?</span>
   <button type="button" class="lontra-botao" id="lontraBotao" aria-label="Abrir ajuda da lontrinha" aria-expanded="false" aria-controls="lontraChat">
-    <img src="{{ static_url('img/otters/wave.png') }}" alt="" width="52" height="52">
+    <img src="{{ static_url('img/otters/poin.png') }}" alt="" width="52" height="52">
   </button>
 </div>
 {% endblock %}

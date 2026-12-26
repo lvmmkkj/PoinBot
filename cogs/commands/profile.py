@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 
 from shared.cache import emoji_image_cache, rank_card_cache
 from shared.constants import xp_no_nivel
+from shared.supabase_client import pode_personalizar
 from utils import embeds, components as comp
 from utils.imagem_url import checar_imagem_url, host_publico
 from utils.artes import bloqueio
@@ -77,12 +78,16 @@ _DECO_NAMES = {
     "skill_issue_deco": "Skill Issue",
 }
 
+# arte de cada badge no card (assets/emojis)
+_BADGE_ARTES = {"Staff": "badge_mod", "Bug": "badge_bug", "Beta": "badge_beta", "Premium": "badge_premium",
+                "Dev": "badge_dev", "Apoiador": "badge_apoiador"}
+
 _BADGE_EMOJIS = {
     "Staff": "<:staff:1566274391774601277>",
     "Bug": "<:bug_hunter:1566274388846706788>",
     "Beta": "<:beta_user:1566274386892427284>",
     "Premium": "<:premium:1566274385025704088>",
-    "Dev": "<:y_yngs_dev:1585486283403436053>",
+    "Dev": "<:badge_dev:1585486283403436053>",
     "Apoiador": "<:y_apoiador:1585486245927059456>",
 }
 
@@ -516,9 +521,8 @@ class ProfileCog(commands.Cog):
     async def _is_premium_buyer(self, guild_id, user_id) -> bool:
         """Verifica se o usuário é o comprador do Premium no servidor."""
         info = await self.db.get_premium_info(str(guild_id))
-        if not info or not info.get("status"):
-            return False
-        return str(info.get("user_id")) == str(user_id)
+        guild = self.bot.get_guild(int(guild_id))
+        return pode_personalizar(info, user_id, guild.owner_id if guild else None)
 
     async def _posicoes(self, gid: str, exp: int, weekly: int) -> tuple[int, int]:
         """Posição no ranking geral e semanal: 1 + quantos têm mais XP."""
@@ -776,6 +780,10 @@ class ProfileCog(commands.Cog):
 
             # Emojis (badges)
             for b in badges[:3]:
+                arte = _PROJECT_ROOT / "assets" / "emojis" / f"{_BADGE_ARTES.get(b.strip(), '')}.png"
+                if arte.is_file():
+                    emoji_imgs[b] = io.BytesIO(arte.read_bytes())
+                    continue
                 emoji_str = self.badge_emojis.get(b, "")
                 emoji_imgs[b] = await self._baixar_emoji(session, emoji_str)
 

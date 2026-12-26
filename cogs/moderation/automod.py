@@ -55,6 +55,12 @@ def _host_permitido(host: str, whitelist: list[str]) -> bool:
     return False
 
 
+def _convite_permitido(convite: str, whitelist: list[str]) -> bool:
+    """Compara o código exato: "abc" na lista não libera "discord.gg/abc-golpe"."""
+    codigo = convite.split("/")[-1]
+    return any(w.rstrip("/").split("/")[-1] == codigo for w in whitelist)
+
+
 def _compiled(pattern: str) -> regex.Pattern | None:
     """Compila e cacheia regex. Retorna None se inválida."""
     if not pattern or len(pattern) > _MAX_REGEX_LEN:
@@ -393,7 +399,7 @@ class AutoMod(commands.Cog):
 
             elif mod_id == "invite":
                 convites = [c.lower() for c in _INVITE_RE.findall(content)]
-                if convites and not all(any(w in c for w in whitelist) for c in convites):
+                if not all(_convite_permitido(c, whitelist) for c in convites):
                     reason = "Convite do Discord não permitido"
 
             elif mod_id == "caps" and len(content) >= 10:

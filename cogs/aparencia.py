@@ -45,7 +45,7 @@ def data_ativa(cfg: dict, tipo: str, hoje: date) -> str | None:
     """Primeira data do arquivo que vale hoje e tem a imagem; "testar" passa na frente."""
     if cfg.get("testar"):
         return cfg["testar"] if imagem(cfg["testar"], tipo) else None
-    for nome, regra in cfg["datas"].items():
+    for nome, regra in cfg.get("datas", {}).items():
         try:
             if vale_hoje(regra, hoje) and imagem(nome, tipo):
                 return nome

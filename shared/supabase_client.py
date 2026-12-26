@@ -69,6 +69,13 @@ def premium_ativo(info: dict | None) -> bool:
     return (exp if exp.tzinfo else exp.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc)
 
 
+def pode_personalizar(info: dict | None, user_id, dono_servidor_id) -> bool:
+    """Card do servidor: só o comprador do premium. Sem comprador registrado, vale o dono do servidor."""
+    if not premium_ativo(info):
+        return False
+    return str(user_id) == str(info.get("user_id") or dono_servidor_id)
+
+
 def vitalicio(estado: dict | None) -> bool:
     """Recebe o retorno de get_premium_status. Premium temporário não impede a compra."""
     return bool(estado and estado["status"]) and not (estado.get("info") or {}).get("expires_at")
@@ -283,7 +290,17 @@ class Database:
                 .upsert(payload, on_conflict="guild_id").execute()
         result = await self._run(_q)
         _invalidate_guild(gid)
+        if payload.get("status") and payload.get("user_id"):
+            await self.dar_badge_premium(payload["user_id"])
         return result
+
+    async def dar_badge_premium(self, user_id: str) -> None:
+        """A badge é o que libera o perfil global do comprador. Falhar aqui não desfaz a ativação."""
+        try:
+            await self._run(lambda: self.supabase.table("user_badges").upsert(
+                {"user_id": str(user_id), "badge_name": "Premium"}, on_conflict="user_id,badge_name").execute())
+        except Exception as e:
+            logger.exception("[supabase] badge Premium de %s: %s", user_id, e)
 
     async def remove_premium(self, guild_id: str) -> Any:
         """Remove o premium de um servidor."""
