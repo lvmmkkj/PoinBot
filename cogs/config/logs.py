@@ -1,5 +1,6 @@
 """Sistema completo de audit logs com cache otimizado e rate limit em audit logs."""
 import asyncio
+import io
 import os
 from datetime import datetime, timezone
 from collections import defaultdict, OrderedDict
@@ -181,7 +182,8 @@ class LoggingCog(commands.Cog):
         except Exception:
             return {}
 
-    async def _enviar(self, guild: discord.Guild, tipos, embed: discord.Embed):
+    async def _enviar(self, guild: discord.Guild, tipos, embed: discord.Embed, completo: str | None = None):
+        """`completo`: texto que não coube no embed, vai anexado como .txt."""
         if not guild:
             return
         if isinstance(tipos, str):
@@ -210,10 +212,15 @@ class LoggingCog(commands.Cog):
             if not self._can_send_to_channel(guild, canal):
                 continue
 
+            arquivo = None
+            if completo and canal.permissions_for(guild.me).attach_files:  # sem a permissão, vai só o embed
+                arquivo = discord.File(io.BytesIO(completo.encode("utf-8")), filename="mensagem-completa.txt")
+
             try:
                 await rate_limiter.send(
                     canal,
                     embed=embed,
+                    file=arquivo,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
                 break
@@ -275,7 +282,8 @@ class LoggingCog(commands.Cog):
             )
         emb.timestamp = datetime.now(timezone.utc)
         emb.set_footer(text=f"ID do Autor: {cached['author_id']}")
-        await self._enviar(guild, ["msg_delete", "messages"], emb)
+        completo = cached["content"] if len(cached["content"]) > 1000 else None
+        await self._enviar(guild, ["msg_delete", "messages"], emb, completo)
 
     @commands.Cog.listener()
     async def on_message_delete(self, message: discord.Message):
@@ -354,7 +362,8 @@ class LoggingCog(commands.Cog):
             text=f"ID do Autor: {message.author.id} · Deletado por: {deletado_por}"
         )
 
-        await self._enviar(guild, ["msg_delete", "messages"], emb)
+        completo = conteudo_original if len(conteudo_original) > 1000 else None
+        await self._enviar(guild, ["msg_delete", "messages"], emb, completo)
 
     @commands.Cog.listener()
     async def on_bulk_message_delete(self, messages: list[discord.Message]):
@@ -399,7 +408,9 @@ class LoggingCog(commands.Cog):
             )
 
         self._set_footer_author(emb, entry, "Poin Bulk Logger")
-        await self._enviar(guild, ["msg_bulk", "messages"], emb)
+        tudo = "\n".join(linhas_recuperadas)
+        completo = tudo if len(linhas_recuperadas) > 8 or len(tudo) > 950 else None
+        await self._enviar(guild, ["msg_bulk", "messages"], emb, completo)
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message):
@@ -430,7 +441,10 @@ class LoggingCog(commands.Cog):
 
         emb.timestamp = datetime.now(timezone.utc)
         emb.set_footer(text=f"ID do Autor: {before.author.id} · Poin Message Logger")
-        await self._enviar(guild, ["msg_edit", "messages"], emb)
+        completo = None
+        if max(len(before.content), len(after.content)) > 500:
+            completo = f"=== ANTES ===\n{before.content}\n\n=== DEPOIS ===\n{after.content}"
+        await self._enviar(guild, ["msg_edit", "messages"], emb, completo)
 
     # ═══════════════════════════════════════════════════════
     # Membros
