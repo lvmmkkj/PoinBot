@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -76,6 +77,18 @@ def _fonte(nome: str, tam: int):
     return fonte
 
 
+def _legivel(texto: str, fonte) -> str:
+    """Tira o que a fonte não desenha (emoji, símbolos), que sairia como quadradinho."""
+    def glifo(c):
+        m = fonte.getmask(c)
+        return m.size, bytes(m)
+
+    vazio = glifo("\U0010ffff")  # sem glifo na fonte
+    # NFKC: letras "estilizadas" (𝓐, Ａ) viram letras comuns em vez de sumir
+    texto = "".join(c for c in unicodedata.normalize("NFKC", texto) if glifo(c) != vazio)
+    return " ".join(texto.split())
+
+
 def _caber(draw, texto: str, nome: str, tam: int, largura: int):
     """(texto, fonte) que cabem na largura: diminui até 60% e depois corta."""
     minimo = int(tam * .6)
@@ -131,9 +144,9 @@ def desenhar(ano: int, nome: str, servidor: str, d: dict, avatar: bytes | None) 
     ImageDraw.Draw(mascara).ellipse((0, 0, 719, 719), fill=255)
     mascara = mascara.resize((180, 180), Image.Resampling.LANCZOS)
     img.paste(foto, (70, 325), mascara)
-    t, f = _caber(draw, nome, titulo, 72, 730)
+    t, f = _caber(draw, _legivel(nome, _fonte(titulo, 72)) or "Membro", titulo, 72, 730)
     draw.text((280, 402), t, font=f, fill=CREME, anchor="lm")
-    t, f = _caber(draw, servidor, texto, 38, 730)
+    t, f = _caber(draw, _legivel(servidor, _fonte(texto, 38)), texto, 38, 730)
     draw.text((280, 466), t, font=f, fill=SUAVE, anchor="lm")
 
     with Image.open(RAIZ / "static/img/otters/star.png") as lontra:

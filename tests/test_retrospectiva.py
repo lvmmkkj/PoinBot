@@ -51,3 +51,12 @@ class Status(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_nome_sem_quadradinho():
+    from cogs.retrospectiva import _fonte, _legivel
+
+    fonte = _fonte("Fredoka-Medium.ttf", 38)
+    assert _legivel("「🎮」 Respawn-Point? 🎮", fonte) == "Respawn-Point?"
+    assert _legivel("𝓡𝓮𝓼𝓹𝓪𝔀𝓷 ações", fonte) == "Respawn ações"
+    assert _legivel("🎮👾", fonte) == ""
