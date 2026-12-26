@@ -1,0 +1,26 @@
+titulo: 🛒 Loja completa, logs sem cortes e mais controle no seu servidor
+---
+Olá a todos!
+
+Chegou mais uma leva de melhorias: **uma loja com muito mais opções, logs que mostram a mensagem inteira e correções importantes**.
+
+### 🛒 Loja e inventário
+- Com o **/inventario**, dá para ver, usar, vender ou presentear seus itens :positive:.
+- Servidores :premium: ganham categorias, itens que dão XP, cargo ou moedas ao usar, requisitos de compra e espaço para até 200 itens.
+
+### 📜 Logs sem cortes
+Mensagens longas editadas ou apagadas agora chegam com um **arquivo com o texto completo** :positive:. Chega de ver só metade!
+
+### 🌐 Seu servidor no site
+Com o **/config vitrine**, um admin escolhe se o servidor aparece em destaque no site do Poin.
+
+### 🛠️ Correções
+- Recompensas de voto pelo DiscordForge ajustadas :positive:.
+- A moderação agora respeita a hierarquia de cargos também na hora de tirar um silenciamento.
+- Barras de progresso mais fáceis de ler no perfil.
+
+- **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
+- **Adicionar o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
+- **</> Comunidade yngs.dev (suporte):** [discord.gg/snGDwy79Rs](https://discord.gg/snGDwy79Rs)
+
+Até a próxima atualização! 🦦🤎
