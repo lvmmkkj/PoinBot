@@ -117,7 +117,7 @@ class Painel(unittest.TestCase):
             form = {"csrf_token": "t", "form_type": "logs", **{f"log_{k}": v for k, v in atuais.items()}}
             salvo, _ = self.post("settings", form)
             self.assertEqual({k: v for k, v in salvo["log_channels"].items() if v},
-                             {"mod": "5", "msg_delete": "6", "msg_edit": "7", "msg_bulk": "6"})
+                             {"mod": "5", "msg_delete": "6", "msg_edit": "7", "msg_bulk": "6", "msg_poll": "6"})
             self.bot.get_guild.return_value.get_channel.return_value = None  # canal de outro servidor
             self.assertIsNone(self.post("settings", {**form, "log_voice": "99"})[0])
 

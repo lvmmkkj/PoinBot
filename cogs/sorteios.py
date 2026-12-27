@@ -317,7 +317,7 @@ class Rascunho(_ComErro, discord.ui.View):
         try:
             await interaction.response.defer()
             self.embed()  # o prazo conta a partir de agora
-            link = await self.cog.publicar(self.s, self.canal)
+            link = await self.cog.publicar(self.s, self.canal, interaction.user)
         finally:
             self.publicando = False
         self.stop()
@@ -367,7 +367,7 @@ class ModalPrazo(_ComErro, discord.ui.Modal, title="Mudar o prazo"):
         if prazo is None:
             return await _avisar(interaction, embeds.error(DURACAO_INVALIDA))
         await interaction.response.defer()
-        await self.painel.concluir(interaction, await self.painel.cog.mudar_prazo(self.painel.s, prazo))
+        await self.painel.concluir(interaction, await self.painel.cog.mudar_prazo(self.painel.s, prazo, interaction.user))
 
 
 class ModalRefazer(_ComErro, discord.ui.Modal, title="Sortear de novo"):
@@ -383,7 +383,7 @@ class ModalRefazer(_ComErro, discord.ui.Modal, title="Sortear de novo"):
         except ValueError as e:
             return await _avisar(interaction, embeds.error(str(e)))
         await interaction.response.defer()
-        if not await self.painel.cog.refazer(self.painel.s["id"], interaction.guild, quantos):
+        if not await self.painel.cog.refazer(self.painel.s["id"], interaction.guild, quantos, interaction.user):
             return await _avisar(interaction, embeds.warn("Não sobrou ninguém para sortear."))
         await self.painel.concluir(interaction, True)
 
@@ -416,7 +416,7 @@ class Gerenciar(_ComErro, discord.ui.View):
     @discord.ui.button(label="Encerrar agora", emoji="🏁", style=discord.ButtonStyle.primary, row=1)
     async def encerrar(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.defer()
-        await self.concluir(interaction, await self.cog.encerrar(self.s))
+        await self.concluir(interaction, await self.cog.encerrar(self.s, interaction.user))
 
     @discord.ui.button(label="Sortear de novo", emoji="🔁", style=discord.ButtonStyle.primary, row=1)
     async def refazer(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
@@ -442,7 +442,7 @@ class Gerenciar(_ComErro, discord.ui.View):
             botao.label = "Confirmar cancelamento"
             return await interaction.response.edit_message(view=self)
         await interaction.response.defer()
-        await self.concluir(interaction, await self.cog.cancelar_sorteio(self.s))
+        await self.concluir(interaction, await self.cog.cancelar_sorteio(self.s, interaction.user))
 
 
 class Sorteios(commands.Cog):
@@ -528,7 +528,7 @@ class Sorteios(commands.Cog):
         except discord.HTTPException as e:
             logger.info("[sorteios] mensagem %s: %s", s["id"], e)
 
-    async def publicar(self, s: dict, canal) -> str:
+    async def publicar(self, s: dict, canal, autor=None) -> str:
         """Grava e envia. Devolve o link da mensagem."""
         novo = (await self.db._run(lambda: self._t().insert({**s, "channel_id": str(canal.id)}).execute())).data[0]
         try:
@@ -537,26 +537,33 @@ class Sorteios(commands.Cog):
             await self.db._run(lambda: self._t().delete().eq("id", novo["id"]).execute())
             raise
         await self.db._run(lambda: self._t().update({"message_id": str(msg.id)}).eq("id", novo["id"]).execute())
+        self.bot.dispatch("poin_sorteio", canal.guild, "Sorteio Criado", {**novo, "message_id": str(msg.id)}, autor)
         return msg.jump_url
+
+    def _avisar_log(self, titulo: str, s: dict, autor=None, ganhadores=None) -> None:
+        if guild := self.bot.get_guild(int(s["guild_id"])):
+            self.bot.dispatch("poin_sorteio", guild, titulo, s, autor, ganhadores)
 
     async def _mudar_aberto(self, s: dict, campos: dict) -> dict | None:
         """Só altera se ainda estiver aberto; devolve o registro novo."""
         res = await self.db._run(lambda: self._t().update(campos).eq("id", s["id"]).eq("ended", False).execute())
         return res.data[0] if res.data else None
 
-    async def mudar_prazo(self, s: dict, prazo: timedelta) -> bool:
+    async def mudar_prazo(self, s: dict, prazo: timedelta, autor=None) -> bool:
         novo = await self._mudar_aberto(s, {"ends_at": (datetime.now(timezone.utc) + prazo).isoformat()})
         if novo:
             await self._editar_mensagem(novo, embed=montar_embed(novo))
+            self._avisar_log("Prazo do Sorteio Atualizado", novo, autor)
         return bool(novo)
 
-    async def cancelar_sorteio(self, s: dict) -> bool:
+    async def cancelar_sorteio(self, s: dict, autor=None) -> bool:
         novo = await self._mudar_aberto(s, {"ended": True, "options": {**_opcoes(s), "cancelado": True}})
         if novo:
             await self._editar_mensagem(novo, embed=embeds.warn(f"### {novo['prize']}", title="Sorteio cancelado"), view=None)
+            self._avisar_log("Sorteio Cancelado", novo, autor)
         return bool(novo)
 
-    async def refazer(self, sorteio_id: int, guild: discord.Guild, quantos: int) -> bool:
+    async def refazer(self, sorteio_id: int, guild: discord.Guild, quantos: int, autor=None) -> bool:
         s = await self._buscar(sorteio_id, str(guild.id))
         if not s or not s["ended"]:
             return False
@@ -570,6 +577,7 @@ class Sorteios(commands.Cog):
         canal = guild.get_channel_or_thread(int(s["channel_id"]))
         if canal:
             await self._anunciar(canal, s, novos)
+        self._avisar_log("Novo Vencedor Sorteado", s, autor, novos)
         return True
 
     async def painel(self, guild: discord.Guild, sorteio_id: int | None = None) -> tuple[discord.Embed, Gerenciar | None]:
@@ -588,7 +596,7 @@ class Sorteios(commands.Cog):
             embed.description += f"\n[Ir para a mensagem](https://discord.com/channels/{s['guild_id']}/{s['channel_id']}/{s['message_id']})"
         return embed, Gerenciar(self, lista, s)
 
-    async def encerrar(self, s: dict) -> bool:
+    async def encerrar(self, s: dict, autor=None) -> bool:
         guild = self.bot.get_guild(int(s["guild_id"]))
         if guild is None or guild.unavailable:
             return False
@@ -603,6 +611,7 @@ class Sorteios(commands.Cog):
         canal = guild.get_channel_or_thread(int(novo["channel_id"]))
         if canal:
             await self._anunciar(canal, novo, ganhadores)
+        self._avisar_log("Sorteio Finalizado", novo, autor, ganhadores)
         return True
 
     async def _anunciar(self, canal, s: dict, ganhadores: list[str]) -> None:

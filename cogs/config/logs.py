@@ -12,17 +12,16 @@ from discord.ext import commands
 
 from utils.rate_limiter import rate_limiter
 from utils import embeds
+from utils.emojis_app import texto_original, trocar
 
 # ═════════════════════════════════════════════════════════
 # Constantes
 # ═════════════════════════════════════════════════════════
 COR_CREATE = embeds.SUCCESS
 COR_DELETE = embeds.ERROR
-COR_UPDATE = embeds.WARN
-COR_INFO = embeds.PRIMARY
+COR_UPDATE = embeds.CLEAN
+COR_EDIT = embeds.WARN
 COR_BOOST = embeds.PREMIUM
-COR_WARN = embeds.PRIMARY
-COR_GHOST = embeds.NEUTRAL
 
 # ═════════════════════════════════════════════════════════
 # Rate limit de audit log (evita 429 e slowdown)
@@ -87,6 +86,135 @@ async def _fetch_executor_safe(
 
 logger = logging.getLogger(__name__)
 
+# ═════════════════════════════════════════════════════════
+# Registro de auditoria: tudo que é mudança no servidor
+# ═════════════════════════════════════════════════════════
+# prefixo da ação -> (nome, feminino, tipo de log)
+_ALVOS = {
+    "channel": ("Canal", False, "srv_channel"),
+    "overwrite": ("Permissões do Canal", None, "srv_channel"),
+    "role": ("Cargo", False, "srv_role"),
+    "emoji": ("Emoji", False, "srv_emoji"),
+    "sticker": ("Figurinha", True, "srv_emoji"),
+    "soundboard_sound": ("Som", False, "srv_emoji"),
+    "thread": ("Tópico", False, "srv_thread"),
+    "invite": ("Convite", False, "srv_invite"),
+    "scheduled_event": ("Evento", False, "srv_event"),
+    "guild": ("Servidor", False, "srv_guild"),
+    "webhook": ("Webhook", False, "srv_guild"),
+    "integration": ("Aplicativo", False, "srv_guild"),
+    "app_command_permission": ("Permissão de Comando", True, "srv_guild"),
+    "automod_rule": ("Regra do AutoMod", True, "srv_guild"),
+    "onboarding_prompt": ("Pergunta do Onboarding", True, "srv_guild"),
+}
+_VERBOS = {"create": ("Criad", COR_CREATE), "update": ("Atualizad", COR_UPDATE), "delete": ("Excluíd", COR_DELETE)}
+_AUTOMOD = {"automod_block_message": "Mensagem bloqueada", "automod_flag_message": "Mensagem sinalizada",
+            "automod_timeout_member": "Membro silenciado"}
+
+# atributo do diff -> (ícone, rótulo); o que não está aqui (posição, flags...) não vira log
+_CAMPOS = {
+    "name": ("✏️", "Nome"), "type": ("🧩", "Tipo"), "channel": ("💬", "Canal"), "code": ("🔗", "Código"),
+    "description": ("📝", "Descrição"), "topic": ("📝", "Tópico do canal"), "colour": ("🎨", "Cor"),
+    "color": ("🎨", "Cor"), "icon": ("🖼️", "Ícone"), "avatar": ("🖼️", "Avatar"), "banner": ("🖼️", "Banner"),
+    "splash": ("🖼️", "Fundo do convite"), "unicode_emoji": ("😀", "Emoji do cargo"), "emoji": ("😀", "Emoji"),
+    "tags": ("😀", "Emoji relacionado"), "permissions": ("🛡️", "Permissões"), "hoist": ("📌", "Separado na lista"),
+    "mentionable": ("🔔", "Mencionável"), "nsfw": ("🚨", "NSFW"), "slowmode_delay": ("⏱️", "Modo lento (s)"),
+    "bitrate": ("🔊", "Bitrate"), "user_limit": ("👥", "Limite de usuários"), "max_age": ("⏳", "Expira em"),
+    "max_uses": ("👥", "Usos máximos"), "temporary": ("⏳", "Membro temporário"),
+    "auto_archive_duration": ("⏳", "Arquivamento automático"), "archived": ("📁", "Arquivado"),
+    "locked": ("🔒", "Trancado"), "volume": ("🔊", "Volume"), "owner": ("👑", "Dono"),
+    "system_channel": ("💬", "Canal de sistema"), "rules_channel": ("💬", "Canal de regras"),
+    "afk_channel": ("💤", "Canal AFK"), "verification_level": ("🛡️", "Nível de verificação"),
+    "vanity_url_code": ("🔗", "URL personalizada"), "location": ("📍", "Local"), "status": ("🧩", "Status"),
+    "scheduled_start_time": ("📅", "Começa"), "scheduled_end_time": ("📅", "Termina"), "enabled": ("✅", "Ativado"),
+}
+
+
+def _valor(chave: str, v) -> str:
+    """Valor de um diff da auditoria em texto de gente."""
+    if v is None or v == "":
+        return "—"
+    if isinstance(v, bool):
+        return "Sim" if v else "Não"
+    if isinstance(v, datetime):
+        return f"<t:{int(v.timestamp())}:f>"
+    if chave == "max_age":
+        return f"{v // 3600}h" if v >= 3600 else (f"{v // 60}min" if v else "Nunca")
+    if chave == "max_uses" and not v:
+        return "∞"
+    if chave == "auto_archive_duration":
+        return f"{v // 1440} dia(s)" if v >= 1440 else f"{v // 60}h"
+    if isinstance(v, discord.Asset):
+        return f"[ver imagem]({v.url})"
+    if getattr(v, "mention", None):
+        return v.mention
+    if getattr(v, "name", None):
+        return str(v.name)
+    if isinstance(v, discord.Object):
+        return f"`{v.id}`"
+    return str(v)[:1000]
+
+
+def embed_auditoria(entry: discord.AuditLogEntry, autor=None) -> "tuple[discord.Embed, str] | None":
+    """(embed, tipo de log) de uma entrada da auditoria; None = não registramos."""
+    acao = entry.action.name
+    alvo = entry.target
+    autor = autor or entry.user
+    if acao in _AUTOMOD:
+        extra = entry.extra
+        return embeds.log("Moderação Automática", COR_DELETE, [
+            ("👤", "Usuário", getattr(alvo, "mention", None) or f"<@{getattr(alvo, 'id', '?')}>"),
+            ("📋", "Regra", getattr(extra, "automod_rule_name", None)),
+            ("💬", "Canal", getattr(getattr(extra, "channel", None), "mention", None)),
+            ("🛡️", "Ação", _AUTOMOD[acao]),
+        ]), "mod"
+
+    prefixo, _, verbo = acao.rpartition("_")
+    # bot adicionado já sai pelo on_member_join
+    if prefixo not in _ALVOS or verbo not in _VERBOS or acao == "integration_create":
+        return None
+    nome, feminino, tipo = _ALVOS[prefixo]
+    raiz, cor = _VERBOS[verbo]
+    if feminino is None:  # permissões: o diff é por bit, mostramos só onde e para quem
+        titulo, cor = f"{nome} Atualizadas", COR_UPDATE
+    else:
+        titulo = f"{nome} {raiz}{'a' if feminino else 'o'}"
+
+    antes, depois = dict(entry.before), dict(entry.after)
+    atual = depois if verbo != "delete" else antes
+    linhas = []
+    if "name" not in antes and "name" not in depois and getattr(alvo, "name", None):
+        linhas.append(("✏️", "Nome", _valor("name", alvo)))
+    if getattr(alvo, "id", None):
+        linhas.append(("🆔", "ID", f"`{alvo.id}`"))
+
+    mudancas = []
+    if feminino is None:
+        linhas.append(("👤", "Para", _valor("", entry.extra)))
+    else:
+        for chave, (icone, rotulo) in _CAMPOS.items():
+            if chave not in antes and chave not in depois:
+                continue
+            if chave == "permissions":
+                a, d = dict(antes.get(chave) or []), dict(depois.get(chave) or [])
+                for simbolo, liga in (("✅", True), ("❌", False)):
+                    bits = [b.replace("_", " ") for b, on in (d or a).items() if on != a.get(b, False) and on == liga]
+                    if verbo == "update" and bits:
+                        mudancas.append((simbolo, "Permissões " + ("dadas" if liga else "tiradas"), ", ".join(bits)))
+            elif verbo == "update":
+                mudancas.append((icone, rotulo, _valor(chave, depois.get(chave))))
+                mudancas.append(("🗑️", f"{rotulo} (antes)", _valor(chave, antes.get(chave))))
+            elif atual.get(chave) not in (None, ""):
+                mudancas.append((icone, rotulo, _valor(chave, atual[chave])))
+        if verbo == "update" and not mudancas:  # só posição/flags: ruído
+            return None
+
+    imagem = next((v.url for k in ("icon", "avatar", "banner") if isinstance(v := atual.get(k), discord.Asset)), None)
+    if prefixo == "emoji" and getattr(alvo, "id", None):
+        imagem = f"https://cdn.discordapp.com/emojis/{alvo.id}.png"
+    return embeds.log(titulo, cor, linhas + mudancas, autor=autor, thumb=imagem), tipo
+
+
 
 class BoundedMessageCache:
     def __init__(self, max_per_channel: int = 300):
@@ -127,6 +255,7 @@ class LoggingCog(commands.Cog):
         self.db = bot.db
         self.message_cache = BoundedMessageCache(max_per_channel=300)
         self._exclusoes_vistas: dict[int, int] = {}
+        self._votos: OrderedDict[int, list[str]] = OrderedDict()
 
     def _can_send_to_channel(self, guild: discord.Guild, canal) -> bool:
         if canal is None or not hasattr(canal, "permissions_for"):
@@ -217,12 +346,13 @@ class LoggingCog(commands.Cog):
                 arquivo = discord.File(io.BytesIO(completo.encode("utf-8")), filename="mensagem-completa.txt")
 
             try:
-                await rate_limiter.send(
-                    canal,
-                    embed=embed,
-                    file=arquivo,
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
+                with texto_original():
+                    await rate_limiter.send(
+                        canal,
+                        embed=embed,
+                        file=arquivo,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
                 break
             except discord.Forbidden:
                 continue
@@ -240,20 +370,34 @@ class LoggingCog(commands.Cog):
         self._exclusoes_vistas[entry.id] = total
         return nova
 
-    def _set_footer_author(
-        self, embed: discord.Embed, executor,
-        fallback_text: str = "Poin · Logs de Auditoria",
-    ):
-        embed.timestamp = datetime.now(timezone.utc)
-        if executor and getattr(executor, "user", None):
-            user = executor.user
-            embed.set_author(name=f"Por: {user.name}", icon_url=user.display_avatar.url)
-            embed.set_footer(text=f"ID do Autor: {user.id} · {fallback_text}")
-        else:
-            embed.set_footer(text=fallback_text)
+    @staticmethod
+    def _quem(user) -> str:
+        return f"@{user.name} ({user.mention})"
+
+    @staticmethod
+    def _cortar(texto: str, limite: int) -> str:
+        return texto if len(texto) <= limite else texto[:limite - 3] + "..."
+
+    @staticmethod
+    def _anexos(urls: list[str]) -> str | None:
+        return ", ".join(f"`{u.split('?')[0].rsplit('/', 1)[-1][:90]}`" for u in urls[:10]) or None
+
+    def _embed_apagada(self, titulo, canal_id, msg_id, autor, criada, conteudo, anexos, por=None, extra=(), rodape=None, thumb=None):
+        emb = embeds.log(titulo, COR_DELETE, [
+            ("💬", "Canal", f"<#{canal_id}>"),
+            ("🆔", "ID da mensagem", f"`{msg_id}`"),
+            ("👤", "Autor da mensagem", autor),
+            ("📅", "Mensagem criada", f"<t:{int(criada.timestamp())}:R>"),
+            ("🗑️", "Apagada por", por),
+            ("📎", "Anexos", self._anexos(anexos)),
+            *extra,
+        ], autor=rodape, thumb=thumb)
+        texto = self._cortar(conteudo, 3500) or "*Sem texto*"
+        emb.description = f"{emb.description}\n\n{trocar('📝')} **Conteúdo**\n{texto}"[:4096]
+        return emb
 
     # ═══════════════════════════════════════════════════════
-    # Mensagens deletadas
+    # Mensagens
     # ═══════════════════════════════════════════════════════
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
@@ -264,25 +408,13 @@ class LoggingCog(commands.Cog):
         guild = self.bot.get_guild(payload.guild_id)
         if not cached or not guild:
             return
-        conteudo = cached["content"][:1000].replace("```", "'''")
-        emb = discord.Embed(title="<:y_lixeira:1585488771611361433> Mensagem Deletada", color=COR_DELETE)
-        emb.set_author(name=cached["author_name"], icon_url=cached["avatar_url"])
-        emb.add_field(name="<:y_usuario:1585488784206594089> Autor", value=cached["author_mention"], inline=True)
-        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=f"<#{payload.channel_id}>", inline=True)
-        emb.add_field(
-            name="<:y_suporte:1585486277640200262> Conteúdo",
-            value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registrado*",
-            inline=False,
+        emb = self._embed_apagada(
+            "Mensagem Apagada", payload.channel_id, payload.message_id,
+            f"@{cached['author_name']} ({cached['author_mention']})",
+            discord.utils.snowflake_time(payload.message_id),
+            cached["content"], cached["attachments"], thumb=cached["avatar_url"],
         )
-        if cached["attachments"]:
-            emb.add_field(
-                name=f"📎 Anexos ({len(cached['attachments'])})",
-                value="\n".join(f"`{u.split('?')[0].rsplit('/', 1)[-1][:90]}`" for u in cached["attachments"][:10]),
-                inline=False,
-            )
-        emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Autor: {cached['author_id']}")
-        completo = cached["content"] if len(cached["content"]) > 1000 else None
+        completo = cached["content"] if len(cached["content"]) > 3500 else None
         await self._enviar(guild, ["msg_delete", "messages"], emb, completo)
 
     @commands.Cog.listener()
@@ -291,78 +423,39 @@ class LoggingCog(commands.Cog):
             return
 
         guild = message.guild
-        deletado_por = None
+        por, rodape = None, message.author
 
         if guild.me and message.author.id == guild.me.id:
-            deletado_por = "O próprio Bot"
+            por = "O próprio Bot"
         else:
             entry = await _fetch_executor_safe(
                 guild, discord.AuditLogAction.message_delete, message.author.id,
             )
             if entry and entry.user and self._exclusao_nova(entry, message.channel.id):
+                rodape = entry.user
                 bot_id = self.bot.user.id if self.bot.user else None
-                if entry.user.id == bot_id:
-                    deletado_por = "<:y_mod:1585486258589802517> AutoMod (Filtro Automático)"
-                else:
-                    deletado_por = entry.user.name
-            if not deletado_por:
-                deletado_por = "autor ou não identificado"
+                por = "AutoMod (filtro automático)" if entry.user.id == bot_id else self._quem(entry.user)
+            if not por:
+                por = "o autor ou não identificado"
 
-        is_ghost = bool(message.mention_everyone or message.mentions)
-
-        conteudo_original = message.content
-        anexos_lista = [a.url for a in message.attachments]
-
-        if not conteudo_original and not anexos_lista:
+        conteudo = message.content
+        anexos = [a.url for a in message.attachments]
+        if not conteudo and not anexos:
             cached = await self.message_cache.pop(message.channel.id, message.id)
             if cached:
-                conteudo_original = cached["content"]
-                anexos_lista = cached["attachments"]
+                conteudo, anexos = cached["content"], cached["attachments"]
 
-        emb = discord.Embed(
-            title="👻 Mensagem Fantasma Deletada" if is_ghost else "<:y_lixeira:1585488771611361433> Mensagem Deletada",
-            color=COR_GHOST if is_ghost else COR_DELETE,
+        fantasma = bool(message.mention_everyone or message.mentions)
+        mencoes = []
+        if fantasma:
+            alvos = (["`@everyone` / `@here`"] if message.mention_everyone else []) + [u.mention for u in message.mentions[:5]]
+            mencoes.append(("🔔", "Menções", " ".join(alvos)))
+        emb = self._embed_apagada(
+            "👻 Mensagem Fantasma Apagada" if fantasma else "Mensagem Apagada",
+            message.channel.id, message.id, self._quem(message.author), message.created_at,
+            conteudo, anexos, por=por, extra=mencoes, rodape=rodape, thumb=message.author.display_avatar.url,
         )
-        emb.set_author(name=message.author.name, icon_url=message.author.display_avatar.url)
-        emb.add_field(name="<:y_usuario:1585488784206594089> Autor", value=message.author.mention, inline=True)
-        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=message.channel.mention, inline=True)
-
-        conteudo = (
-            conteudo_original[:1000] + "..."
-            if len(conteudo_original) > 1000
-            else conteudo_original
-        ).replace("```", "'''")
-        emb.add_field(
-            name="<:y_suporte:1585486277640200262> Conteúdo",
-            value=f"```\n{conteudo}\n```" if conteudo else "*Nenhum conteúdo de texto registrado*",
-            inline=False,
-        )
-
-        if is_ghost:
-            mencoes = [
-                ("`@everyone` / `@here`" if message.mention_everyone else "")
-            ]
-            if message.mentions:
-                mencoes.append(" ".join(u.mention for u in message.mentions[:5]))
-            emb.add_field(
-                name="<:y_novidades:1585486261278212207> Menções Detectadas",
-                value=" ".join(filter(None, mencoes)),
-                inline=False,
-            )
-
-        if anexos_lista:
-            emb.add_field(
-                name=f"📎 Anexos ({len(anexos_lista)})",
-                value="\n".join(f"`{url.split('?')[0].rsplit('/', 1)[-1][:90]}`" for url in anexos_lista[:10]),
-                inline=False,
-            )
-
-        emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(
-            text=f"ID do Autor: {message.author.id} · Deletado por: {deletado_por}"
-        )
-
-        completo = conteudo_original if len(conteudo_original) > 1000 else None
+        completo = conteudo if len(conteudo) > 3500 else None
         await self._enviar(guild, ["msg_delete", "messages"], emb, completo)
 
     @commands.Cog.listener()
@@ -372,44 +465,24 @@ class LoggingCog(commands.Cog):
         guild = messages[0].guild
         canal = messages[0].channel
 
-        linhas_recuperadas = []
+        linhas = []
         for msg in messages:
             conteudo = msg.content
             if not conteudo:
                 cached = await self.message_cache.pop(canal.id, msg.id)
                 if cached:
                     conteudo = cached["content"]
+            autor = msg.author.name if not msg.author.bot else "Bot"
+            linhas.append(f"• **{autor}**: {conteudo or '*[Sem texto]*'}")
 
-            autor_nome = msg.author.name if not msg.author.bot else "Bot"
-            texto_msg = f"• **{autor_nome}**: {conteudo or '*[Sem texto]*'}"
-            linhas_recuperadas.append(texto_msg)
-
-        resumo_conteudo = "\n".join(linhas_recuperadas[:8]).replace("```", "'''")[:950]
-        if len(linhas_recuperadas) > 8:
-            resumo_conteudo += (
-                f"\n*... e mais {len(linhas_recuperadas) - 8} mensagem(ns).*"
-            )
-
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.message_bulk_delete,
-        )
-
-        emb = discord.Embed(
-            title="🧹 Limpeza em Massa de Mensagens",
-            description=f"Foram limpas **{len(messages)}** mensagens em {canal.mention}.",
-            color=COR_DELETE,
-        )
-
-        if resumo_conteudo:
-            emb.add_field(
-                name="<:y_docs:1585486252973625426> Conteúdo Recuperado do Cache",
-                value=f"```{resumo_conteudo}```",
-                inline=False,
-            )
-
-        self._set_footer_author(emb, entry, "Poin Bulk Logger")
-        tudo = "\n".join(linhas_recuperadas)
-        completo = tudo if len(linhas_recuperadas) > 8 or len(tudo) > 950 else None
+        entry = await _fetch_executor_safe(guild, discord.AuditLogAction.message_bulk_delete)
+        emb = embeds.log("Limpeza de Mensagens", COR_DELETE, [
+            ("💬", "Canal", canal.mention), ("🧹", "Quantidade", len(messages)),
+        ], autor=entry.user if entry else None)
+        resumo = self._cortar("\n".join(linhas[:8]), 3500)
+        emb.description = f"{emb.description}\n\n{resumo}"[:4096]
+        tudo = "\n".join(linhas)
+        completo = tudo if len(linhas) > 8 or len(tudo) > 3500 else None
         await self._enviar(guild, ["msg_bulk", "messages"], emb, completo)
 
     @commands.Cog.listener()
@@ -417,155 +490,102 @@ class LoggingCog(commands.Cog):
         if before.author.bot or not before.guild or before.content == after.content:
             return
 
-        guild = before.guild
-        emb = discord.Embed(
-            title="<:y_editar:1585488781035708517> Mensagem Editada", color=COR_UPDATE, url=after.jump_url,
-        )
-        emb.set_author(name=before.author.name, icon_url=before.author.display_avatar.url)
-        emb.add_field(name="<:y_usuario:1585488784206594089> Autor", value=before.author.mention, inline=True)
-        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=before.channel.mention, inline=True)
+        emb = embeds.log("Mensagem Editada", COR_EDIT, [
+            ("💬", "Canal", before.channel.mention),
+            ("🆔", "ID da mensagem", f"[{before.id}]({after.jump_url})"),
+            ("👤", "Autor da mensagem", self._quem(before.author)),
+            ("📅", "Mensagem criada", f"<t:{int(before.created_at.timestamp())}:R>"),
+        ], autor=before.author, thumb=before.author.display_avatar.url)
+        emb.add_field(name=f"{trocar('🗑️')} Antes", value=self._cortar(before.content, 1024) or "*Vazio*", inline=True)
+        emb.add_field(name=f"{trocar('✏️')} Depois", value=self._cortar(after.content, 1024) or "*Vazio*", inline=True)
 
-        antes = (
-            before.content[:500] + "..."
-            if len(before.content) > 500
-            else before.content
-        )
-        depois = (
-            after.content[:500] + "..."
-            if len(after.content) > 500
-            else after.content
-        )
-
-        emb.add_field(name="📤 Antes", value=f"```\n{antes.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
-        emb.add_field(name="<:y_caixa:1585488828825731133> Depois", value=f"```\n{depois.replace('```', "'''") or '*Vazio*'}\n```", inline=False)
-
-        emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Autor: {before.author.id} · Poin Message Logger")
         completo = None
-        if max(len(before.content), len(after.content)) > 500:
+        if max(len(before.content), len(after.content)) > 1024:
             completo = f"=== ANTES ===\n{before.content}\n\n=== DEPOIS ===\n{after.content}"
-        await self._enviar(guild, ["msg_edit", "messages"], emb, completo)
+        await self._enviar(before.guild, ["msg_edit", "messages"], emb, completo)
+
+    async def _voto(self, user, answer, entrou: bool):
+        poll = answer.poll
+        msg = poll.message
+        if not msg or not msg.guild or user.bot:
+            return
+        emb = embeds.log(
+            "Voto Adicionado na Enquete" if entrou else "Voto Removido da Enquete",
+            COR_CREATE if entrou else COR_DELETE,
+            [("📊", "Pergunta", poll.question), ("👤", "Usuário", self._quem(user)),
+             ("✅" if entrou else "❌", "Opção", answer.text), ("🔗", "Mensagem", f"[ir até a enquete]({msg.jump_url})")],
+        )
+        # linha do tempo só em memória: reiniciar o bot recomeça a contagem
+        linha = self._votos.setdefault(msg.id, [])
+        linha.append(f"<t:{int(discord.utils.utcnow().timestamp())}:T> {user.mention} {'+' if entrou else '−'} {answer.text}")
+        del linha[:-8]
+        while len(self._votos) > 200:
+            self._votos.popitem(last=False)
+        emb.add_field(name="Linha do tempo da votação", value="\n".join(linha)[-1024:], inline=False)
+        await self._enviar(msg.guild, ["msg_poll", "messages"], emb)
+
+    @commands.Cog.listener()
+    async def on_poll_vote_add(self, user, answer):
+        await self._voto(user, answer, True)
+
+    @commands.Cog.listener()
+    async def on_poll_vote_remove(self, user, answer):
+        await self._voto(user, answer, False)
 
     # ═══════════════════════════════════════════════════════
     # Membros
     # ═══════════════════════════════════════════════════════
+    def _embed_membro(self, titulo, cor, user, linhas=(), autor=None):
+        return embeds.log(titulo, cor, [
+            ("👤", "Usuário", self._quem(user)), ("🆔", "ID", f"`{user.id}`"), *linhas,
+        ], autor=autor, thumb=user.display_avatar.url)
+
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         guild = member.guild
+        criada = ("📅", "Criado", f"<t:{int(member.created_at.timestamp())}:R>")
+        total = ("👥", "Membros", guild.member_count)
         if member.bot:
-            entry = await _fetch_executor_safe(
-                guild, discord.AuditLogAction.bot_add, member.id,
-            )
-            emb = discord.Embed(title="<:y_bot:1585488834827784343> Bot Adicionado ao Servidor", color=COR_CREATE)
-            emb.set_thumbnail(url=member.display_avatar.url)
-            emb.add_field(
-                name="<:y_bot:1585488834827784343> Bot", value=f"{member.mention}\n`{member.id}`", inline=True,
-            )
-            self._set_footer_author(emb, entry, "Poin Security Logger")
-            return await self._enviar(guild, ["mem_join", "members"], emb)
-
-        emb = discord.Embed(title="<:y_caixa:1585488828825731133> Novo Membro Entrou", color=COR_CREATE)
-        emb.set_thumbnail(url=member.display_avatar.url)
-        emb.add_field(
-            name="<:y_usuario:1585488784206594089> Membro", value=f"{member.mention}\n`{member.id}`", inline=True,
-        )
-        emb.add_field(
-            name="📅 Conta Criada",
-            value=f"<t:{int(member.created_at.timestamp())}:R>",
-            inline=True,
-        )
-        emb.add_field(
-            name="<:y_usuario:1585488784206594089> Total de Membros", value=f"`{guild.member_count}`", inline=True,
-        )
-        emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Membro: {member.id} · Poin Member Logger")
+            entry = await _fetch_executor_safe(guild, discord.AuditLogAction.bot_add, member.id)
+            emb = self._embed_membro("Aplicativo Adicionado", COR_CREATE, member, [criada],
+                                     autor=entry.user if entry else None)
+        else:
+            emb = self._embed_membro("Usuário Entrou", COR_CREATE, member, [criada, total])
         await self._enviar(guild, ["mem_join", "members"], emb)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         guild = member.guild
-        if member.bot:
-            entry = await _fetch_executor_safe(
-                guild, discord.AuditLogAction.kick, member.id,
-            )
-            emb = discord.Embed(title="<:y_bot:1585488834827784343> Bot Removido", color=COR_DELETE)
-            emb.add_field(
-                name="<:y_bot:1585488834827784343> Bot", value=f"`{member.name}`\n`{member.id}`", inline=True,
-            )
-            if entry and entry.reason:
-                emb.add_field(name="<:y_docs:1585486252973625426> Motivo", value=f"`{entry.reason}`", inline=False)
-            self._set_footer_author(emb, entry, "Poin Security Logger")
-            return await self._enviar(guild, ["mem_leave", "members"], emb)
-
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.kick, member.id,
-        )
-        is_kick = entry is not None
-
-        emb = discord.Embed(
-            title="👢 Membro Expulso (Kick)" if is_kick else "📤 Membro Saiu",
-            color=COR_DELETE,
-        )
-        emb.set_thumbnail(url=member.display_avatar.url)
-        emb.add_field(
-            name="<:y_usuario:1585488784206594089> Membro", value=f"{member.mention}\n`{member.id}`", inline=True,
-        )
-        if is_kick:
-            emb.add_field(
-                name="<:y_docs:1585486252973625426> Motivo",
-                value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
-                inline=False,
-            )
-
+        entry = await _fetch_executor_safe(guild, discord.AuditLogAction.kick, member.id)
+        linhas = []
+        if member.joined_at:
+            linhas.append(("📥", "Ingressou", f"<t:{int(member.joined_at.timestamp())}:R>"))
         cargos = [r.mention for r in member.roles[1:]]
-        if cargos:
-            emb.add_field(
-                name="🏷️ Cargos Anteriores",
-                value=" ".join(cargos[:10]),
-                inline=False,
-            )
-
-        self._set_footer_author(emb, entry, "Poin Member Logger")
-        tipos = ["mod", "mem_leave", "members"] if is_kick else ["mem_leave", "members"]
+        linhas.append(("🏷️", "Cargos", " ".join(cargos[:20])))
+        if entry:
+            linhas.append(("📝", "Motivo", (entry.reason or "Não especificado")[:1000]))
+        linhas.append(("👥", "Membros", guild.member_count))
+        if member.bot:
+            titulo = "Aplicativo Removido"
+        else:
+            titulo = "Usuário Expulso" if entry else "Usuário Saiu"
+        emb = self._embed_membro(titulo, COR_DELETE, member, linhas, autor=entry.user if entry else None)
+        tipos = ["mod", "mem_leave", "members"] if entry and not member.bot else ["mem_leave", "members"]
         await self._enviar(guild, tipos, emb)
+
+    async def _banimento(self, guild, user, titulo, cor, acao):
+        entry = await _fetch_executor_safe(guild, acao, user.id)
+        linhas = [("📝", "Motivo", (entry.reason or "Não especificado")[:1000])] if entry else []
+        emb = self._embed_membro(titulo, cor, user, linhas, autor=entry.user if entry else None)
+        await self._enviar(guild, ["mem_ban", "mod"], emb)
 
     @commands.Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user):
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.ban, user.id,
-        )
-        emb = discord.Embed(title="🔨 Membro Banido", color=COR_DELETE)
-        emb.set_thumbnail(url=user.display_avatar.url)
-        emb.add_field(
-            name="<:y_usuario:1585488784206594089> Usuário", value=f"{user.mention}\n`{user.id}`", inline=True,
-        )
-        if entry:
-            emb.add_field(
-                name="<:y_docs:1585486252973625426> Motivo",
-                value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
-                inline=True,
-            )
-        self._set_footer_author(emb, entry, "Poin Moderation Logger")
-        await self._enviar(guild, ["mem_ban", "mod"], emb)
+        await self._banimento(guild, user, "Usuário Banido", COR_DELETE, discord.AuditLogAction.ban)
 
     @commands.Cog.listener()
     async def on_member_unban(self, guild: discord.Guild, user):
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.unban, user.id,
-        )
-        emb = discord.Embed(title="🔓 Membro Desbanido", color=COR_CREATE)
-        emb.set_thumbnail(url=user.display_avatar.url)
-        emb.add_field(
-            name="<:y_usuario:1585488784206594089> Usuário", value=f"{user.mention}\n`{user.id}`", inline=True,
-        )
-        if entry:
-            emb.add_field(
-                name="<:y_docs:1585486252973625426> Motivo",
-                value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
-                inline=True,
-            )
-        self._set_footer_author(emb, entry, "Poin Moderation Logger")
-        await self._enviar(guild, ["mem_ban", "mod"], emb)
+        await self._banimento(guild, user, "Usuário Desbanido", COR_CREATE, discord.AuditLogAction.unban)
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
@@ -573,238 +593,161 @@ class LoggingCog(commands.Cog):
 
         if before.timed_out_until != after.timed_out_until:
             if after.timed_out_until:
-                entry = await _fetch_executor_safe(
-                    guild, discord.AuditLogAction.member_update, after.id,
-                )
-                emb = discord.Embed(title="🔇 Membro Mutado (Timeout)", color=COR_WARN)
-                emb.add_field(
-                    name="<:y_usuario:1585488784206594089> Membro",
-                    value=f"{after.mention}\n`{after.id}`", inline=True,
-                )
-                emb.add_field(
-                    name="<:y_tempo:1585488774459039787> Expira em",
-                    value=f"<t:{int(after.timed_out_until.timestamp())}:F>",
-                    inline=True,
-                )
+                entry = await _fetch_executor_safe(guild, discord.AuditLogAction.member_update, after.id)
+                linhas = [("⏳", "Expira em", f"<t:{int(after.timed_out_until.timestamp())}:f>")]
                 if entry:
-                    emb.add_field(
-                        name="<:y_docs:1585486252973625426> Motivo",
-                        value=f"`{(entry.reason or 'Não especificado')[:1000]}`",
-                        inline=False,
-                    )
-                self._set_footer_author(emb, entry, "Poin Moderation Logger")
+                    linhas.append(("📝", "Motivo", (entry.reason or "Não especificado")[:1000]))
+                emb = self._embed_membro("Usuário Silenciado", COR_DELETE, after, linhas,
+                                         autor=entry.user if entry else None)
                 await self._enviar(guild, ["timeout", "mod"], emb)
             return
 
-        if before.premium_since is None and after.premium_since is not None:
-            emb = discord.Embed(title="<:y_gema:1585488812648173610> Novo Impulsionador (Boost)", color=COR_BOOST)
-            emb.set_thumbnail(url=after.display_avatar.url)
-            emb.add_field(
-                name="<:y_usuario:1585488784206594089> Membro",
-                value=f"{after.mention}\n`{after.id}`", inline=False,
-            )
-            emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {after.id} · Poin Boost Logger")
-            await self._enviar(guild, ["mem_update", "members"], emb)
-            return
-
-        if before.premium_since is not None and after.premium_since is None:
-            emb = discord.Embed(title="<:y_gema:1585488812648173610> Impulso Removido", color=COR_DELETE)
-            emb.set_thumbnail(url=after.display_avatar.url)
-            emb.add_field(
-                name="<:y_usuario:1585488784206594089> Membro",
-                value=f"{after.mention}\n`{after.id}`", inline=False,
-            )
-            emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {after.id} · Poin Boost Logger")
+        if (before.premium_since is None) != (after.premium_since is None):
+            entrou = after.premium_since is not None
+            emb = self._embed_membro("Novo Impulso" if entrou else "Impulso Removido",
+                                     COR_BOOST if entrou else COR_DELETE, after)
             await self._enviar(guild, ["mem_update", "members"], emb)
             return
 
         if before.roles != after.roles:
             add = [r for r in after.roles if r not in before.roles]
             rem = [r for r in before.roles if r not in after.roles]
-
             if not add and not rem:
                 return
-
-            entry = await _fetch_executor_safe(
-                guild, discord.AuditLogAction.member_role_update, after.id,
-            )
-            emb = discord.Embed(title="🏷️ Cargos de Membro Alterados", color=COR_UPDATE)
-            emb.add_field(
-                name="<:y_usuario:1585488784206594089> Membro",
-                value=f"{after.mention}\n`{after.id}`", inline=False,
-            )
-            if add:
-                emb.add_field(
-                    name="<:y_helper:1585486256023011338> Cargos Adicionados",
-                    value=" ".join(r.mention for r in add[:40]),
-                    inline=True,
-                )
-            if rem:
-                emb.add_field(
-                    name="➖ Cargos Removidos",
-                    value=" ".join(r.mention for r in rem[:40]),
-                    inline=True,
-                )
-            self._set_footer_author(emb, entry, "Poin Roles Logger")
+            entry = await _fetch_executor_safe(guild, discord.AuditLogAction.member_role_update, after.id)
+            if add and rem:
+                titulo, cor = "Cargos Atualizados", COR_UPDATE
+            else:
+                titulo, cor = ("Cargo Adicionado", COR_CREATE) if add else ("Cargo Removido", COR_DELETE)
+            emb = self._embed_membro(titulo, cor, after, [
+                ("➕", "Adicionado", " ".join(r.mention for r in add[:40])),
+                ("➖", "Removido", " ".join(r.mention for r in rem[:40])),
+                ("📝", "Motivo", entry.reason if entry else None),
+            ], autor=entry.user if entry else None)
             await self._enviar(guild, ["mem_update", "members"], emb)
             return
 
         if before.nick != after.nick:
-            entry = await _fetch_executor_safe(
-                guild, discord.AuditLogAction.member_update, after.id,
-            )
-            emb = discord.Embed(title="<:y_editar:1585488781035708517> Apelido Alterado", color=COR_UPDATE)
-            emb.add_field(
-                name="<:y_usuario:1585488784206594089> Membro",
-                value=f"{after.mention}\n`{after.id}`", inline=True,
-            )
-            emb.add_field(
-                name="📤 Antes",
-                value=f"`{before.nick or before.name}`", inline=True,
-            )
-            emb.add_field(
-                name="<:y_caixa:1585488828825731133> Depois",
-                value=f"`{after.nick or after.name}`", inline=True,
-            )
-            self._set_footer_author(emb, entry, "Poin Profile Logger")
+            entry = await _fetch_executor_safe(guild, discord.AuditLogAction.member_update, after.id)
+            emb = self._embed_membro("Apelido Atualizado", COR_UPDATE, after,
+                                     autor=entry.user if entry else None)
+            emb.add_field(name=f"{trocar('🗑️')} Antes", value=before.nick or before.name, inline=True)
+            emb.add_field(name=f"{trocar('✏️')} Depois", value=after.nick or after.name, inline=True)
             await self._enviar(guild, ["mem_update", "members"], emb)
 
+    @commands.Cog.listener()
+    async def on_user_update(self, before: discord.User, after: discord.User):
+        """Nome de usuário / nome exibido: vale para todos os servidores em comum."""
+        mudou = [(rotulo, a, d) for rotulo, a, d in (
+            ("Nome de usuário", before.name, after.name),
+            ("Nome exibido", before.global_name, after.global_name),
+        ) if a != d]
+        if not mudou:
+            return
+        for guild in after.mutual_guilds:
+            emb = self._embed_membro("Nome Atualizado", COR_UPDATE, after)
+            for rotulo, a, d in mudou:
+                emb.add_field(name=f"{trocar('🗑️')} {rotulo} (antes)", value=discord.utils.escape_markdown(a or "—"), inline=True)
+                emb.add_field(name=f"{trocar('✏️')} {rotulo} (depois)", value=discord.utils.escape_markdown(d or "—"), inline=True)
+                emb.add_field(name="\u200b", value="\u200b", inline=True)
+            await self._enviar(guild, ["mem_update", "members"], emb)
+
+    @commands.Cog.listener()
+    async def on_poin_sorteio(self, guild, titulo: str, s: dict, autor=None, ganhadores: list[str] | None = None):
+        premio = s.get("prize", "?")
+        if s.get("message_id"):
+            premio = f"[{premio}](https://discord.com/channels/{guild.id}/{s.get('channel_id')}/{s['message_id']})"
+        linhas = [
+            ("🎁", "Prêmio", premio), ("🆔", "ID", f"`{s.get('id')}`"),
+            ("💬", "Canal", f"<#{s['channel_id']}>" if s.get("channel_id") else None),
+            ("👮", "Por", self._quem(autor) if autor else None),
+        ]
+        if ganhadores is not None:
+            linhas.append(("🏆", "Ganhadores", " ".join(f"<@{g}>" for g in ganhadores[:40]) or "ninguém participou"))
+        cor = COR_DELETE if "Cancelado" in titulo else (COR_CREATE if "Criado" in titulo else COR_UPDATE)
+        await self._enviar(guild, ["srv_event", "server"], embeds.log(titulo, cor, linhas, autor=autor))
+
     # ═══════════════════════════════════════════════════════
-    # Servidor
+    # Servidor (canais, cargos, emojis, convites, tópicos...)
     # ═══════════════════════════════════════════════════════
     @commands.Cog.listener()
-    async def on_guild_channel_create(self, channel: discord.abc.GuildChannel):
-        guild = channel.guild
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.channel_create,
+    async def on_audit_log_entry_create(self, entry: discord.AuditLogEntry):
+        autor = entry.user or (self.bot.get_user(entry.user_id) if entry.user_id else None)
+        feito = embed_auditoria(entry, autor)
+        if not feito:
+            return
+        emb, tipo = feito
+        grupo = ["mod"] if tipo == "mod" else [tipo, "server"]
+        await self._enviar(entry.guild, grupo, emb)
+
+    async def _inscricao(self, event, user, entrou: bool):
+        if not event.guild:
+            return
+        emb = embeds.log(
+            "Usuário inscrito no evento" if entrou else "Usuário cancelou inscrição no evento",
+            COR_CREATE if entrou else COR_DELETE,
+            [("📅", "Evento", event.name), ("👤", "Usuário", self._quem(user))],
+            thumb=user.display_avatar.url,
         )
-        emb = discord.Embed(title="📁 Canal Criado", color=COR_CREATE)
-        emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=channel.mention, inline=True)
-        emb.add_field(name="<:y_dev:1585486250889056326> Tipo", value=str(channel.type).title(), inline=True)
-        self._set_footer_author(emb, entry, "Poin Server Logger")
-        await self._enviar(guild, ["srv_channel", "server"], emb)
+        await self._enviar(event.guild, ["srv_event", "server"], emb)
 
     @commands.Cog.listener()
-    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel):
-        guild = channel.guild
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.channel_delete,
-        )
-        emb = discord.Embed(title="<:y_lixeira:1585488771611361433> Canal Deletado", color=COR_DELETE)
-        emb.add_field(name="📌 Nome", value=f"`#{channel.name}`", inline=True)
-        emb.add_field(name="<:y_dev:1585486250889056326> Tipo", value=str(channel.type).title(), inline=True)
-        self._set_footer_author(emb, entry, "Poin Server Logger")
-        await self._enviar(guild, ["srv_channel", "server"], emb)
+    async def on_scheduled_event_user_add(self, event, user):
+        await self._inscricao(event, user, True)
 
     @commands.Cog.listener()
-    async def on_guild_role_create(self, role: discord.Role):
-        guild = role.guild
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.role_create, role.id,
-        )
-        emb = discord.Embed(title="<:y_parceiro:1585486266441662474> Cargo Criado", color=COR_CREATE)
-        emb.add_field(name="🏷️ Cargo", value=role.mention, inline=True)
-        emb.add_field(name="🎨 Cor", value=str(role.color), inline=True)
-        emb.add_field(name="🆔 ID", value=f"`{role.id}`", inline=True)
-        self._set_footer_author(emb, entry, "Poin Role Logger")
-        await self._enviar(guild, ["srv_role", "server"], emb)
+    async def on_scheduled_event_user_remove(self, event, user):
+        await self._inscricao(event, user, False)
 
-    @commands.Cog.listener()
-    async def on_guild_role_delete(self, role: discord.Role):
-        guild = role.guild
-        entry = await _fetch_executor_safe(
-            guild, discord.AuditLogAction.role_delete, role.id,
-        )
-        emb = discord.Embed(title="<:y_lixeira:1585488771611361433> Cargo Deletado", color=COR_DELETE)
-        emb.add_field(name="📌 Nome", value=f"`{role.name}`", inline=True)
-        emb.add_field(name="🎨 Cor", value=str(role.color), inline=True)
-        emb.add_field(name="🆔 ID", value=f"`{role.id}`", inline=True)
-        self._set_footer_author(emb, entry, "Poin Role Logger")
-        await self._enviar(guild, ["srv_role", "server"], emb)
-
+    # ═══════════════════════════════════════════════════════
+    # Voz e níveis
+    # ═══════════════════════════════════════════════════════
     @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member, before, after):
-        if member.bot:
+        if member.bot or before.channel == after.channel:
             return
-        guild = member.guild
 
-        if before.channel is None and after.channel is not None:
-            emb = discord.Embed(title="<:y_som:1585488837625520163> Entrou no Canal de Voz", color=COR_CREATE)
-            emb.add_field(
-                name="<:y_usuario:1585488784206594089> Membro",
-                value=f"{member.mention}\n`{member.id}`", inline=True,
-            )
-            emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=after.channel.mention, inline=True)
-            emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {member.id} · Poin Voice Logger")
-            await self._enviar(guild, "voice", emb)
-        elif before.channel is not None and after.channel is None:
-            emb = discord.Embed(title="🔇 Saiu do Canal de Voz", color=COR_DELETE)
-            emb.add_field(
-                name="<:y_usuario:1585488784206594089> Membro",
-                value=f"{member.mention}\n`{member.id}`", inline=True,
-            )
-            emb.add_field(name="<:y_novidades:1585486261278212207> Canal", value=before.channel.mention, inline=True)
-            emb.timestamp = datetime.now(timezone.utc)
-            emb.set_footer(text=f"ID: {member.id} · Poin Voice Logger")
-            await self._enviar(guild, "voice", emb)
+        canal = after.channel or before.channel
+        linhas = [("👤", "Usuário", self._quem(member))]
+        if before.channel and after.channel:
+            titulo, cor = "Usuário Mudou de Canal", COR_UPDATE
+            linhas.append(("🔀", "Canal", f"{before.channel.mention} → {after.channel.mention}"))
+        else:
+            titulo, cor = (("Usuário Entrou no Canal", COR_CREATE) if after.channel
+                           else ("Usuário Saiu do Canal", COR_DELETE))
+            linhas.append(("🔊", "Canal", canal.mention))
+        linhas.append(("👥", "Usuários", f"{len(canal.members)}/{getattr(canal, 'user_limit', 0) or '∞'}"))
+        emb = embeds.log(titulo, cor, linhas, thumb=member.display_avatar.url)
+        await self._enviar(member.guild, "voice", emb)
 
     @commands.Cog.listener()
     async def on_poin_level_up(
         self, guild: discord.Guild, member: discord.Member,
         channel: discord.TextChannel, novo_nivel: int, settings: dict,
     ):
-        emb = discord.Embed(title="<:y_festa:1585488798400122950> Subida de Nível", color=COR_CREATE)
-        emb.set_thumbnail(url=member.display_avatar.url)
-        emb.add_field(
-            name="<:y_usuario:1585488784206594089> Membro",
-            value=f"{member.mention}\n`{member.id}`", inline=True,
-        )
-        emb.add_field(name="<:y_grafico:1585488787985797170> Novo Nível", value=f"`{novo_nivel}`", inline=True)
-        emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID: {member.id} · Poin Level Logger")
+        emb = self._embed_membro("Subida de Nível", COR_CREATE, member, [("📊", "Novo nível", novo_nivel)])
         await self._enviar(guild, "leveling", emb)
 
     async def log_mod_action(
         self, guild: discord.Guild, autor, alvo, acao: str,
-        motivo: str, duracao: str = None,
+        motivo: str, duracao: str = None, *, caso: int | None = None, prova: str | None = None,
     ):
-        cor = COR_DELETE
-        if "WARN" in acao:
-            cor = COR_WARN
-        elif "UNBAN" in acao:
-            cor = COR_CREATE
-        elif "TIMEOUT" in acao:
-            cor = COR_UPDATE
-
-        emb = discord.Embed(title=f"<:y_mod:1585486258589802517> Ação de Moderação: {acao}", color=cor)
-        emb.add_field(
-            name="👮 Moderador",
-            value=(
-                f"{autor.mention if hasattr(autor, 'mention') else autor}\n"
-                f"`{getattr(autor, 'id', '?' )}`"
-            ),
-            inline=True,
-        )
-        emb.add_field(
-            name="🎯 Alvo",
-            value=(
-                f"{alvo.mention if hasattr(alvo, 'mention') else alvo}\n"
-                f"`{getattr(alvo, 'id', '?' )}`"
-            ),
-            inline=True,
-        )
-        if duracao:
-            emb.add_field(name="<:y_tempo:1585488774459039787> Duração", value=duracao, inline=True)
-        emb.add_field(name="<:y_docs:1585486252973625426> Motivo", value=motivo or "Não especificado", inline=False)
-
-        if hasattr(autor, "display_avatar"):
-            emb.set_author(name=f"Por: {autor.name}", icon_url=autor.display_avatar.url)
-
-        emb.timestamp = datetime.now(timezone.utc)
-        emb.set_footer(text=f"ID do Autor: {getattr(autor, 'id', '?')} · Poin Mod System")
+        titulo, cor = {
+            "WARN": ("Aviso", COR_EDIT), "TIMEOUT": ("Silenciado", COR_DELETE),
+            "UNTIMEOUT": ("Dessilenciado", COR_CREATE), "KICK": ("Expulso", COR_DELETE),
+            "BAN": ("Banido", COR_DELETE), "UNBAN": ("Desbanido", COR_CREATE),
+        }.get(acao, (f"Moderação: {acao}", COR_DELETE))
+        avatar = getattr(alvo, "display_avatar", None)
+        emb = embeds.log(titulo, cor, [
+            ("👤", "Usuário", self._quem(alvo) if hasattr(alvo, "mention") else alvo),
+            ("🆔", "ID", f"`{alvo.id}`" if hasattr(alvo, "id") else None),
+            ("📋", "Caso", f"`#{caso}`" if caso else None),
+            ("📝", "Motivo", motivo or "Não especificado"),
+            ("⏳", "Duração", duracao),
+            ("👮", "Moderador", getattr(autor, "mention", f"<@{autor}>")),
+        ], autor=autor, thumb=avatar.url if avatar else None)
+        if prova:
+            emb.set_image(url=prova)
         await self._enviar(guild, "mod", emb)
 
 

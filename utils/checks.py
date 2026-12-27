@@ -73,6 +73,8 @@ async def is_admin_or_poinmod(interaction: discord.Interaction) -> bool:
 
 
 # Permissões que nunca devem ser entregues automaticamente sem um admin decidir
+from shared.protecoes import permissoes_graves
+
 _PERMS_PERIGOSAS = (
     "administrator", "manage_guild", "manage_roles", "manage_channels",
     "ban_members", "kick_members", "manage_webhooks", "mention_everyone",
@@ -104,6 +106,11 @@ def validar_cargo_automatico(
             f"do meu cargo. Mova meu cargo para cima nas configurações do servidor."
         )
 
+    if graves := permissoes_graves(role):
+        return (
+            f"O cargo {role.mention} tem **{', '.join(graves[:3])}**. Cargos assim nunca são entregues "
+            f"automaticamente, porque qualquer pessoa poderia ganhar controle do servidor."
+        )
     is_admin = member.guild_permissions.administrator or member.id == guild.owner_id
     if not is_admin:
         if role >= member.top_role:

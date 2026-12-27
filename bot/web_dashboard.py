@@ -8,6 +8,7 @@ import logging
 import re
 from datetime import datetime, timezone, timedelta
 from flask import flash
+from shared.protecoes import canal_publico, riscos_automod
 from shared.cache import guild_cache
 import discord
 from flask import jsonify, redirect, render_template, request, session
@@ -268,11 +269,13 @@ LOGS_SITE = [
     ("Moderação", "shield", None, [
         ("mod", "Punições dadas pelo Poin e expulsões"), ("timeout", "Castigos (timeout)"), ("mem_ban", "Banimentos")]),
     ("Mensagens", "pencil", "messages", [
-        ("msg_delete", "Mensagens apagadas"), ("msg_edit", "Mensagens editadas"), ("msg_bulk", "Limpezas em massa")]),
+        ("msg_delete", "Mensagens apagadas"), ("msg_edit", "Mensagens editadas"), ("msg_bulk", "Limpezas em massa"), ("msg_poll", "Votos em enquetes")]),
     ("Membros", "user-plus", "members", [
-        ("mem_join", "Entradas"), ("mem_leave", "Saídas"), ("mem_update", "Cargos e apelidos")]),
+        ("mem_join", "Entradas"), ("mem_leave", "Saídas"), ("mem_update", "Cargos, apelidos e boosts")]),
     ("Servidor", "server", "server", [
-        ("srv_channel", "Canais criados e apagados"), ("srv_role", "Cargos criados e apagados")]),
+        ("srv_channel", "Canais"), ("srv_role", "Cargos"),
+        ("srv_emoji", "Emojis, figurinhas e sons"), ("srv_thread", "Tópicos"), ("srv_invite", "Convites"),
+        ("srv_event", "Eventos"), ("srv_guild", "Servidor, webhooks e aplicativos")]),
     ("Níveis e voz", "bar-chart-2", None, [
         ("leveling", "Subidas de nível"), ("voice", "Entradas e saídas de call")]),
 ]
@@ -308,6 +311,12 @@ def dashboard_settings(guild_id: str):
                         _exigir_canal(guild_id, canal)
                 bot.supabase.table("guild_settings").upsert({"guild_id": guild_id, "log_channels": log_channels}).execute()
                 flash("Logs configurados!", "success")
+                guild = bot.get_guild(int(guild_id))
+                publicos = sorted({c.name for i in log_channels.values()
+                                   if i and guild and (c := guild.get_channel(int(i))) and canal_publico(c)})
+                if publicos:
+                    flash("Atenção: todo mundo vê " + ", ".join(f"#{n}" for n in publicos)
+                          + ", inclusive mensagens apagadas. Deixe os logs só para a equipe.", "error")
 
             elif form_type == "blacklist":
                 bot.supabase.table("guild_settings").upsert({
@@ -429,6 +438,12 @@ def dashboard_automod(guild_id: str):
                 "escalation_rules": escalation_rules,
                 "modules": modules
             }
+
+            erros, riscos = riscos_automod(automod_data, _FILTROS)
+            if erros:
+                raise ErroFormulario(" ".join(erros))
+            if riscos and request.form.get("confirmar_riscos") != "1":
+                raise ErroFormulario("Nada foi salvo. Confirme os riscos: " + " ".join(riscos))
 
             bot.supabase.table("guild_settings").upsert({
                 "guild_id": guild_id,
@@ -671,6 +686,8 @@ def dashboard_tribunal(guild_id: str):
                 while rid in ids_usados:
                     rid += "-2"
                 ids_usados.add(rid)
+                if acao in ("ban", "kick") and _num(votos[i], 2, 1, 25, f"Votos de “{label}”") < 2:
+                    raise ErroFormulario(f"“{label}” expulsa ou bane: exija pelo menos 2 votos.")
                 motivos.append({
                     "id": rid, "label": label, "action": acao,
                     "duration": _num(duracoes[i], 60, 1, 40320, f"Duração de “{label}” (minutos)") if acao == "timeout" else 0,

@@ -8,6 +8,7 @@ from discord import ui
 from discord.ext import commands
 
 from shared.constants import xp_acumulado
+from shared.protecoes import permissoes_graves
 from utils import components as comp
 from utils.embeds import STAR, STREAK
 from utils.emojis_app import texto_original
@@ -360,7 +361,7 @@ async def entregar_cargos(db, guild: discord.Guild, member: discord.Member, novo
                     )
 
     for role in (alcancadas if stack_mode == "acumular" else [new_role]):
-        if role in member.roles:
+        if role in member.roles or permissoes_graves(role):
             continue
         try:
             await member.add_roles(

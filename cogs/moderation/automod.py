@@ -10,6 +10,9 @@ import regex
 from discord.ext import commands
 
 from shared.cache import TTLCache
+from shared.protecoes import Disjuntor, e_da_equipe
+from utils import embeds
+from utils.emojis_app import texto_original
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +86,7 @@ class AutoMod(commands.Cog):
     ESCALATION_COOLDOWN = 60
 
     def __init__(self, bot):
+        self._disjuntor = Disjuntor()
         self.bot = bot
         self.db = bot.db
         # Chave (guild_id, user_id): spam em um servidor não conta em outro
@@ -113,6 +117,15 @@ class AutoMod(commands.Cog):
         if not settings or "automod_config" not in settings:
             return {}
         return settings.get("automod_config") or {}
+
+    def _pode_remover(self, member: discord.Member) -> bool:
+        """Freio do AutoMod: nunca remove a equipe, nem vários membros de uma vez."""
+        if e_da_equipe(member):
+            return False
+        if self._disjuntor.permitir(member.guild.id):
+            return True
+        logger.warning("[AutoMod] disjuntor: expulsões/bans pausados em %s", member.guild.id)
+        return False
 
     def _check_ignored(
         self, config: dict, mod_config: dict,
@@ -201,6 +214,9 @@ class AutoMod(commands.Cog):
                 except Exception as e:
                     logger.warning("[AutoMod] Erro timeout escalonamento: %s", e)
 
+            elif action in ("kick", "ban") and not self._pode_remover(member):
+                pass
+
             elif action == "kick":
                 try:
                     await member.kick(reason="AutoMod: Excesso de advertências")
@@ -220,23 +236,14 @@ class AutoMod(commands.Cog):
                 try:
                     log_chan = guild.get_channel(_safe_int(log_id, 0))
                     if log_chan:
-                        emb = discord.Embed(
-                            title="⚖️ AutoMod — Excesso de Advertências",
-                            color=discord.Color.dark_red(),
-                            timestamp=discord.utils.utcnow(),
-                        )
-                        emb.add_field(
-                            name="Membro",
-                            value=f"{member.mention} (`{member.id}`)",
-                            inline=True,
-                        )
-                        emb.add_field(name="Ação", value=f"`{action.upper()}`", inline=True)
-                        emb.add_field(
-                            name="Motivo",
-                            value=f"Atingiu {recent_warns} advertências no período.",
-                            inline=False,
-                        )
-                        await log_chan.send(embed=emb)
+                        emb = embeds.log("AutoMod: Excesso de Advertências", embeds.ERROR, [
+                            ("👤", "Usuário", f"@{member.name} ({member.mention})"),
+                            ("🆔", "ID", f"`{member.id}`"),
+                            ("🛡️", "Ação", action.upper()),
+                            ("📝", "Motivo", f"Atingiu {recent_warns} advertências no período."),
+                        ], thumb=member.display_avatar.url)
+                        with texto_original():
+                            await log_chan.send(embed=emb)
                 except Exception:
                     pass
 
@@ -249,6 +256,8 @@ class AutoMod(commands.Cog):
         guild = message.guild
         member = message.author
         actions = mod_config.get("actions", [])
+        if {"kick", "ban"} & set(actions) and not self._pode_remover(member):
+            actions = [a for a in actions if a not in ("kick", "ban")]
 
         if "delete" in actions:
             try:
@@ -314,26 +323,17 @@ class AutoMod(commands.Cog):
                 }
                 translated = [action_names.get(a, a) for a in actions]
 
-                emb = discord.Embed(
-                    title="<:y_mod:1585486258589802517> AutoMod — Infração",
-                    color=discord.Color.red(),
-                    timestamp=discord.utils.utcnow(),
-                )
-                emb.add_field(name="Membro", value=f"{member.mention} (`{member.id}`)", inline=True)
-                emb.add_field(name="Canal", value=message.channel.mention, inline=True)
-                emb.add_field(name="Motivo", value=reason, inline=False)
-                emb.add_field(
-                    name="Ações",
-                    value=", ".join(translated) if translated else "Nenhuma",
-                    inline=False,
-                )
-                emb.add_field(
-                    name="Conteúdo",
-                    value="```" + message.content[:900].replace("```", "ˋˋˋ") + "```",
-                    inline=False,
-                )
+                emb = embeds.log("Moderação Automática", embeds.ERROR, [
+                    ("👤", "Usuário", f"@{member.name} ({member.mention})"),
+                    ("🆔", "ID", f"`{member.id}`"),
+                    ("💬", "Canal", message.channel.mention),
+                    ("📝", "Motivo", reason),
+                    ("🛡️", "Ações", ", ".join(translated) or "Nenhuma"),
+                    ("📄", "Conteúdo", message.content[:900]),
+                ], thumb=member.display_avatar.url)
                 try:
-                    await log_chan.send(embed=emb)
+                    with texto_original():
+                        await log_chan.send(embed=emb, allowed_mentions=discord.AllowedMentions.none())
                 except discord.HTTPException:
                     pass
 

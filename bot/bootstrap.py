@@ -36,6 +36,7 @@ EXTENSIONS = [
     "cogs.config.logs",
     "cogs.config.logs_panel",
     "cogs.moderation.moderation",
+    "cogs.moderation.protecao",
     "cogs.moderation.automod",
     "cogs.moderation.tribunal",
     "cogs.moderation.tribunal_panel",    

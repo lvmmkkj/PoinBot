@@ -210,6 +210,8 @@ class MassActions(commands.Cog):
             if tribunal and not await tribunal.pode_punir_direto(autor):
                 return await erro("O tribunal está ativo: punições passam por votação. Use **/denunciar**.")
 
+        if tipo == "role_add" and (graves := permissoes_graves(cargo)):
+            return await erro(f"Esse cargo tem **{', '.join(graves[:3])}**: dê manualmente, um por um.")
         if tipo.startswith("role_"):
             if cargo >= guild.me.top_role:
                 return await erro("Esse cargo está acima do meu. Mova meu cargo para cima.")

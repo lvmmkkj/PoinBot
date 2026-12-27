@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from shared.protecoes import permissoes_graves
 from utils import embeds
 from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
 
@@ -62,6 +63,10 @@ class JoinRoleCog(commands.Cog):
                 "JoinRoleCog | Guild: %s | cargo de autorole %s não existe mais",
                 gid, role_id,
             )
+            return
+
+        if permissoes_graves(role):  # o cargo ganhou poder depois de configurado
+            logger.warning("JoinRoleCog | Guild: %s | autorole %s tem permissão grave, não entregue", gid, role_id)
             return
 
         try:

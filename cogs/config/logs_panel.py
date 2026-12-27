@@ -8,15 +8,17 @@ from discord.app_commands import locale_str
 from discord.ext import commands
 
 from utils.checks import is_admin_or_poinmod
+from shared.protecoes import canal_publico
 from utils import embeds
 
 logger = logging.getLogger(__name__)
 
 _CAT_MAP: dict[str, list[str]] = {
     "mod":      ["mod", "timeout", "mem_ban"],
-    "messages": ["messages", "msg_delete", "msg_edit", "msg_bulk"],
+    "messages": ["messages", "msg_delete", "msg_edit", "msg_bulk", "msg_poll"],
     "members":  ["members", "mem_join", "mem_leave", "mem_update"],
-    "server":   ["server", "srv_channel", "srv_role", "srv_emoji"],
+    "server":   ["server", "srv_channel", "srv_role", "srv_emoji", "srv_guild",
+                 "srv_thread", "srv_invite", "srv_event"],
     "leveling": ["leveling"],
     "voice":    ["voice"],
 }
@@ -110,6 +112,8 @@ class LogsChannelSelect(discord.ui.ChannelSelect):
         await cog.db.upsert_guild_settings(gid, {"log_channels": logs})
 
         texto = f"Canal de logs de **{self.cat_label}** configurado para <#{channel.id}>."
+        if canal_publico(channel):
+            texto += "\n⚠️ **Todo mundo vê esse canal**, inclusive mensagens apagadas. Deixe só para a equipe."
         await cog.voltar_ao_painel(interaction, self.lang, aviso=texto)
 
 
@@ -276,9 +280,9 @@ class LogsPanelCog(commands.Cog):
         labels = _cat_labels(lang)
         o_que = {
             "mod": "Banimentos, expulsões e silenciamentos",
-            "messages": "Mensagens apagadas e editadas",
+            "messages": "Mensagens apagadas, editadas e enquetes",
             "members": "Entradas, saídas e mudanças de perfil",
-            "server": "Canais, cargos e emojis",
+            "server": "Canais, cargos, emojis, convites, tópicos e eventos",
             "leveling": "Subidas de nível",
             "voice": "Entradas e saídas de call",
         }
@@ -291,6 +295,8 @@ class LogsPanelCog(commands.Cog):
             canal = _get_current_category_channel(logs, cat)
             estado = f"<:positive:1566274397466009691> <#{canal}>" if canal else "<:negative:1566274395603738634> Desligado"
             emb.add_field(name=labels[cat], value=f"{texto}\n{estado}", inline=True)
+        if guild.me and not guild.me.guild_permissions.view_audit_log:
+            emb.description += "\n⚠️ Me dê **Ver registro de auditoria**: sem isso os logs de servidor não chegam."
         if guild.icon:
             emb.set_thumbnail(url=guild.icon.url)
         return emb

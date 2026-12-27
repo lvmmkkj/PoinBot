@@ -191,6 +191,11 @@ class AddReasonModal(ui.Modal, title="Adicionar Motivo de Denúncia"):
                 embed=embeds.error("Votos e duração devem ser números inteiros."),
                 ephemeral=True,
             )
+        if votos < 2 and acao in ("ban", "kick"):
+            return await interaction.response.send_message(
+                embed=embeds.error("Expulsar ou banir exige pelo menos **2 votos**: com 1, uma pessoa decide sozinha."),
+                ephemeral=True,
+            )
         if not (1 <= votos <= 20):
             return await interaction.response.send_message(
                 embed=embeds.error("A quantidade de votos deve ser entre **1** e **20**."),

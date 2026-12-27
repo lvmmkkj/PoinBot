@@ -10,6 +10,7 @@ from discord.ext import commands, tasks
 
 from cogs.missoes import BRT, hoje
 from shared.ranking import lideres_ativos
+from shared.protecoes import permissoes_graves
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ class LeaderboardCog(commands.Cog):
             try:
                 if membro.id not in ids:
                     await membro.remove_roles(cargo, reason="Nova temporada")
-                elif cargo not in membro.roles:
+                elif cargo not in membro.roles and not permissoes_graves(cargo):
                     await membro.add_roles(cargo, reason="Top 3 da temporada")
             except discord.HTTPException as e:
                 logger.warning("[temporada] cargo guild=%s user=%s: %s", gid, membro.id, e)

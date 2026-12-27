@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 import discord
 from discord import ui
 
+from utils.emojis_app import trocar
+
 # Cores da marca Poin
 CLEAN = 0x5865F2      # Azul (padrão do Discord)
 SUCCESS = 0x57F287    # Verde
@@ -86,6 +88,25 @@ def info(description: str, *, title: str = "") -> discord.Embed:
 
 def premium(description: str, *, title: str = f"{GEM} Premium") -> discord.Embed:
     return base(title, description, color=PREMIUM).set_thumbnail(url=poin("premium"))
+
+
+def log(titulo: str, cor: int, linhas=(), *, autor=None, thumb: str | None = None) -> discord.Embed:
+    """Embed de log: uma linha `ícone Rótulo: valor` por campo e quem fez a ação no rodapé.
+
+    Os ícones já saem trocados aqui porque o envio usa `texto_original()` (o conteúdo é de usuário).
+    """
+    emb = discord.Embed(
+        title=titulo, color=cor, timestamp=datetime.now(timezone.utc),
+        description="\n".join(
+            f"{trocar(ic)} **{rotulo}:** {valor}" for ic, rotulo, valor in linhas if valor not in (None, "")
+        )[:4096] or None,
+    )
+    if thumb:
+        emb.set_thumbnail(url=thumb)
+    if autor is not None and getattr(autor, "name", None):
+        avatar = getattr(autor, "display_avatar", None)
+        emb.set_footer(text=f"@{autor.name}", icon_url=avatar.url if avatar else None)
+    return emb
 
 
 # ============================================================

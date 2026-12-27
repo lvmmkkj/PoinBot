@@ -43,6 +43,7 @@
     <form method="POST">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="form_type" value="logs">
+      <div class="dx-aviso"><i data-lucide="shield-alert"></i><span><b>Use canais que só a equipe vê.</b> Os logs mostram mensagens apagadas e dados de membros.</span></div>
       
       {% for titulo, icone, _, tipos in logs_site %}
       <div class="section-title"><i data-lucide="{{ icone }}" style="width:14px;"></i> {{ titulo }}</div>

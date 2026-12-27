@@ -87,13 +87,21 @@ class ModeracaoCog(commands.Cog):
     # Helpers
     # ═══════════════════════════════════════════════════════
     async def _registrar_infracao(
-        self, guild_id: str, user_id: str, mod_id: str, tipo: str, motivo: str
+        self, guild_id: str, user_id: str, mod_id: str, tipo: str, motivo: str,
+        *, minutos: int | None = None, prova: discord.Attachment | None = None,
     ) -> int | None:
         """Registra a infração no banco e dispara o log (best-effort).
 
         Retorna o ID da infração criada (ou None se falhar).
         """
         infracao_id: int | None = None
+        gravado, duracao = motivo, None
+        if minutos:
+            gravado = f"{_fmt_duracao(minutos)} · {motivo}"
+            fim = discord.utils.utcnow() + timedelta(minutes=minutos)
+            duracao = f"{_fmt_duracao(minutos)} (expira <t:{int(fim.timestamp())}:R>)"
+        if prova:
+            gravado = f"{gravado} · [prova]({prova.url})"
         try:
             res = await self.db._run(
                 lambda: self.bot.supabase.table("user_infractions").insert({
@@ -101,7 +109,7 @@ class ModeracaoCog(commands.Cog):
                     "user_id": user_id,
                     "moderator_id": mod_id,
                     "type": tipo,
-                    "reason": motivo,
+                    "reason": gravado,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                 }).execute()
             )
@@ -125,10 +133,17 @@ class ModeracaoCog(commands.Cog):
                         alvo = await self.bot.fetch_user(int(user_id))
                     except Exception:
                         alvo = f"<@{user_id}>"
-                await log_cog.log_mod_action(guild, autor, alvo, tipo, motivo)
+                await log_cog.log_mod_action(
+                    guild, autor, alvo, tipo, motivo, duracao, caso=infracao_id,
+                    prova=prova.url if prova else None,
+                )
         except Exception as e:
             logger.warning("[mod log] %s", e)
         return infracao_id
+
+    @staticmethod
+    def _linha_caso(caso: int | None) -> str:
+        return f"\n**Caso:** `#{caso}`" if caso else ""
 
     def _registrar_em_background(self, *args) -> None:
         """Registra sem atrasar a resposta da interação."""
@@ -196,6 +211,7 @@ class ModeracaoCog(commands.Cog):
     @app_commands.describe(
         membro="Membro a ser banido",
         motivo="Motivo do banimento",
+        prova="Print que justifica a punição",
         apagar_mensagens="Apagar mensagens recentes do membro",
     )
     @app_commands.choices(apagar_mensagens=_APAGAR_CHOICES)
@@ -206,7 +222,7 @@ class ModeracaoCog(commands.Cog):
     async def ban(
         self, interaction: discord.Interaction,
         membro: discord.Member, motivo: Motivo = "Não especificado",
-        apagar_mensagens: int = 0,
+        apagar_mensagens: int = 0, prova: discord.Attachment | None = None,
     ):
         assert interaction.guild is not None
         if erro := self._checar_alvo(interaction, membro, "banir"):
@@ -218,14 +234,14 @@ class ModeracaoCog(commands.Cog):
             reason=_audit(interaction.user, motivo),
             delete_message_seconds=apagar_mensagens,
         )
-        self._registrar_em_background(
-            str(interaction.guild.id), str(membro.id), str(interaction.user.id), "BAN", motivo,
+        caso = await self._registrar_infracao(
+            str(interaction.guild.id), str(membro.id), str(interaction.user.id), "BAN", motivo, prova=prova,
         )
 
         await interaction.followup.send(view=self._card(
             "## 🔨 Membro Banido",
             f"**Usuário:** {membro.mention} (`{membro}`)\n"
-            f"**Motivo:** {_fmt_reason(motivo)}\n"
+            f"**Motivo:** {_fmt_reason(motivo)}{self._linha_caso(caso)}\n"
             f"-# {'Avisado por DM.' if dm_ok else 'Não foi possível avisar por DM.'}",
             embeds.ERROR, membro.display_avatar.url,
         ))
@@ -274,7 +290,7 @@ class ModeracaoCog(commands.Cog):
 
     @app_commands.command(name="expulsar", description="[Mod] Expulsa um membro do servidor.")
     @app_commands.guild_only()
-    @app_commands.describe(membro="Membro a ser expulso", motivo="Motivo")
+    @app_commands.describe(membro="Membro a ser expulso", motivo="Motivo", prova="Print que justifica a punição")
     @app_commands.default_permissions(kick_members=True)
     @app_commands.checks.has_permissions(kick_members=True)
     @app_commands.checks.bot_has_permissions(kick_members=True)
@@ -282,6 +298,7 @@ class ModeracaoCog(commands.Cog):
     async def kick(
         self, interaction: discord.Interaction,
         membro: discord.Member, motivo: Motivo = "Não especificado",
+        prova: discord.Attachment | None = None,
     ):
         assert interaction.guild is not None
         if erro := self._checar_alvo(interaction, membro, "expulsar"):
@@ -290,14 +307,14 @@ class ModeracaoCog(commands.Cog):
         await interaction.response.defer()
         dm_ok = await self._avisar_dm(membro, interaction.guild, "👢 Você foi expulso(a)", motivo)
         await membro.kick(reason=_audit(interaction.user, motivo))
-        self._registrar_em_background(
-            str(interaction.guild.id), str(membro.id), str(interaction.user.id), "KICK", motivo,
+        caso = await self._registrar_infracao(
+            str(interaction.guild.id), str(membro.id), str(interaction.user.id), "KICK", motivo, prova=prova,
         )
 
         await interaction.followup.send(view=self._card(
             "## 👢 Membro Expulso",
             f"**Usuário:** {membro.mention} (`{membro}`)\n"
-            f"**Motivo:** {_fmt_reason(motivo)}\n"
+            f"**Motivo:** {_fmt_reason(motivo)}{self._linha_caso(caso)}\n"
             f"-# {'Avisado por DM.' if dm_ok else 'Não foi possível avisar por DM.'}",
             embeds.WARN, membro.display_avatar.url,
         ))
@@ -308,6 +325,7 @@ class ModeracaoCog(commands.Cog):
         membro="Membro a ser silenciado",
         minutos="Duração em minutos (1 a 40320 = 28 dias)",
         motivo="Motivo",
+        prova="Print que justifica a punição",
     )
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.checks.has_permissions(moderate_members=True)
@@ -317,7 +335,7 @@ class ModeracaoCog(commands.Cog):
         self, interaction: discord.Interaction,
         membro: discord.Member,
         minutos: app_commands.Range[int, 1, 40320],
-        motivo: Motivo = "Não especificado",
+        motivo: Motivo = "Não especificado", prova: discord.Attachment | None = None,
     ):
         assert interaction.guild is not None
         if erro := self._checar_alvo(interaction, membro, "silenciar"):
@@ -330,9 +348,9 @@ class ModeracaoCog(commands.Cog):
         await interaction.response.defer()
         await membro.timeout(timedelta(minutes=minutos), reason=_audit(interaction.user, motivo))
         duracao = _fmt_duracao(minutos)
-        self._registrar_em_background(
+        caso = await self._registrar_infracao(
             str(interaction.guild.id), str(membro.id), str(interaction.user.id),
-            "TIMEOUT", f"{duracao} · {motivo}",
+            "TIMEOUT", motivo, minutos=minutos, prova=prova,
         )
         await self._avisar_dm(
             membro, interaction.guild, "🔇 Você foi silenciado(a)", motivo,
@@ -344,7 +362,7 @@ class ModeracaoCog(commands.Cog):
             "## 🔇 Membro Silenciado",
             f"**Usuário:** {membro.mention}\n"
             f"**Duração:** {duracao} (termina <t:{int(fim.timestamp())}:R>)\n"
-            f"**Motivo:** {_fmt_reason(motivo)}",
+            f"**Motivo:** {_fmt_reason(motivo)}{self._linha_caso(caso)}",
             embeds.WARN, membro.display_avatar.url,
         ))
 
@@ -379,13 +397,13 @@ class ModeracaoCog(commands.Cog):
 
     @app_commands.command(name="advertir", description="[Mod] Aplica uma advertência a um membro.")
     @app_commands.guild_only()
-    @app_commands.describe(membro="Membro", motivo="Motivo")
+    @app_commands.describe(membro="Membro", motivo="Motivo", prova="Print que justifica a advertência")
     @app_commands.default_permissions(manage_messages=True)
     @app_commands.checks.has_permissions(manage_messages=True)
     @app_commands.checks.cooldown(3, 10.0)
     async def warn(
         self, interaction: discord.Interaction,
-        membro: discord.Member, motivo: Motivo,
+        membro: discord.Member, motivo: Motivo, prova: discord.Attachment | None = None,
     ):
         assert interaction.guild is not None
         if membro.bot:
@@ -398,7 +416,7 @@ class ModeracaoCog(commands.Cog):
 
         await interaction.response.defer()
         infracao_id = await self._registrar_infracao(
-            str(interaction.guild.id), str(membro.id), str(interaction.user.id), "WARN", motivo,
+            str(interaction.guild.id), str(membro.id), str(interaction.user.id), "WARN", motivo, prova=prova,
         )
         if infracao_id is None:
             return await interaction.followup.send(
@@ -411,7 +429,7 @@ class ModeracaoCog(commands.Cog):
             "## <:warning:1566274393787731978> Advertência Aplicada",
             f"**Usuário:** {membro.mention}\n"
             f"**Motivo:** {_fmt_reason(motivo)}\n"
-            f"**ID:** `#{infracao_id}`\n"
+            f"**Caso:** `#{infracao_id}`\n"
             f"-# {'Avisado por DM.' if dm_ok else 'Não foi possível avisar por DM.'}",
             embeds.WARN, membro.display_avatar.url,
         ))
@@ -424,6 +442,31 @@ class ModeracaoCog(commands.Cog):
                 await automod._check_escalation(interaction.guild, membro, cfg)
             except Exception as e:
                 logger.warning("[warn] escalonamento falhou: %s", e)
+
+    @app_commands.command(name="caso", description="[Mod] Mostra os detalhes de um caso de moderação.")
+    @app_commands.guild_only()
+    @app_commands.describe(numero="Número do caso")
+    @app_commands.default_permissions(manage_messages=True)
+    @app_commands.checks.has_permissions(manage_messages=True)
+    async def caso(self, interaction: discord.Interaction, numero: app_commands.Range[int, 1]):
+        assert interaction.guild is not None
+        gid = str(interaction.guild.id)
+        await interaction.response.defer(ephemeral=True)
+        res = await self.db._run(  # filtra pelo servidor: o número é global
+            lambda: self.bot.supabase.table("user_infractions")
+            .select("*").eq("id", numero).eq("guild_id", gid).execute()
+        )
+        if not res.data:
+            return await interaction.followup.send(
+                embed=embeds.error(f"Caso `#{numero}` não encontrado neste servidor."), ephemeral=True,
+            )
+        it = res.data[0]
+        await interaction.followup.send(embed=embeds.log(f"Caso #{numero}: {it.get('type', '?')}", embeds.WARN, [
+            ("👤", "Usuário", f"<@{it.get('user_id')}>"),
+            ("👮", "Moderador", f"<@{it.get('moderator_id')}>"),
+            ("📅", "Quando", _fmt_date(it.get("created_at"))),
+            ("📝", "Motivo", _fmt_reason(it.get("reason"))[:1000]),
+        ]), ephemeral=True)
 
     @app_commands.command(name="remover-infracao", description="[Mod] Remove uma infração pelo ID.")
     @app_commands.guild_only()

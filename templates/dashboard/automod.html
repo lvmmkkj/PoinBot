@@ -83,7 +83,9 @@
 {% elif not am.get('log_channel_id') %}
 <div class="dx-aviso"><i data-lucide="info"></i><span><b>Sem canal de registros.</b> Escolha um para saber o que o AutoMod apagou.</span></div>
 {% endif %}
+<div class="dx-aviso"><i data-lucide="shield-alert"></i><span><b>Cuidado com Expulsar e Banir.</b> Comece só com Apagar e Advertir e teste antes. O Poin nunca expulsa nem bane a equipe pelo AutoMod e pausa depois de 5 remoções em 1 minuto.</span></div>
 <form method="POST" id="am-form" autocomplete="off">
+  <input type="hidden" name="confirmar_riscos" value="">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
   <div class="am-section">
@@ -378,6 +380,35 @@
   </div>
 
 </form>
+<script>
+// pede confirmação antes de enviar o que pode remover gente; o servidor confere de novo
+(function () {
+  var form = document.getElementById('am-form');
+  form.addEventListener('submit', function (e) {
+    var el = form.elements, riscos = [];
+    el.confirmar_riscos.value = '';
+    if (!el.automod_enabled.checked) return;
+    var punem = Array.prototype.some.call(form.querySelectorAll('input[name^="mod_"]:checked'), function (c) {
+      var m = c.name.match(/^mod_(\w+)_action_(ban|kick)$/);
+      return m && el['mod_' + m[1] + '_enabled'] && el['mod_' + m[1] + '_enabled'].checked;
+    });
+    if (punem) riscos.push('Há filtro que expulsa ou bane já na primeira infração.');
+    if (el.escalation_enabled && el.escalation_enabled.checked) {
+      var warns = form.querySelectorAll('[name="esc_warns[]"]'), acoes = form.querySelectorAll('[name="esc_action[]"]');
+      for (var i = 0; i < warns.length; i++)
+        if (+warns[i].value < 3 && /^(ban|kick)$/.test(acoes[i].value)) { riscos.push('O escalonamento expulsa ou bane com poucas advertências.'); break; }
+    }
+    if (el.mod_spam_enabled && el.mod_spam_enabled.checked && +el.mod_spam_threshold.value < 3) riscos.push('O filtro de spam pega conversa normal.');
+    ['emoji', 'newlines', 'mentions'].forEach(function (m) {
+      if (el['mod_' + m + '_enabled'] && el['mod_' + m + '_enabled'].checked && el['mod_' + m + '_limit'] && +el['mod_' + m + '_limit'].value < 2)
+        riscos.push('Um filtro com limite 1 pega mensagens normais.');
+    });
+    if (!riscos.length) return;
+    if (confirm(riscos.join('\n') + '\n\nSalvar mesmo assim?')) el.confirmar_riscos.value = '1';
+    else e.preventDefault();
+  });
+})();
+</script>
 
 <script>
   document.querySelectorAll('select[multiple]').forEach(select => {
