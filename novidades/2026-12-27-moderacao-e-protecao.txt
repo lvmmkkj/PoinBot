@@ -1,0 +1,34 @@
+titulo: 🛡️ Moderação mais clara e o seu servidor protegido
+---
+Olá a todos!
+
+Esta atualização é para quem cuida do servidor (e tem um mimo para quem só quer se divertir).
+
+### 📜 Logs refeitos
+- Os logs ficaram mais fáceis de ler, com o **motivo em destaque** e um **Clique para ver** que leva direto à mensagem :positive:.
+- Mensagem apagada ou editada vai junto em um **arquivo .txt**.
+
+### 🚩 Denúncias por reação
+Ligue com **/denuncias ativar** e escolha o emoji. Quem reagir denuncia a mensagem, sem aparecer para o denunciado, e a equipe resolve ali mesmo: apagar, silenciar, advertir ou ignorar.
+
+### 🚨 Anti-nuke
+Com o **/antinuke ativar**, quem apagar ou banir em massa perde os cargos na hora, e o dono é avisado. O **/antinuke liberar** devolve os cargos.
+
+As duas proteções também podem ser configuradas no site, na página **Moderação** do painel.
+
+### ⚖️ Punições organizadas
+- Cada servidor tem agora a **sua própria numeração de casos**.
+- Cartões de punição mais completos, sem log repetido.
+- O AutoMod avisa a equipe quando segura expulsões em massa.
+- O bot agora impede configurações que poderiam estragar o servidor.
+
+### 🎉 Para a diversão
+- **GIFs nas interações**, com a opção de escolher seu gênero para elas combinarem.
+- **Sorteios** com visual novo e botão para ver os participantes.
+- **/usuario** bem mais completo.
+
+- **Site oficial:** [poin.yngs.dev](https://poin.yngs.dev)
+- **Adicionar o Poin:** [Clique aqui](https://discord.com/oauth2/authorize?client_id=1545972933669818450&permissions=8&scope=bot%20applications.commands)
+- **</> Comunidade yngs.dev (suporte):** [discord.gg/snGDwy79Rs](https://discord.gg/snGDwy79Rs)
+
+Até a próxima atualização! 🦦🤎
