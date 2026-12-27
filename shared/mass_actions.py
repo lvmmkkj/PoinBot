@@ -9,6 +9,10 @@ import discord
 logger = logging.getLogger(__name__)
 
 
+_NOMES = {"ban": "Banimento em massa", "kick": "Expulsão em massa", "mute": "Castigo em massa",
+          "role_add": "Entrega de cargo", "role_remove": "Retirada de cargo"}
+
+
 class MassActionService:
     def __init__(self, bot):
         self.bot = bot
@@ -60,7 +64,7 @@ class MassActionService:
             return
 
         emb = discord.Embed(
-            title=f"<:y_tempo:1585488774459039787> {action.replace('_', ' ').title()} em andamento...",
+            title=f"<:y_tempo:1585488774459039787> {_NOMES.get(action, action)} em andamento...",
             description=f"Processando 0/{len(targets)}",
             color=0xFEE75C,
         )
@@ -160,7 +164,7 @@ class MassActionService:
             return
 
         emb = discord.Embed(
-            title=f"<:positive:1566274397466009691> {action.replace('_', ' ').title()} Concluído",
+            title=f"<:positive:1566274397466009691> {_NOMES.get(action, action)} Concluído",
             description=(
                 f"**Total alvo:** {len(targets)}\n"
                 f"**Sucessos:** {success}\n"

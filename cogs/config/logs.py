@@ -449,7 +449,7 @@ class LoggingCog(commands.Cog):
             guild.id, "Mensagem Apagada", payload.channel_id, payload.message_id, autor, criada,
             cached["content"], cached["attachments"], thumb=cached["avatar_url"],
         )
-        completo = self._txt_apagada(f"@{cached['author_name']}", payload.channel_id, payload.message_id,
+        completo = self._txt_apagada(f"@{cached['author_name']}", getattr(guild.get_channel_or_thread(payload.channel_id), "name", payload.channel_id), payload.message_id,
                                      criada, cached["content"], cached["attachments"])
         await self._enviar(guild, ["msg_delete", "messages"], emb, completo, "mensagem-apagada.txt")
 
@@ -491,7 +491,7 @@ class LoggingCog(commands.Cog):
             message.channel.id, message.id, self._quem(message.author), message.created_at,
             conteudo, anexos, por=por, extra=mencoes, rodape=rodape, thumb=message.author.display_avatar.url,
         )
-        completo = self._txt_apagada(f"@{message.author.name}", message.channel.id, message.id,
+        completo = self._txt_apagada(f"@{message.author.name}", getattr(message.channel, "name", message.channel.id), message.id,
                                      message.created_at, conteudo, anexos)
         await self._enviar(guild, ["msg_delete", "messages"], emb, completo, "mensagem-apagada.txt")
 
