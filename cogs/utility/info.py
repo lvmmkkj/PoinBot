@@ -25,6 +25,22 @@ except ImportError:
     logger.warning("[info] psutil não instalado — informações de memória indisponíveis.")
 
 
+_INSIGNIAS = {
+    "staff": "Equipe do Discord", "partner": "Parceiro", "hypesquad": "HypeSquad Events",
+    "hypesquad_bravery": "HypeSquad Bravery", "hypesquad_brilliance": "HypeSquad Brilliance",
+    "hypesquad_balance": "HypeSquad Balance", "bug_hunter": "Caçador de bugs",
+    "bug_hunter_level_2": "Caçador de bugs nível 2", "early_supporter": "Apoiador inicial",
+    "verified_bot_developer": "Desenvolvedor verificado", "active_developer": "Desenvolvedor ativo",
+    "discord_certified_moderator": "Moderador certificado", "verified_bot": "Bot verificado",
+}
+_PERMISSOES = {
+    "manage_guild": "Gerenciar servidor", "manage_roles": "Gerenciar cargos", "manage_channels": "Gerenciar canais",
+    "manage_messages": "Gerenciar mensagens", "manage_webhooks": "Gerenciar webhooks",
+    "manage_nicknames": "Gerenciar apelidos", "ban_members": "Banir", "kick_members": "Expulsar",
+    "moderate_members": "Castigar", "mention_everyone": "Mencionar @everyone", "view_audit_log": "Ver auditoria",
+}
+
+
 def _barra_progresso(atual: int, total: int, tamanho: int = 12) -> str:
     if total <= 0:
         return "▱" * tamanho
@@ -185,42 +201,79 @@ class InfoCog(commands.Cog):
                 pass
 
         cor = _safe_color(alvo)
+        membro = alvo if isinstance(alvo, discord.Member) else None
+        quando = lambda d: f"<t:{int(d.timestamp())}:D> (<t:{int(d.timestamp())}:R>)"
 
         c = comp.container(accent=cor)
         c.add_item(comp.section(
-            f"## <:y_usuario:1585488784206594089> Perfil de {alvo.name}\n*{alvo.mention}*",
+            f"## <:y_usuario:1585488784206594089> {alvo.display_name}\n{alvo.mention} · `{alvo.name}`",
             accessory=comp.thumb(alvo.display_avatar.url),
         ))
         c.add_item(comp.separator())
 
-        linhas = [f"`{alvo.id}`" + (" · <:y_bot:1585488834827784343> bot" if alvo.bot else "") + (f" · apelido **{alvo.nick}**" if getattr(alvo, "nick", None) else "")]
-        datas = f"Conta criada <t:{int(alvo.created_at.timestamp())}:R>"
-        if isinstance(alvo, discord.Member) and alvo.joined_at:
-            datas += f" · entrou <t:{int(alvo.joined_at.timestamp())}:R>"
-        if isinstance(alvo, discord.Member) and alvo.premium_since:
-            datas += f" · impulsiona <t:{int(alvo.premium_since.timestamp())}:R>"
-        c.add_item(comp.text("\n".join([*linhas, datas])))
+        conta = [f"**ID:** `{alvo.id}`", f"**Conta criada:** {quando(alvo.created_at)}"]
+        if alvo.bot:
+            conta.append("**Tipo:** <:y_bot:1585488834827784343> aplicativo")
+        if insignias := [_INSIGNIAS[f.name] for f in alvo.public_flags.all() if f.name in _INSIGNIAS]:
+            conta.append(f"**Insígnias:** {', '.join(insignias)}")
+        c.add_item(comp.text("**Conta**\n" + "\n".join(conta)))
 
-        if interaction.guild and dados and isinstance(alvo, discord.Member):
+        if membro:
+            linhas = []
+            if membro.nick:
+                linhas.append(f"**Apelido:** {discord.utils.escape_markdown(membro.nick)}")
+            if membro.joined_at:
+                linhas.append(f"**Entrou:** {quando(membro.joined_at)}")
+                antes = sum(1 for m in membro.guild.members if m.joined_at and m.joined_at < membro.joined_at)
+                linhas.append(f"**Ordem de chegada:** {antes + 1}º de {membro.guild.member_count}")
+            if membro.guild.owner_id == membro.id:
+                linhas.append("**Dono(a) do servidor**")
+            if len(membro.roles) > 1:
+                linhas.append(f"**Maior cargo:** {membro.top_role.mention}")
+            if membro.premium_since:
+                linhas.append(f"**Impulsiona desde:** {quando(membro.premium_since)}")
+            if membro.is_timed_out():
+                linhas.append(f"**Castigado até:** <t:{int(membro.timed_out_until.timestamp())}:f>")
+            c.add_item(comp.separator())
+            c.add_item(comp.text("**No servidor**\n" + "\n".join(linhas)))
+
+        if membro and dados:
             dentro, necessario = xp_no_nivel(exp, nivel)
             pct = round(dentro / necessario * 100) if necessario > 0 else 0
             c.add_item(comp.text(
-                f"**<:y_grafico:1585488787985797170> Nível Atual**\n"
-                f"**Nível** `{nivel}` · **XP Total** `{exp}`\n"
+                f"**<:y_grafico:1585488787985797170> Nível {nivel}** · `{exp}` de XP\n"
                 f"{_barra_progresso(dentro, necessario)} `{pct}%`"
             ))
 
-        if isinstance(alvo, discord.Member):
-            cargos = [r.mention for r in reversed(alvo.roles[1:])]
-            if cargos:
-                texto_cargos = " ".join(cargos)
-                if len(texto_cargos) > 1000:
-                    texto_cargos = texto_cargos[:1000].rsplit(" ", 1)[0] + " ... (truncado)"  # não corta menção ao meio
-                c.add_item(comp.text(f"**🏷️ Cargos ({len(cargos)})**\n{texto_cargos}"))
+        if membro and (cargos := [r.mention for r in reversed(membro.roles[1:])]):
+            texto_cargos = " ".join(cargos)
+            if len(texto_cargos) > 1000:
+                texto_cargos = texto_cargos[:1000].rsplit(" ", 1)[0] + " ... (truncado)"  # não corta menção ao meio
+            c.add_item(comp.text(f"**🏷️ Cargos ({len(cargos)})**\n{texto_cargos}"))
+
+        botoes = [ui.Button(label="Avatar", emoji="🖼️", url=alvo.display_avatar.url)]
+        completo = await _buscar_usuario(interaction.client, alvo.id)  # o banner só vem pela API
+        if completo and completo.banner:
+            botoes.append(ui.Button(label="Banner", emoji="🏞️", url=completo.banner.url))
+        if membro:
+            botao = ui.Button(label="Permissões", emoji="🛡️", style=discord.ButtonStyle.secondary)
+
+            async def permissoes(i: discord.Interaction) -> None:
+                if membro.guild_permissions.administrator:
+                    texto = "**Administrador**: pode tudo."
+                else:
+                    graves = [n for p, n in _PERMISSOES.items() if getattr(membro.guild_permissions, p)]
+                    texto = ", ".join(graves) or "Nenhuma permissão de administração ou moderação."
+                await i.response.send_message(f"Permissões de {membro.mention}: {texto}", ephemeral=True,
+                                              allowed_mentions=discord.AllowedMentions.none())
+
+            botao.callback = permissoes
+            botoes.append(botao)
+        c.add_item(ui.ActionRow(*botoes))
 
         view = ui.LayoutView()
         view.add_item(c)
-        await interaction.followup.send(view=view)
+        await interaction.followup.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @group.command(
         name="servidor",

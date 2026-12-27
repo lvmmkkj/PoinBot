@@ -13,6 +13,7 @@ Para desligar tudo em um canal: `/config travas com:diversao`.
 from __future__ import annotations
 
 import hashlib
+import logging
 import random
 import re
 from datetime import datetime, timedelta, timezone
@@ -22,12 +23,14 @@ from discord import app_commands, ui
 from discord.ext import commands
 
 from cogs.moderation.automod import _compiled
+from shared.gifs import escolher_gif
 from utils import components as comp, embeds
 
 # Brasília (sem horário de verão desde 2019): o resultado do dia vira à meia-noite.
 _FUSO = timezone(timedelta(hours=-3))
 
 _SEM_PING = discord.AllowedMentions.none()
+logger = logging.getLogger(__name__)
 
 _LINK_RE = re.compile(
     r"(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)\S+"
@@ -126,6 +129,69 @@ def _cartao(conteudo: str, *, accent: int = embeds.PRIMARY,
     return comp.layout(c)
 
 
+_GENEROS = {"h": ("♂️", "Homem"), "m": ("♀️", "Mulher")}
+
+
+async def _ler_genero(bot, user_id: int) -> str | None:
+    try:
+        res = await bot.db._run(
+            lambda: bot.supabase.table("user_genero").select("genero").eq("user_id", str(user_id)).limit(1).execute()
+        )
+        return res.data[0]["genero"] if res.data else None
+    except Exception as e:
+        logger.warning("[interagir] gênero %s: %s", user_id, e)
+        return None
+
+
+class EscolherGenero(ui.View):
+    def __init__(self) -> None:
+        super().__init__(timeout=120)
+        for valor, (emoji, nome) in [*_GENEROS.items(), (None, ("🚫", "Não informar"))]:
+            botao = ui.Button(label=nome, emoji=emoji, style=discord.ButtonStyle.secondary)
+            botao.callback = self._salvar(valor, nome)
+            self.add_item(botao)
+
+    @staticmethod
+    def _salvar(valor: str | None, nome: str):
+        async def callback(interaction: discord.Interaction) -> None:
+            bot, uid = interaction.client, str(interaction.user.id)
+            tabela = lambda: bot.supabase.table("user_genero")
+            try:
+                if valor:
+                    await bot.db._run(lambda: tabela().upsert({"user_id": uid, "genero": valor}).execute())
+                else:
+                    await bot.db._run(lambda: tabela().delete().eq("user_id", uid).execute())
+            except Exception as e:
+                logger.error("[interagir] salvar gênero %s: %s", uid, e)
+                return await interaction.response.edit_message(content="Não consegui salvar agora. Tente de novo.", view=None)
+            await interaction.response.edit_message(
+                content=f"Salvo: **{nome}**. Os próximos GIFs já consideram isso." if valor
+                else "Pronto, apaguei. Os GIFs voltam a ser aleatórios.", view=None,
+            )
+        return callback
+
+
+async def _cartao_interacao(bot, titulo: str, acao: str, a: discord.abc.User, b: discord.abc.User):
+    """(container, botão de gênero) com o GIF que combina com as duas pessoas."""
+    genero_a, genero_b = await _ler_genero(bot, a.id), await _ler_genero(bot, b.id)
+    c = comp.container(accent=embeds.PRIMARY)
+    c.add_item(comp.text(f"### {titulo}"))
+    if gif := escolher_gif(acao, genero_a, genero_b):
+        c.add_item(comp.gallery(gif))
+    if not (genero_a and genero_b):
+        c.add_item(comp.text("-# Quer GIFs que combinem com vocês? Cada um escolhe o seu gênero no botão abaixo."))
+    botao = ui.Button(label="Meu gênero", emoji="⚙️", style=discord.ButtonStyle.secondary)
+
+    async def abrir(interaction: discord.Interaction) -> None:
+        await interaction.response.send_message(
+            "Como você quer aparecer nos GIFs? Isso é opcional e só serve para isso.",
+            view=EscolherGenero(), ephemeral=True,
+        )
+
+    botao.callback = abrir
+    return c, botao
+
+
 class _ViewTemporaria(ui.LayoutView):
     """View com botão que se desativa quando expira."""
 
@@ -137,7 +203,9 @@ class _ViewTemporaria(ui.LayoutView):
     async def on_timeout(self) -> None:
         if self.origem is None or self.botao is None:
             return
-        self.botao.disabled = True
+        for item in self.walk_children():
+            if isinstance(item, ui.Button):
+                item.disabled = True
         try:
             await self.origem.edit_original_response(view=self, allowed_mentions=_SEM_PING)
         except discord.HTTPException:
@@ -147,21 +215,21 @@ class _ViewTemporaria(ui.LayoutView):
 class RetribuirView(_ViewTemporaria):
     """Interação com um botão para o alvo devolver (uma única vez)."""
 
-    def __init__(self, autor: discord.abc.User, alvo: discord.abc.User, acao: str) -> None:
+    def __init__(self, autor: discord.abc.User, alvo: discord.abc.User, acao: str, cartao=None) -> None:
         super().__init__(timeout=120)
         self.autor_id = autor.id
         self.alvo_id = alvo.id
         self.acao = acao
         emoji, _, frase, _ = _ACOES[acao]
 
-        c = comp.container(accent=embeds.PRIMARY)
-        c.add_item(comp.section(
-            f"### {emoji} {frase.format(a=autor.mention, b=alvo.mention)}",
-            accessory=comp.thumb(autor.display_avatar.url),
-        ))
-        self.botao = ui.Button(label="Retribuir", emoji="🔁", style=discord.ButtonStyle.secondary)
+        if cartao:
+            c, genero = cartao
+        else:
+            c, genero = comp.container(accent=embeds.PRIMARY), None
+            c.add_item(comp.text(f"### {emoji} {frase.format(a=autor.mention, b=alvo.mention)}"))
+        self.botao = ui.Button(label="Retribuir", emoji="🔁", style=discord.ButtonStyle.primary)
         self.botao.callback = self._retribuir
-        c.add_item(ui.ActionRow(self.botao))
+        c.add_item(ui.ActionRow(*[b for b in (self.botao, genero) if b]))
         self.add_item(c)
 
     async def _retribuir(self, interaction: discord.Interaction) -> None:
@@ -175,10 +243,14 @@ class RetribuirView(_ViewTemporaria):
         self.stop()
         await interaction.response.edit_message(view=self, allowed_mentions=_SEM_PING)
         emoji, _, frase, _ = _ACOES[self.acao]
-        await interaction.followup.send(view=_cartao(
-            f"### {emoji} {frase.format(a=interaction.user.mention, b=f'<@{self.autor_id}>')} de volta!",
-            avatar=interaction.user.display_avatar.url,
-        ))
+        autor = discord.Object(self.autor_id)
+        c, genero = await _cartao_interacao(
+            interaction.client,
+            f"{emoji} {frase.format(a=interaction.user.mention, b=f'<@{self.autor_id}>')} de volta!",
+            self.acao, interaction.user, autor,
+        )
+        c.add_item(ui.ActionRow(genero))
+        await interaction.followup.send(view=comp.layout(c), allowed_mentions=_SEM_PING)
 
 
 class RespeitoView(_ViewTemporaria):
@@ -398,10 +470,14 @@ class FunCog(commands.Cog):
                 ),
                 allowed_mentions=_SEM_PING,
             )
-        view = RetribuirView(autor, membro, acao.value)
+        await interaction.response.defer()  # ler os gêneros pode passar dos 3 s
+        cartao = await _cartao_interacao(
+            self.bot, f"{emoji} {frase.format(a=autor.mention, b=membro.mention)}", acao.value, autor, membro,
+        )
+        view = RetribuirView(autor, membro, acao.value, cartao)
         view.origem = interaction
         # Só o alvo é notificado
-        await interaction.response.send_message(
+        await interaction.followup.send(
             view=view, allowed_mentions=discord.AllowedMentions(users=[membro]),
         )
 

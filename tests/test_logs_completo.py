@@ -25,7 +25,7 @@ class LogCompleto(unittest.IsolatedAsyncioTestCase):
 
         antes.content, depois.content = "oi", "ola"
         await cog.on_message_edit(antes, depois)
-        self.assertIsNone(cog._enviar.call_args.args[3])
+        self.assertIn("ola", cog._enviar.call_args.args[3])  # o .txt vai sempre
 
     def test_auditoria(self):
         def entrada(acao, antes, depois):

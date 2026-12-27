@@ -6,6 +6,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from shared.mass_actions import MassActionService
+from shared.protecoes import permissoes_graves
 from utils import embeds
 
 logger = logging.getLogger(__name__)

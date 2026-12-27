@@ -90,16 +90,27 @@ def premium(description: str, *, title: str = f"{GEM} Premium") -> discord.Embed
     return base(title, description, color=PREMIUM).set_thumbnail(url=poin("premium"))
 
 
+def destaque(texto) -> str:
+    """Bloco que salta aos olhos (motivo, conteúdo de mensagem)."""
+    return "```\n" + str(texto).replace("```", "ʼʼʼ") + "\n```"
+
+
 def log(titulo: str, cor: int, linhas=(), *, autor=None, thumb: str | None = None) -> discord.Embed:
     """Embed de log: uma linha `ícone Rótulo: valor` por campo e quem fez a ação no rodapé.
 
     Os ícones já saem trocados aqui porque o envio usa `texto_original()` (o conteúdo é de usuário).
     """
+    corpo, motivos = [], []
+    for ic, rotulo, valor in linhas:
+        if valor in (None, ""):
+            continue
+        if rotulo.startswith("Motivo"):  # vai no fim, em bloco, para não sumir no meio dos campos
+            motivos.append(f"{trocar(ic)} **{rotulo}:**\n{destaque(str(valor)[:1000])}")
+        else:
+            corpo.append(f"{trocar(ic)} **{rotulo}:** {valor}")
     emb = discord.Embed(
         title=titulo, color=cor, timestamp=datetime.now(timezone.utc),
-        description="\n".join(
-            f"{trocar(ic)} **{rotulo}:** {valor}" for ic, rotulo, valor in linhas if valor not in (None, "")
-        )[:4096] or None,
+        description="\n".join(corpo + motivos)[:4096] or None,
     )
     if thumb:
         emb.set_thumbnail(url=thumb)

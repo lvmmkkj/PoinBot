@@ -119,8 +119,7 @@ class ModeracaoCog(commands.Cog):
             logger.exception(
                 "ModeracaoCog._registrar_infracao (Guild: %s, User: %s, Tipo: %s): %s",
                 guild_id, user_id, tipo, e,
-            )
-            return None
+            )  # segue: o log do servidor sai mesmo sem o número do caso
 
         try:
             guild = self.bot.get_guild(int(guild_id))
@@ -203,6 +202,35 @@ class ModeracaoCog(commands.Cog):
         view.add_item(c)
         return view
 
+    def _card_punicao(
+        self, titulo: str, cor: int, alvo: discord.abc.User, moderador: discord.abc.User, motivo: str,
+        *, caso: int | None = None, duracao: str | None = None, fim: datetime | None = None, dm: bool | None = None,
+    ) -> ui.LayoutView:
+        linhas = [f"**Usuário:** {alvo.mention} (`{alvo}`)", f"**ID:** `{alvo.id}`",
+                  f"**Moderador:** {moderador.mention}"]
+        if duracao:
+            linhas.append(f"**Duração:** {duracao}")
+        if fim:
+            linhas.append(f"**Termina:** <t:{int(fim.timestamp())}:f> (<t:{int(fim.timestamp())}:R>)")
+        if caso:
+            linhas.append(f"**Caso:** `#{caso}`")
+        c = comp.container(accent=cor)
+        c.add_item(comp.text(titulo))
+        c.add_item(comp.section("\n".join(linhas), accessory=comp.thumb(alvo.display_avatar.url)))
+        c.add_item(comp.separator())
+        c.add_item(comp.text(f"**📝 Motivo**\n{embeds.destaque(_fmt_reason(motivo))}"))
+        rodape = f"<t:{int(discord.utils.utcnow().timestamp())}:f>"
+        if dm is not None:
+            rodape += " · " + ("📨 Avisado(a) por DM" if dm else "📪 Não foi possível avisar por DM")
+        c.add_item(comp.text(f"-# {rodape}"))
+        view = ui.LayoutView()
+        view.add_item(c)
+        return view
+
+    def _marcar(self, guild_id: int, user_id: int, acao: str) -> None:
+        if log_cog := self.bot.get_cog("LoggingCog"):
+            log_cog.marcar_comando(guild_id, user_id, acao)
+
     # ═══════════════════════════════════════════════════════
     # Punições
     # ═══════════════════════════════════════════════════════
@@ -230,6 +258,7 @@ class ModeracaoCog(commands.Cog):
 
         await interaction.response.defer()
         dm_ok = await self._avisar_dm(membro, interaction.guild, "🔨 Você foi banido(a)", motivo)
+        self._marcar(interaction.guild.id, membro.id, "BAN")
         await membro.ban(
             reason=_audit(interaction.user, motivo),
             delete_message_seconds=apagar_mensagens,
@@ -238,12 +267,8 @@ class ModeracaoCog(commands.Cog):
             str(interaction.guild.id), str(membro.id), str(interaction.user.id), "BAN", motivo, prova=prova,
         )
 
-        await interaction.followup.send(view=self._card(
-            "## 🔨 Membro Banido",
-            f"**Usuário:** {membro.mention} (`{membro}`)\n"
-            f"**Motivo:** {_fmt_reason(motivo)}{self._linha_caso(caso)}\n"
-            f"-# {'Avisado por DM.' if dm_ok else 'Não foi possível avisar por DM.'}",
-            embeds.ERROR, membro.display_avatar.url,
+        await interaction.followup.send(view=self._card_punicao(
+            "## 🔨 Membro Banido", embeds.ERROR, membro, interaction.user, motivo, caso=caso, dm=dm_ok,
         ))
 
     @app_commands.command(name="desbanir", description="[Mod] Desbane um usuário pelo ID.")
@@ -273,6 +298,7 @@ class ModeracaoCog(commands.Cog):
             )
 
         try:
+            self._marcar(interaction.guild.id, user.id, "UNBAN")
             await interaction.guild.unban(user, reason=_audit(interaction.user, motivo))
         except discord.NotFound:
             return await interaction.followup.send(
@@ -282,10 +308,8 @@ class ModeracaoCog(commands.Cog):
         self._registrar_em_background(
             str(interaction.guild.id), str(user.id), str(interaction.user.id), "UNBAN", motivo,
         )
-        await interaction.followup.send(view=self._card(
-            "## 🔓 Membro Desbanido",
-            f"**Usuário:** {user.mention} (`{user}`)\n**Motivo:** {_fmt_reason(motivo)}",
-            embeds.SUCCESS, user.display_avatar.url,
+        await interaction.followup.send(view=self._card_punicao(
+            "## 🔓 Membro Desbanido", embeds.SUCCESS, user, interaction.user, motivo,
         ))
 
     @app_commands.command(name="expulsar", description="[Mod] Expulsa um membro do servidor.")
@@ -306,17 +330,14 @@ class ModeracaoCog(commands.Cog):
 
         await interaction.response.defer()
         dm_ok = await self._avisar_dm(membro, interaction.guild, "👢 Você foi expulso(a)", motivo)
+        self._marcar(interaction.guild.id, membro.id, "KICK")
         await membro.kick(reason=_audit(interaction.user, motivo))
         caso = await self._registrar_infracao(
             str(interaction.guild.id), str(membro.id), str(interaction.user.id), "KICK", motivo, prova=prova,
         )
 
-        await interaction.followup.send(view=self._card(
-            "## 👢 Membro Expulso",
-            f"**Usuário:** {membro.mention} (`{membro}`)\n"
-            f"**Motivo:** {_fmt_reason(motivo)}{self._linha_caso(caso)}\n"
-            f"-# {'Avisado por DM.' if dm_ok else 'Não foi possível avisar por DM.'}",
-            embeds.WARN, membro.display_avatar.url,
+        await interaction.followup.send(view=self._card_punicao(
+            "## 👢 Membro Expulso", embeds.WARN, membro, interaction.user, motivo, caso=caso, dm=dm_ok,
         ))
 
     @app_commands.command(name="silenciar", description="[Mod] Aplica castigo (timeout) em um membro.")
@@ -346,24 +367,22 @@ class ModeracaoCog(commands.Cog):
             )
 
         await interaction.response.defer()
+        self._marcar(interaction.guild.id, membro.id, "TIMEOUT")
         await membro.timeout(timedelta(minutes=minutos), reason=_audit(interaction.user, motivo))
         duracao = _fmt_duracao(minutos)
         caso = await self._registrar_infracao(
             str(interaction.guild.id), str(membro.id), str(interaction.user.id),
             "TIMEOUT", motivo, minutos=minutos, prova=prova,
         )
-        await self._avisar_dm(
+        dm_ok = await self._avisar_dm(
             membro, interaction.guild, "🔇 Você foi silenciado(a)", motivo,
             extra=f"\n**Duração:** {duracao}",
         )
 
         fim = discord.utils.utcnow() + timedelta(minutes=minutos)
-        await interaction.followup.send(view=self._card(
-            "## 🔇 Membro Silenciado",
-            f"**Usuário:** {membro.mention}\n"
-            f"**Duração:** {duracao} (termina <t:{int(fim.timestamp())}:R>)\n"
-            f"**Motivo:** {_fmt_reason(motivo)}{self._linha_caso(caso)}",
-            embeds.WARN, membro.display_avatar.url,
+        await interaction.followup.send(view=self._card_punicao(
+            "## 🔇 Membro Silenciado", embeds.WARN, membro, interaction.user, motivo,
+            caso=caso, duracao=duracao, fim=fim, dm=dm_ok,
         ))
 
     @app_commands.command(name="desilenciar", description="[Mod] Remove o castigo (timeout) de um membro.")
@@ -389,10 +408,8 @@ class ModeracaoCog(commands.Cog):
         self._registrar_em_background(
             str(interaction.guild.id), str(membro.id), str(interaction.user.id), "UNTIMEOUT", motivo,
         )
-        await interaction.response.send_message(view=self._card(
-            "## <:y_som:1585488837625520163> Castigo Removido",
-            f"{membro.mention} não está mais silenciado(a).\n**Motivo:** {_fmt_reason(motivo)}",
-            embeds.SUCCESS, membro.display_avatar.url,
+        await interaction.response.send_message(view=self._card_punicao(
+            "## <:y_som:1585488837625520163> Castigo Removido", embeds.SUCCESS, membro, interaction.user, motivo,
         ))
 
     @app_commands.command(name="advertir", description="[Mod] Aplica uma advertência a um membro.")

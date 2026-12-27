@@ -8,6 +8,7 @@ import discord
 from discord import ui
 
 from shared.economy_service import taxa_pagamento
+from shared.protecoes import permissoes_graves
 from shared.shop_service import ler_data, preco_atual, promocao_ativa
 from utils import components as comp
 from utils import embeds
@@ -384,7 +385,9 @@ async def usar_item(cog, inter: discord.Interaction, entrada: dict) -> str:
         except Exception as e:
             logger.exception("[loja] xp de uso item=%s user=%s: %s", item.get("id"), inter.user.id, e)
             partes.append("Não consegui creditar o XP. Avise a staff.")
-    if role:
+    if role and permissoes_graves(role):
+        partes.append("Este cargo tem permissão de administração, então não entrego. Avise a staff.")
+    elif role:
         try:
             if role in inter.user.roles and res.get("expires_at") and not res.get("renewed"):
                 # já tinha o cargo por fora: o vencimento não deve tirá-lo

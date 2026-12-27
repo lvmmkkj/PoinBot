@@ -967,10 +967,9 @@ class ProfileCog(commands.Cog):
         # ─── Rank do servidor ───
         server_rank = 0
         try:
-            meus = await self.db.get_user_level(gid, uid)
-            if meus:
-                exp, weekly = int(meus.get("exp") or 0), int(meus.get("weekly_exp") or 0)
-                server_rank = (await self._posicoes(gid, exp, weekly))[0]
+            meus = await self.db.get_user_level(gid, uid) or {}  # sem XP também tem posição, como no /rank
+            exp, weekly = int(meus.get("exp") or 0), int(meus.get("weekly_exp") or 0)
+            server_rank = (await self._posicoes(gid, exp, weekly))[0]
         except Exception as e:
             logger.error(f"Cog: Profile | /perfil ver | {uid}", exc_info=e)
 

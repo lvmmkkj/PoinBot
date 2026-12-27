@@ -147,12 +147,25 @@ def _valor(chave: str, v) -> str:
     if isinstance(v, discord.Asset):
         return f"[ver imagem]({v.url})"
     if getattr(v, "mention", None):
-        return v.mention
+        # o cargo @everyone tem .mention "@@everyone"
+        return "@everyone" if getattr(v, "name", None) == "@everyone" else v.mention
     if getattr(v, "name", None):
         return str(v.name)
     if isinstance(v, discord.Object):
         return f"`{v.id}`"
     return str(v)[:1000]
+
+
+def _diff_overwrite(antes: dict, depois: dict) -> list[str]:
+    """Cada permissão do canal que mudou: ➖ neutra, ✅ liberada, ❌ negada."""
+    def estado(d):
+        nomes = {}
+        for chave, sinal in (("allow", "✅"), ("deny", "❌")):
+            nomes.update({n: sinal for n, ligado in (d.get(chave) or []) if ligado})
+        return nomes
+    a, d = estado(antes), estado(depois)
+    return [f"`{n.replace('_', ' ')}` {a.get(n, '➖')} → {d.get(n, '➖')}"
+            for n in sorted(a.keys() | d.keys()) if a.get(n) != d.get(n)][:20]
 
 
 def embed_auditoria(entry: discord.AuditLogEntry, autor=None) -> "tuple[discord.Embed, str] | None":
@@ -191,6 +204,8 @@ def embed_auditoria(entry: discord.AuditLogEntry, autor=None) -> "tuple[discord.
     mudancas = []
     if feminino is None:
         linhas.append(("👤", "Para", _valor("", entry.extra)))
+        if bits := _diff_overwrite(antes, depois):
+            mudancas.append(("🛡️", "Mudanças", "\n" + "\n".join(bits)))
     else:
         for chave, (icone, rotulo) in _CAMPOS.items():
             if chave not in antes and chave not in depois:
@@ -256,6 +271,16 @@ class LoggingCog(commands.Cog):
         self.message_cache = BoundedMessageCache(max_per_channel=300)
         self._exclusoes_vistas: dict[int, int] = {}
         self._votos: OrderedDict[int, list[str]] = OrderedDict()
+        self._por_comando: dict[tuple[int, int, str], float] = {}
+
+    def marcar_comando(self, guild_id: int, user_id: int, acao: str) -> None:
+        """Punição dada por comando já tem log próprio: os eventos dela não repetem."""
+        agora = time.time()
+        self._por_comando = {k: v for k, v in self._por_comando.items() if agora - v < 30}
+        self._por_comando[(guild_id, user_id, acao)] = agora
+
+    def _foi_comando(self, guild_id: int, user_id: int, acao: str) -> bool:
+        return time.time() - self._por_comando.get((guild_id, user_id, acao), 0) < 30
 
     def _can_send_to_channel(self, guild: discord.Guild, canal) -> bool:
         if canal is None or not hasattr(canal, "permissions_for"):
@@ -311,8 +336,9 @@ class LoggingCog(commands.Cog):
         except Exception:
             return {}
 
-    async def _enviar(self, guild: discord.Guild, tipos, embed: discord.Embed, completo: str | None = None):
-        """`completo`: texto que não coube no embed, vai anexado como .txt."""
+    async def _enviar(self, guild: discord.Guild, tipos, embed: discord.Embed, completo: str | None = None,
+                      nome: str = "mensagem-completa.txt"):
+        """`completo`: texto anexado como .txt."""
         if not guild:
             return
         if isinstance(tipos, str):
@@ -343,7 +369,7 @@ class LoggingCog(commands.Cog):
 
             arquivo = None
             if completo and canal.permissions_for(guild.me).attach_files:  # sem a permissão, vai só o embed
-                arquivo = discord.File(io.BytesIO(completo.encode("utf-8")), filename="mensagem-completa.txt")
+                arquivo = discord.File(io.BytesIO(completo.encode("utf-8")), filename=nome)
 
             try:
                 with texto_original():
@@ -382,9 +408,18 @@ class LoggingCog(commands.Cog):
     def _anexos(urls: list[str]) -> str | None:
         return ", ".join(f"`{u.split('?')[0].rsplit('/', 1)[-1][:90]}`" for u in urls[:10]) or None
 
-    def _embed_apagada(self, titulo, canal_id, msg_id, autor, criada, conteudo, anexos, por=None, extra=(), rodape=None, thumb=None):
+    @staticmethod
+    def _txt_apagada(autor, canal_id, msg_id, criada, conteudo, anexos) -> str:
+        linhas = [f"Autor: {autor}", f"Canal: {canal_id}", f"ID da mensagem: {msg_id}",
+                  f"Criada em: {criada:%d/%m/%Y %H:%M:%S} UTC", "", conteudo or "(sem texto)"]
+        if anexos:
+            linhas += ["", "Anexos:", *anexos]
+        return "\n".join(linhas)
+
+    def _embed_apagada(self, guild_id, titulo, canal_id, msg_id, autor, criada, conteudo, anexos, por=None, extra=(), rodape=None, thumb=None):
         emb = embeds.log(titulo, COR_DELETE, [
             ("💬", "Canal", f"<#{canal_id}>"),
+            ("🔗", "Mensagem", f"[Clique para ver](https://discord.com/channels/{guild_id}/{canal_id}/{msg_id})"),
             ("🆔", "ID da mensagem", f"`{msg_id}`"),
             ("👤", "Autor da mensagem", autor),
             ("📅", "Mensagem criada", f"<t:{int(criada.timestamp())}:R>"),
@@ -392,7 +427,7 @@ class LoggingCog(commands.Cog):
             ("📎", "Anexos", self._anexos(anexos)),
             *extra,
         ], autor=rodape, thumb=thumb)
-        texto = self._cortar(conteudo, 3500) or "*Sem texto*"
+        texto = embeds.destaque(self._cortar(conteudo, 3000)) if conteudo else "*Sem texto*"
         emb.description = f"{emb.description}\n\n{trocar('📝')} **Conteúdo**\n{texto}"[:4096]
         return emb
 
@@ -408,14 +443,15 @@ class LoggingCog(commands.Cog):
         guild = self.bot.get_guild(payload.guild_id)
         if not cached or not guild:
             return
+        autor = f"@{cached['author_name']} ({cached['author_mention']})"
+        criada = discord.utils.snowflake_time(payload.message_id)
         emb = self._embed_apagada(
-            "Mensagem Apagada", payload.channel_id, payload.message_id,
-            f"@{cached['author_name']} ({cached['author_mention']})",
-            discord.utils.snowflake_time(payload.message_id),
+            guild.id, "Mensagem Apagada", payload.channel_id, payload.message_id, autor, criada,
             cached["content"], cached["attachments"], thumb=cached["avatar_url"],
         )
-        completo = cached["content"] if len(cached["content"]) > 3500 else None
-        await self._enviar(guild, ["msg_delete", "messages"], emb, completo)
+        completo = self._txt_apagada(f"@{cached['author_name']}", payload.channel_id, payload.message_id,
+                                     criada, cached["content"], cached["attachments"])
+        await self._enviar(guild, ["msg_delete", "messages"], emb, completo, "mensagem-apagada.txt")
 
     @commands.Cog.listener()
     async def on_message_delete(self, message: discord.Message):
@@ -434,7 +470,7 @@ class LoggingCog(commands.Cog):
             if entry and entry.user and self._exclusao_nova(entry, message.channel.id):
                 rodape = entry.user
                 bot_id = self.bot.user.id if self.bot.user else None
-                por = "AutoMod (filtro automático)" if entry.user.id == bot_id else self._quem(entry.user)
+                por = "Poin (filtro automático ou denúncia)" if entry.user.id == bot_id else self._quem(entry.user)
             if not por:
                 por = "o autor ou não identificado"
 
@@ -451,12 +487,13 @@ class LoggingCog(commands.Cog):
             alvos = (["`@everyone` / `@here`"] if message.mention_everyone else []) + [u.mention for u in message.mentions[:5]]
             mencoes.append(("🔔", "Menções", " ".join(alvos)))
         emb = self._embed_apagada(
-            "👻 Mensagem Fantasma Apagada" if fantasma else "Mensagem Apagada",
+            guild.id, "👻 Mensagem Fantasma Apagada" if fantasma else "Mensagem Apagada",
             message.channel.id, message.id, self._quem(message.author), message.created_at,
             conteudo, anexos, por=por, extra=mencoes, rodape=rodape, thumb=message.author.display_avatar.url,
         )
-        completo = conteudo if len(conteudo) > 3500 else None
-        await self._enviar(guild, ["msg_delete", "messages"], emb, completo)
+        completo = self._txt_apagada(f"@{message.author.name}", message.channel.id, message.id,
+                                     message.created_at, conteudo, anexos)
+        await self._enviar(guild, ["msg_delete", "messages"], emb, completo, "mensagem-apagada.txt")
 
     @commands.Cog.listener()
     async def on_bulk_message_delete(self, messages: list[discord.Message]):
@@ -482,8 +519,7 @@ class LoggingCog(commands.Cog):
         resumo = self._cortar("\n".join(linhas[:8]), 3500)
         emb.description = f"{emb.description}\n\n{resumo}"[:4096]
         tudo = "\n".join(linhas)
-        completo = tudo if len(linhas) > 8 or len(tudo) > 3500 else None
-        await self._enviar(guild, ["msg_bulk", "messages"], emb, completo)
+        await self._enviar(guild, ["msg_bulk", "messages"], emb, tudo, "mensagens-apagadas.txt")
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message):
@@ -492,17 +528,17 @@ class LoggingCog(commands.Cog):
 
         emb = embeds.log("Mensagem Editada", COR_EDIT, [
             ("💬", "Canal", before.channel.mention),
-            ("🆔", "ID da mensagem", f"[{before.id}]({after.jump_url})"),
+            ("🔗", "Mensagem", f"[Clique para ver]({after.jump_url})"),
+            ("🆔", "ID da mensagem", f"`{before.id}`"),
             ("👤", "Autor da mensagem", self._quem(before.author)),
             ("📅", "Mensagem criada", f"<t:{int(before.created_at.timestamp())}:R>"),
         ], autor=before.author, thumb=before.author.display_avatar.url)
-        emb.add_field(name=f"{trocar('🗑️')} Antes", value=self._cortar(before.content, 1024) or "*Vazio*", inline=True)
-        emb.add_field(name=f"{trocar('✏️')} Depois", value=self._cortar(after.content, 1024) or "*Vazio*", inline=True)
+        for nome, texto in ((f"{trocar('🗑️')} Antes", before.content), (f"{trocar('✏️')} Depois", after.content)):
+            emb.add_field(name=nome, inline=False,
+                          value=embeds.destaque(self._cortar(texto, 1000)) if texto else "*Vazio*")
 
-        completo = None
-        if max(len(before.content), len(after.content)) > 1024:
-            completo = f"=== ANTES ===\n{before.content}\n\n=== DEPOIS ===\n{after.content}"
-        await self._enviar(before.guild, ["msg_edit", "messages"], emb, completo)
+        completo = f"=== ANTES ===\n{before.content}\n\n=== DEPOIS ===\n{after.content}"
+        await self._enviar(before.guild, ["msg_edit", "messages"], emb, completo, "mensagem-editada.txt")
 
     async def _voto(self, user, answer, entrou: bool):
         poll = answer.poll
@@ -556,6 +592,8 @@ class LoggingCog(commands.Cog):
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         guild = member.guild
+        if any(self._foi_comando(guild.id, member.id, a) for a in ("KICK", "BAN")):
+            return
         entry = await _fetch_executor_safe(guild, discord.AuditLogAction.kick, member.id)
         linhas = []
         if member.joined_at:
@@ -581,18 +619,20 @@ class LoggingCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user):
-        await self._banimento(guild, user, "Usuário Banido", COR_DELETE, discord.AuditLogAction.ban)
+        if not self._foi_comando(guild.id, user.id, "BAN"):
+            await self._banimento(guild, user, "Usuário Banido", COR_DELETE, discord.AuditLogAction.ban)
 
     @commands.Cog.listener()
     async def on_member_unban(self, guild: discord.Guild, user):
-        await self._banimento(guild, user, "Usuário Desbanido", COR_CREATE, discord.AuditLogAction.unban)
+        if not self._foi_comando(guild.id, user.id, "UNBAN"):
+            await self._banimento(guild, user, "Usuário Desbanido", COR_CREATE, discord.AuditLogAction.unban)
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
         guild = after.guild
 
         if before.timed_out_until != after.timed_out_until:
-            if after.timed_out_until:
+            if after.timed_out_until and not self._foi_comando(guild.id, after.id, "TIMEOUT"):
                 entry = await _fetch_executor_safe(guild, discord.AuditLogAction.member_update, after.id)
                 linhas = [("⏳", "Expira em", f"<t:{int(after.timed_out_until.timestamp())}:f>")]
                 if entry:
@@ -732,23 +772,26 @@ class LoggingCog(commands.Cog):
         self, guild: discord.Guild, autor, alvo, acao: str,
         motivo: str, duracao: str = None, *, caso: int | None = None, prova: str | None = None,
     ):
-        titulo, cor = {
-            "WARN": ("Aviso", COR_EDIT), "TIMEOUT": ("Silenciado", COR_DELETE),
-            "UNTIMEOUT": ("Dessilenciado", COR_CREATE), "KICK": ("Expulso", COR_DELETE),
-            "BAN": ("Banido", COR_DELETE), "UNBAN": ("Desbanido", COR_CREATE),
-        }.get(acao, (f"Moderação: {acao}", COR_DELETE))
+        titulo, cor, tipos = {
+            "WARN": ("⚠️ Membro Advertido", COR_EDIT, ["mod"]),
+            "TIMEOUT": ("🔇 Membro Silenciado", COR_DELETE, ["timeout", "mod"]),
+            "UNTIMEOUT": ("🔊 Castigo Removido", COR_CREATE, ["timeout", "mod"]),
+            "KICK": ("👢 Membro Expulso", COR_DELETE, ["mod", "mem_leave", "members"]),
+            "BAN": ("🔨 Membro Banido", COR_DELETE, ["mem_ban", "mod"]),
+            "UNBAN": ("🔓 Membro Desbanido", COR_CREATE, ["mem_ban", "mod"]),
+        }.get(acao, (f"Moderação: {acao}", COR_DELETE, ["mod"]))
         avatar = getattr(alvo, "display_avatar", None)
         emb = embeds.log(titulo, cor, [
             ("👤", "Usuário", self._quem(alvo) if hasattr(alvo, "mention") else alvo),
             ("🆔", "ID", f"`{alvo.id}`" if hasattr(alvo, "id") else None),
             ("📋", "Caso", f"`#{caso}`" if caso else None),
-            ("📝", "Motivo", motivo or "Não especificado"),
-            ("⏳", "Duração", duracao),
             ("👮", "Moderador", getattr(autor, "mention", f"<@{autor}>")),
+            ("⏳", "Duração", duracao),
+            ("📝", "Motivo", motivo or "Não especificado"),
         ], autor=autor, thumb=avatar.url if avatar else None)
         if prova:
             emb.set_image(url=prova)
-        await self._enviar(guild, "mod", emb)
+        await self._enviar(guild, tipos, emb)
 
 
 async def setup(bot):

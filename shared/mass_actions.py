@@ -65,7 +65,8 @@ class MassActionService:
             color=0xFEE75C,
         )
         try:
-            msg = await interaction.followup.send(embed=emb)
+            # reaproveita a mensagem da confirmação: o "Iniciando..." não fica parado
+            msg = await interaction.edit_original_response(embed=emb, view=None)
         except Exception as e:
             logger.exception(
                 "[MassAction.run_job] followup falhou guild=%s: %s", guild_id, e,

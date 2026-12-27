@@ -25,6 +25,11 @@ class Travas(unittest.TestCase):
         d = Disjuntor(limite=2)
         self.assertEqual([d.permitir(1), d.permitir(1), d.permitir(1), d.permitir(2)], [True, True, False, True])
 
+    def test_modulos_importam_as_travas(self):
+        import cogs.mass_actions, cogs.config.joinrole, cogs.commands.leaderboard, cogs.leveling.rewards
+        for m in (cogs.mass_actions, cogs.config.joinrole, cogs.commands.leaderboard, cogs.leveling.rewards):
+            self.assertIs(m.permissoes_graves, permissoes_graves, m.__name__)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ from shared.shop_service import (
 )
 from shared.economy_service import EconomyService
 from shared.emoji import emoji_valido
+from shared.protecoes import permissoes_graves
 from utils import components as comp, embeds
 
 logger = logging.getLogger(__name__)
@@ -155,6 +156,8 @@ class ShopCog(commands.Cog):
             if role is None:
                 falhou_cargo = True
                 aviso_cargo = "\n<:warning:1566274393787731978> O cargo deste item não existe mais. Avise a staff do servidor."
+            elif permissoes_graves(role):  # o cargo pode ter ganhado poder depois de o item ser criado
+                falhou_cargo, role = True, None
             if role and isinstance(membro, discord.Member):
                 if role in membro.roles:
                     if expira and res.get("renewed"):

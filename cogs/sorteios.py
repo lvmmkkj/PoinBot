@@ -67,15 +67,21 @@ def _tem_cargo(membro: discord.Member, ids: list[str]) -> bool:
     return any(str(r.id) in ids for r in membro.roles)
 
 
+def cabecalho(s: dict) -> str:
+    return "🎊 **SORTEIO FINALIZADO** 🎊" if s.get("ended") else "🎊 **SORTEIO** 🎊"
+
+
 def montar_embed(s: dict, ganhadores: list[str] | None = None, total: int = 0) -> discord.Embed:
     o = _opcoes(s)
-    fim = int(datetime.fromisoformat(s["ends_at"]).timestamp())
-    linhas = [f"### {s['prize']}"]
+    quando = datetime.fromisoformat(s["ends_at"])
+    fim = int(quando.timestamp())
+    linhas = []
     if o.get("descricao"):
-        linhas.append(o["descricao"])
-    linhas.append("")
+        linhas += [o["descricao"], ""]
     if ganhadores is None:
-        linhas.append(f"<:y_tempo:1585488774459039787> Termina <t:{fim}:R> · <:y_presente:1585488794344493178> {s['winners']} ganhador(es)")
+        linhas.append(f"Vencedores: **{s['winners']}**")
+        linhas.append(f"Organizado por: <@{s['host_id']}>")
+        linhas.append(f"Termina <t:{fim}:R> (<t:{fim}:f>)")
         regras = []
         if o.get("cargos"):
             regras.append(f"ter {_cargos(o['cargos'])}")
@@ -90,21 +96,63 @@ def montar_embed(s: dict, ganhadores: list[str] | None = None, total: int = 0) -
         if o.get("bonus_cargos"):
             linhas.append(f"🍀 {_cargos(o['bonus_cargos'])} com **{o.get('chances', 2)}x** mais chance")
     else:
-        linhas.append(f"<:y_trofeu:1585488801344528384> {' '.join(f'<@{g}>' for g in ganhadores) or 'Ninguém pôde ganhar'}")
-        linhas.append(f"<:y_usuario:1585488784206594089> {total} participante(s) · encerrado <t:{fim}:R>")
-    linhas.append(f"-# Criado por <@{s['host_id']}>")
-    embed = embeds.info("\n".join(linhas), title="<:y_festa:1585488798400122950> Sorteio" if ganhadores is None else "<:y_festa:1585488798400122950> Sorteio encerrado")
+        rotulo = "Vencedor" if len(ganhadores) == 1 else "Vencedores"
+        linhas.append(f"{rotulo}: {' '.join(f'<@{g}>' for g in ganhadores) or 'ninguém pôde ganhar'}")
+        linhas.append(f"Organizado por: <@{s['host_id']}>")
+        linhas.append(f"Participantes: **{total}**")
+    embed = discord.Embed(
+        title=str(s["prize"])[:256], description="\n".join(linhas),
+        color=embeds.PRIMARY if ganhadores is None else embeds.ERROR, timestamp=quando,
+    )
+    embed.set_footer(text="Termina em" if ganhadores is None else "Terminado em")
     if o.get("imagem"):
         embed.set_image(url=o["imagem"])
-    elif ganhadores is None:
-        embed.set_image(url=embeds.banner("sorteio"))
     return embed
 
 
-def _view_publica(sorteio_id: int, total: int = 0) -> discord.ui.View:
+def _view_publica(sorteio_id: int, total: int = 0, encerrado: bool = False) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
-    view.add_item(BotaoSorteio(sorteio_id, total))
+    botao = BotaoSorteio(sorteio_id, total)
+    botao.item.disabled = encerrado
+    view.add_item(botao)
+    view.add_item(BotaoParticipantes(sorteio_id))
     return view
+
+
+async def _lista_participantes(cog: "Sorteios", s: dict, interaction: discord.Interaction) -> None:
+    pesos = await cog._participantes(s, interaction.guild)
+    nomes = [f"<@{p}>" + (f" ({peso}x)" if peso > 1 else "") for p, peso in list(pesos.items())[:60]]
+    texto = " · ".join(nomes) or "Ninguém ainda."
+    if len(pesos) > 60:
+        texto += f"\n…e mais {len(pesos) - 60}."
+    await interaction.followup.send(
+        embed=embeds.info(texto, title=f"<:y_usuario:1585488784206594089> {len(pesos)} concorrendo"), ephemeral=True,
+    )
+
+
+class BotaoParticipantes(discord.ui.DynamicItem[discord.ui.Button], template=r"sorteio-lista:(?P<id>\d+)"):
+    def __init__(self, sorteio_id: int) -> None:
+        super().__init__(discord.ui.Button(
+            label="Participantes", emoji="👥", style=discord.ButtonStyle.secondary,
+            custom_id=f"sorteio-lista:{sorteio_id}",
+        ))
+        self.sorteio_id = sorteio_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(int(match["id"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        cog = interaction.client.get_cog("Sorteios")
+        try:
+            s = await cog._buscar(self.sorteio_id, str(interaction.guild_id))
+            if not s:
+                return await _avisar(interaction, embeds.warn("Não achei esse sorteio."))
+            await _lista_participantes(cog, s, interaction)
+        except Exception as e:
+            logger.exception("[sorteios] lista %s: %s", self.sorteio_id, e)
+            await _avisar(interaction, embeds.error("Não foi possível listar agora. Tente novamente."))
 
 
 class _ComErro:
@@ -128,7 +176,7 @@ class BotaoSorteio(discord.ui.DynamicItem[discord.ui.Button], template=r"sorteio
 
     def __init__(self, sorteio_id: int, total: int = 0) -> None:
         super().__init__(discord.ui.Button(
-            label=f"Participar ({total})" if total else "Participar", emoji="<:y_festa:1585488798400122950>",
+            label=f"Participar ({total})" if total else "Participar", emoji="🎊",
             style=discord.ButtonStyle.primary, custom_id=f"sorteio:{sorteio_id}",
         ))
         self.sorteio_id = sorteio_id
@@ -274,7 +322,7 @@ class Rascunho(_ComErro, discord.ui.View):
     def embed(self) -> discord.Embed:
         self.s["ends_at"] = (datetime.now(timezone.utc) + ler_duracao(self.duracao)).isoformat()
         embed = montar_embed(self.s)
-        embed.title = "👀 Prévia do sorteio"
+        embed.set_author(name="👀 Prévia do sorteio")
         embed.description += f"\n-# Vai para {self.canal.mention}. Os menus abaixo são extras: se quiser, só publique."
         return embed
 
@@ -429,12 +477,7 @@ class Gerenciar(_ComErro, discord.ui.View):
     @discord.ui.button(label="Participantes", emoji="<:y_usuario:1585488784206594089>", style=discord.ButtonStyle.secondary, row=1)
     async def participantes(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.defer()
-        pesos = await self.cog._participantes(self.s, interaction.guild)
-        nomes = [f"<@{p}>" + (f" ({peso}x)" if peso > 1 else "") for p, peso in list(pesos.items())[:60]]
-        texto = " · ".join(nomes) or "Ninguém ainda."
-        if len(pesos) > 60:
-            texto += f"\n…e mais {len(pesos) - 60}."
-        await interaction.followup.send(embed=embeds.info(texto, title=f"<:y_usuario:1585488784206594089> {len(pesos)} concorrendo"), ephemeral=True)
+        await _lista_participantes(self.cog, self.s, interaction)
 
     @discord.ui.button(label="Cancelar sorteio", style=discord.ButtonStyle.danger, row=1)
     async def cancelar(self, interaction: discord.Interaction, botao: discord.ui.Button) -> None:
@@ -454,11 +497,11 @@ class Sorteios(commands.Cog):
         self.encerrar_vencidos.start()
 
     async def cog_load(self):
-        self.bot.add_dynamic_items(BotaoSorteio)
+        self.bot.add_dynamic_items(BotaoSorteio, BotaoParticipantes)
 
     def cog_unload(self):
         self.encerrar_vencidos.cancel()
-        self.bot.remove_dynamic_items(BotaoSorteio)
+        self.bot.remove_dynamic_items(BotaoSorteio, BotaoParticipantes)
 
     def _t(self, nome: str = "giveaways"):
         return self.bot.supabase.table(nome)
@@ -532,7 +575,7 @@ class Sorteios(commands.Cog):
         """Grava e envia. Devolve o link da mensagem."""
         novo = (await self.db._run(lambda: self._t().insert({**s, "channel_id": str(canal.id)}).execute())).data[0]
         try:
-            msg = await canal.send(embed=montar_embed(novo), view=_view_publica(novo["id"]))
+            msg = await canal.send(cabecalho(novo), embed=montar_embed(novo), view=_view_publica(novo["id"]))
         except discord.HTTPException:
             await self.db._run(lambda: self._t().delete().eq("id", novo["id"]).execute())
             raise
@@ -559,7 +602,7 @@ class Sorteios(commands.Cog):
     async def cancelar_sorteio(self, s: dict, autor=None) -> bool:
         novo = await self._mudar_aberto(s, {"ended": True, "options": {**_opcoes(s), "cancelado": True}})
         if novo:
-            await self._editar_mensagem(novo, embed=embeds.warn(f"### {novo['prize']}", title="Sorteio cancelado"), view=None)
+            await self._editar_mensagem(novo, content=None, embed=embeds.warn(f"### {novo['prize']}", title="Sorteio cancelado"), view=None)
             self._avisar_log("Sorteio Cancelado", novo, autor)
         return bool(novo)
 
@@ -573,7 +616,8 @@ class Sorteios(commands.Cog):
             return False
         todos = s["winner_ids"] + novos
         await self.db._run(lambda: self._t().update({"winner_ids": todos}).eq("id", s["id"]).execute())
-        await self._editar_mensagem(s, embed=montar_embed(s, todos, len(pesos)))
+        await self._editar_mensagem(s, content=cabecalho(s), embed=montar_embed(s, todos, len(pesos)),
+                                    view=_view_publica(s["id"], len(pesos), encerrado=True))
         canal = guild.get_channel_or_thread(int(s["channel_id"]))
         if canal:
             await self._anunciar(canal, s, novos)
@@ -607,7 +651,8 @@ class Sorteios(commands.Cog):
         novo = await self._mudar_aberto(s, {"ended": True, "winner_ids": ganhadores, "ends_at": min(s["ends_at"], agora)})
         if not novo:
             return False
-        await self._editar_mensagem(novo, embed=montar_embed(novo, ganhadores, len(participantes)), view=None)
+        await self._editar_mensagem(novo, content=cabecalho(novo), embed=montar_embed(novo, ganhadores, len(participantes)),
+                                    view=_view_publica(novo["id"], len(participantes), encerrado=True))
         canal = guild.get_channel_or_thread(int(novo["channel_id"]))
         if canal:
             await self._anunciar(canal, novo, ganhadores)
