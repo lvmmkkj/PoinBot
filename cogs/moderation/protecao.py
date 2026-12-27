@@ -220,6 +220,8 @@ class Protecao(commands.Cog):
                 canal = guild.get_channel_or_thread(botao.canal)
                 if not canal or not canal.permissions_for(mod).manage_messages:
                     return await recusar("Você não pode apagar mensagens naquele canal.")
+                if logs := self.bot.get_cog("LoggingCog"):
+                    logs.marcar_apagada(botao.msg, mod)
                 try:
                     await canal.get_partial_message(botao.msg).delete()
                 except discord.NotFound:

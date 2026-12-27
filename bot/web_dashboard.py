@@ -560,7 +560,6 @@ def dashboard_moderation(guild_id: str):
             logger.exception("[Dashboard/moderation] erro guild=%s: %s", guild_id, e)
             _flash_erro(e)
 
-        from shared.cache import guild_cache
         guild_cache.invalidate(f"settings:{guild_id}")
         return redirect(f"/dashboard/{guild_id}/moderation")
 

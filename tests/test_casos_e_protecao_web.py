@@ -7,8 +7,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("FLASK_SECRET_KEY", "teste")
 
+import flask  # noqa: E402
+
 import bot.web  # noqa: E402,F401  (registra o painel)
 from bot import web_dashboard as painel  # noqa: E402
+from cogs.config.logs import LoggingCog  # noqa: E402
 from cogs.moderation.automod import AutoMod  # noqa: E402
 from shared.travas import RENOMEADOS  # noqa: E402
 
@@ -34,6 +37,17 @@ class Testes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gravado["antinuke"], {"confiaveis": ["9"], "on": True, "canal": "5", "limite": 3})
         self.assertEqual(gravado["denuncias"], {"canal": "1"})
 
+    def test_salvar_pela_rota_redireciona(self):
+        app = flask.Flask(__name__)
+        app.secret_key = "t"
+        with app.test_request_context(method="POST", data={"acao": "denuncias"}), \
+                patch.object(painel, "_dashboard_ctx", return_value=({}, None)), \
+                patch.object(painel, "_get_bot", return_value=MagicMock()), \
+                patch.object(painel, "_check_csrf", return_value=True), \
+                patch.object(painel, "_salvar_protecao", return_value=[]):
+            resposta = painel.dashboard_moderation("1")
+        self.assertEqual(resposta.status_code, 302)
+
     def test_denuncias_recusa_emoji_comum(self):
         b, tabela = self._bot({})
         with patch.object(painel, "_get_bot", return_value=b), patch.object(painel, "_exigir_canal"), \
@@ -51,6 +65,18 @@ class Testes(unittest.IsolatedAsyncioTestCase):
         await cog._avisar_pausa(membro, {"log_channel_id": "5"})
         await cog._avisar_pausa(membro, {"log_channel_id": "5"})
         canal.send.assert_awaited_once()
+
+    async def test_log_diz_quem_apagou_pela_denuncia(self):
+        cog = LoggingCog.__new__(LoggingCog)
+        cog.bot, cog._enviar = MagicMock(), AsyncMock()
+        cog._embed_apagada, cog._txt_apagada = MagicMock(), MagicMock(return_value="t")
+        mod = MagicMock(mention="<@7>")
+        mod.name = "mod"
+        msg = MagicMock(id=10, content="x", attachments=[], mentions=[], mention_everyone=False)
+        msg.author.bot = False
+        cog.marcar_apagada(10, mod)
+        await cog.on_message_delete(msg)
+        self.assertEqual(cog._embed_apagada.call_args.kwargs["por"], "@mod (<@7>), por uma denúncia")
 
     def test_testar_entrada_no_grupo_dev(self):
         self.assertEqual(RENOMEADOS["testar-entrada"], "dev testar-entrada")

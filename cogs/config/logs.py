@@ -282,6 +282,10 @@ class LoggingCog(commands.Cog):
     def _foi_comando(self, guild_id: int, user_id: int, acao: str) -> bool:
         return time.time() - self._por_comando.get((guild_id, user_id, acao), 0) < 30
 
+    def marcar_apagada(self, msg_id: int, por: discord.Member) -> None:
+        """Quem mandou apagar pelo botão da denúncia: o registro de auditoria só mostraria o bot."""
+        self._apagada_por = {**dict(list(getattr(self, "_apagada_por", {}).items())[-50:]), msg_id: por}
+
     def _can_send_to_channel(self, guild: discord.Guild, canal) -> bool:
         if canal is None or not hasattr(canal, "permissions_for"):
             return False
@@ -461,7 +465,9 @@ class LoggingCog(commands.Cog):
         guild = message.guild
         por, rodape = None, message.author
 
-        if guild.me and message.author.id == guild.me.id:
+        if mod := getattr(self, "_apagada_por", {}).pop(message.id, None):
+            por, rodape = f"{self._quem(mod)}, por uma denúncia", mod
+        elif guild.me and message.author.id == guild.me.id:
             por = "O próprio Bot"
         else:
             entry = await _fetch_executor_safe(
