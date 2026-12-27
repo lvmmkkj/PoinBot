@@ -94,8 +94,8 @@
     {{ linha('Ícone do autor (link ou {avatar})', p ~ '_autor_icone', c.get('autor_icone'), 500) }}
   </div>
   <div class="bv-linha">
-    {{ linha('Rodapé', p ~ '_rodape', c.get('rodape'), 300) }}
-    <div data-so="embed">{{ linha('Ícone do rodapé (link)', p ~ '_rodape_icone', c.get('rodape_icone'), 500) }}</div>
+    {% if premium %}{{ linha('Rodapé', p ~ '_rodape', c.get('rodape'), 300) }}{% else %}<label class="bv-campo"><span>Rodapé · ⭐ Premium</span><input class="bv-in" name="{{ p }}_rodape" value="Poin • Boas-vindas" readonly></label>{% endif %}
+    {% if premium %}<div data-so="embed">{{ linha('Ícone do rodapé (link)', p ~ '_rodape_icone', c.get('rodape_icone'), 500) }}</div>{% endif %}
   </div>
   <div class="bv-campo"><span>Campos extras (até 10)</span>
     <div data-campos="{{ p }}">{% for f in c.get('campos') or [] %}{{ campo_extra(p, f) }}{% endfor %}</div>

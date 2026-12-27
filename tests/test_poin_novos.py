@@ -82,7 +82,8 @@ class Automacoes(unittest.TestCase):
         cargo = MagicMock()
         self.membro.guild.get_role.return_value = cargo
         self.membro.add_roles = AsyncMock()
-        with patch("cogs.automacoes.permissoes_graves", return_value=["Administrador"]):
+        # os globals da função, e não o caminho: test_comandos descarrega os cogs
+        with patch.dict(AutomacoesCog._fazer.__globals__, {"permissoes_graves": lambda c: ["Administrador"]}):
             asyncio.run(AutomacoesCog._fazer(self.cog, {"tipo": "dar_cargo", "valor": "5"}, self.membro, None, None, {}))
         self.membro.add_roles.assert_not_awaited()
 

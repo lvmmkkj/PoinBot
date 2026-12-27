@@ -214,6 +214,11 @@ def _build_announcement(
     return {"content": f"**{title_formatted}**\n{formatted}"[:2000]}
 
 
+def sem_rodape_proprio(settings: dict) -> dict:
+    """Editar o rodapé é do Premium: sem ele sai o padrão (o texto salvo fica guardado)."""
+    return {k: v for k, v in settings.items() if k not in ("announce_footer_text", "announce_footer_icon")}
+
+
 def montar_anuncio(
     member: discord.Member, guild: discord.Guild, novo_nivel: int, settings: dict,
 ) -> dict:
@@ -278,7 +283,8 @@ async def processar_level_up(
 
     # ─── Envio do anúncio ───
     if announce_mode not in ("off", "desativado"):
-        kwargs = montar_anuncio(member, guild, novo_nivel, settings)
+        visual = settings if await db.is_premium(guild_id) else sem_rodape_proprio(settings)
+        kwargs = montar_anuncio(member, guild, novo_nivel, visual)
 
         if announce_mode == "dm":
             try:

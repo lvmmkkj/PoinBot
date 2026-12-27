@@ -8,7 +8,7 @@ from discord.app_commands import locale_str
 from discord.ext import commands
 
 from cogs.leveling.rewards import (
-    DEFAULT_FOOTER, DEFAULT_MSG, DEFAULT_TITLE, testar_anuncio, validar_anuncio,
+    DEFAULT_FOOTER, DEFAULT_MSG, DEFAULT_TITLE, sem_rodape_proprio, testar_anuncio, validar_anuncio,
 )
 from utils.checks import is_admin_or_poinmod, validar_cargo_automatico
 from shared.constants import WEBSITE_URL
@@ -211,10 +211,11 @@ class LevelUpDetalhesModal(discord.ui.Modal, title="Autor, Thumbnail e Rodapé")
     async def on_submit(self, interaction: discord.Interaction):
         dados = {k: e.value.strip() or None for k, e in self.entradas.items()}
         dados["announce_footer_text"] = dados["announce_footer_text"] or ""  # "" = escondido
-        await _salvar_anuncio(
-            interaction, self.cog, self.guild_id, dados,
-            "**Detalhes do anúncio atualizados!** Eles aparecem no estilo Embed Clássico.",
-        )
+        aviso = "**Detalhes do anúncio atualizados!** Eles aparecem no estilo Embed Clássico."
+        if not await _tem_premium(interaction):
+            dados = sem_rodape_proprio(dados)
+            aviso += "\nO rodapé não mudou: editar o rodapé é do **Premium**."
+        await _salvar_anuncio(interaction, self.cog, self.guild_id, dados, aviso)
 
 
 class LevelUpCamposModal(discord.ui.Modal, title="Campos do Embed"):
@@ -1214,6 +1215,8 @@ class MessagesConfigView(discord.ui.View):
 
         try:
             cfg = await cog.db.get_guild_settings(gid)
+            if not await _tem_premium(interaction):
+                cfg = sem_rodape_proprio(cfg)
             erro = await testar_anuncio(enviar, interaction.user, cfg)
         except Exception as e:
             logger.exception("MessagesConfigView._on_testar falhou guild=%s: %s", gid, e)

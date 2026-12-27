@@ -30,13 +30,14 @@
 <div data-aba="punicoes">
   <!-- COLUNA 2: HISTÓRICO -->
   <div class="card" style="padding: 25px; border-radius: 16px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
       <div>
         <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
           <i data-lucide="history"></i> Últimas Punições
         </h3>
-        <p style="font-size: 0.85rem; color: var(--muted); margin: 0;">As 50 ações de moderação mais recentes do servidor.</p>
+        <p style="font-size: 0.85rem; color: var(--muted); margin: 0;">Aqui aparecem as 50 mais recentes. O arquivo traz todo o histórico.</p>
       </div>
+      <a class="btn btn-primary" href="/dashboard/{{ guild.id }}/moderation/punicoes.csv" download><i data-lucide="download" style="width:16px;height:16px"></i> Baixar CSV</a>
     </div>
 
     <div style="display: flex; flex-direction: column; max-height: 70vh; overflow-y: auto; padding-right: 5px;">

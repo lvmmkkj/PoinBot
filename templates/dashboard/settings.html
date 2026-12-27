@@ -4,7 +4,9 @@
 <style>
   .section-title { font-size: 0.85rem; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin: 25px 0 15px 0; font-weight: bold; display: flex; align-items: center; gap: 6px;}
   .section-title:first-child { margin-top: 0; }
-  
+  .log-select { width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; }
+  .log-rotulo { font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px; }
+  .log-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 15px; margin-bottom: 20px; }
 </style>
 
 <nav class="dx-abas" role="tablist">
@@ -60,14 +62,23 @@
       <input type="hidden" name="form_type" value="logs">
       <div class="dx-aviso"><i data-lucide="shield-alert"></i><span><b>Use canais que só a equipe vê.</b> Os logs mostram mensagens apagadas e dados de membros.</span></div>
       
-      {% for titulo, icone, _, tipos in logs_site %}
+      <label style="display: block; margin-top: 15px;">
+        <span class="log-rotulo">Usar o mesmo canal em todos os eventos (depois ajuste o que quiser e salve)</span>
+        <select id="log-todos" class="log-select">
+          <option value="-">Escolha para preencher tudo...</option>
+          <option value="">Desativar tudo</option>
+          {% for c in text_channels %}<option value="{{ c.id }}">#{{ c.name }}</option>{% endfor %}
+        </select>
+      </label>
+
+      {% for titulo, icone, tipos in logs_site %}
       <div class="section-title"><i data-lucide="{{ icone }}" style="width:14px;"></i> {{ titulo }}</div>
-      <div class="grid grid-2" style="gap: 15px; margin-bottom: 20px;">
+      <div class="log-grade">
         {% for chave, rotulo in tipos %}
         <label>
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; display: block; margin-bottom: 5px;">{{ rotulo }}</span>
-          <select name="log_{{ chave }}" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px;">
-            <option value="">{{ 'Igual ao de punições' if chave in ('timeout', 'mem_ban') else 'Desativado' }}</option>
+          <span class="log-rotulo">{{ rotulo }}</span>
+          <select name="log_{{ chave }}" class="log-select">
+            <option value="">{{ 'Igual ao de punições' if chave in ('timeout', 'mem_ban', 'mem_unban') else 'Desativado' }}</option>
             {% for c in text_channels %}
               <option value="{{ c.id }}" {% if logs[chave] == c.id|string %}selected{% endif %}>#{{ c.name }}</option>
             {% endfor %}
@@ -77,6 +88,22 @@
       </div>
       {% endfor %}
 
+      <div class="section-title"><i data-lucide="eye-off" style="width:14px;"></i> Ignorar</div>
+      <div class="log-grade">
+        <label>
+          <span class="log-rotulo">Canais ignorados (mensagens, enquetes e voz)</span>
+          <select name="ignore_channels" multiple size="8" class="log-select">
+            {% for c in canais_ignoraveis %}<option value="{{ c.id }}" {% if c.id in ignore_channels %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>
+          <span class="log-rotulo">Cargos ignorados (mensagens apagadas e editadas)</span>
+          <select name="ignore_roles" multiple size="8" class="log-select">
+            {% for r in roles %}<option value="{{ r.id }}" {% if r.id in ignore_roles %}selected{% endif %}>@{{ r.name }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+
       <div style="display: flex; justify-content: flex-end;">
         <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
           <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar Logs
@@ -85,4 +112,13 @@
     </form>
   </div>
 </div>
+<script>
+  document.getElementById('log-todos').addEventListener('change', e => {
+    if (e.target.value === '-') return;
+    document.querySelectorAll('select[name^="log_"]').forEach(s => s.value = e.target.value);
+  });
+  // um clique marca e desmarca, sem precisar de Ctrl
+  document.querySelectorAll('select[name^="ignore_"] option').forEach(o =>
+    o.addEventListener('mousedown', ev => { ev.preventDefault(); o.selected = !o.selected; }));
+</script>
 {% endblock %}

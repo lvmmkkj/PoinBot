@@ -103,6 +103,11 @@ class Painel(unittest.TestCase):
             self.assertIsNone(salvo, ruim)
             self.assertNotIn("Tente novamente", msg)
 
+    def test_csv_das_punicoes_nao_vira_formula(self):
+        texto = web_dashboard._csv_punicoes([{"numero": 1, "reason": "=1+1", "user_id": "5"}], lambda uid: "ana")
+        self.assertIn(";ana;5;", texto)
+        self.assertIn("'=1+1", texto)
+
     def test_premium_recusa_multiplicador_absurdo(self):
         for v in ("nan", "inf", "999", "abc"):
             self.assertIsNone(self.post("premium", {"csrf_token": "t", "xp_multiplier": v})[0], v)
@@ -118,8 +123,9 @@ class Painel(unittest.TestCase):
             salvo, _ = self.post("settings", form)
             self.assertEqual({k: v for k, v in salvo["log_channels"].items() if v},
                              {"mod": "5", "msg_delete": "6", "msg_edit": "7", "msg_bulk": "6", "msg_poll": "6"})
+            self.assertEqual(web_dashboard._logs_atuais({"log_channels": {"server": 8}})["srv_role_create"], "8")
             self.bot.get_guild.return_value.get_channel.return_value = None  # canal de outro servidor
-            self.assertIsNone(self.post("settings", {**form, "log_voice": "99"})[0])
+            self.assertIsNone(self.post("settings", {**form, "log_voice_join": "99"})[0])
 
     def test_cargo_de_staff_so_admin_muda(self):
         guild = self.bot.get_guild.return_value

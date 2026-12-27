@@ -8,20 +8,20 @@ from discord.app_commands import locale_str
 from discord.ext import commands
 
 from utils.checks import is_admin_or_poinmod
+from shared.constants import LOG_HERDA
 from shared.protecoes import canal_publico
 from utils import embeds
 
 logger = logging.getLogger(__name__)
 
 _CAT_MAP: dict[str, list[str]] = {
-    "mod":      ["mod", "timeout", "mem_ban"],
-    "messages": ["messages", "msg_delete", "msg_edit", "msg_bulk", "msg_poll"],
-    "members":  ["members", "mem_join", "mem_leave", "mem_update"],
-    "server":   ["server", "srv_channel", "srv_role", "srv_emoji", "srv_guild",
-                 "srv_thread", "srv_invite", "srv_event"],
+    "mod": ["mod", "timeout", "mem_ban", "mem_unban"],
     "leveling": ["leveling"],
-    "voice":    ["voice"],
 }
+# a categoria grava a chave geral dela e todos os tipos que herdam dela (o site grava tipo a tipo)
+for _cat in ("messages", "members", "server", "voice"):
+    _tipos = {t: pais for t, pais in LOG_HERDA.items() if pais[-1] == _cat}
+    _CAT_MAP[_cat] = list(dict.fromkeys([_cat, *(p for pais in _tipos.values() for p in pais), *_tipos]))
 
 
 def _cat_labels(lang=None):

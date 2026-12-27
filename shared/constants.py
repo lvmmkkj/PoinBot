@@ -118,3 +118,14 @@ def xp_no_nivel(total_exp: int, level: int) -> tuple[int, int]:
         dentro = necessario
 
     return dentro, necessario
+
+# tipo de log -> chaves antigas (mais geral) que valem enquanto ele não tem canal próprio
+LOG_HERDA: dict[str, list[str]] = {
+    **{t: ["messages"] for t in ("msg_delete", "msg_edit", "msg_bulk", "msg_poll")},
+    **{t: ["members"] for t in ("mem_join", "mem_leave")},
+    **{t: ["mem_update", "members"] for t in ("mem_role_add", "mem_role_remove", "mem_nick", "mem_boost")},
+    **{f"srv_{a}_{v}": [f"srv_{a}", "server"] for a in ("channel", "role", "emoji") for v in ("create", "update", "delete")},
+    **{t: ["server"] for t in ("srv_thread", "srv_invite", "srv_event", "srv_guild")},
+    **{t: ["voice"] for t in ("voice_join", "voice_leave", "voice_move")},
+    "mem_unban": ["mem_ban"],
+}

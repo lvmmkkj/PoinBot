@@ -67,6 +67,56 @@ def owner_only():
     return app_commands.check(predicate)
 
 
+async def entregar_aviso(guild: discord.Guild, texto: str) -> str | None:
+    """DM para o dono; com a DM fechada, um canal do servidor marcando o dono. "dm", "canal" ou None."""
+    so_o_dono = discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(guild.owner_id)])
+    try:
+        dono = guild.owner or await guild.fetch_member(guild.owner_id)
+        await dono.send(texto, allowed_mentions=so_o_dono)
+        return "dm"
+    except discord.HTTPException:
+        pass
+    for canal in [guild.system_channel, *guild.text_channels]:
+        if canal and canal.permissions_for(guild.me).view_channel and canal.permissions_for(guild.me).send_messages:
+            try:
+                await canal.send(f"<@{guild.owner_id}>\n{texto}", allowed_mentions=so_o_dono)
+                return "canal"
+            except discord.HTTPException:
+                continue
+    return None
+
+
+class AvisoDonosModal(discord.ui.Modal, title="Comunicado aos donos"):
+    texto = discord.ui.TextInput(label="Mensagem", style=discord.TextStyle.paragraph, max_length=1900)
+
+    def __init__(self, guilds: list[discord.Guild]):
+        super().__init__()
+        self.guilds = guilds
+
+    async def on_submit(self, interaction: discord.Interaction):
+        texto, guilds = self.texto.value, self.guilds
+        view = discord.ui.View(timeout=180)
+        botao = discord.ui.Button(label=f"Enviar para {len(guilds)} servidor(es)", style=discord.ButtonStyle.danger)
+
+        async def enviar(clique: discord.Interaction):
+            view.stop()
+            botao.disabled = True
+            await clique.response.edit_message(content=f"Enviando...\n\n{texto}", view=view)
+            feitos = {"dm": [], "canal": [], None: []}
+            for guild in guilds:
+                feitos[await entregar_aviso(guild, texto)].append(guild.name)
+                await asyncio.sleep(1)  # sem pressa: DM em rajada é tratada como spam
+            resumo = f"Por DM: {len(feitos['dm'])} · Em canal: {len(feitos['canal'])} · Falharam: {len(feitos[None])}"
+            if feitos[None]:
+                resumo += "\nSem como avisar: " + ", ".join(feitos[None])[:1500]
+            await clique.followup.send(resumo, ephemeral=True)
+
+        botao.callback = enviar
+        view.add_item(botao)
+        await interaction.response.send_message(f"**Prévia:**\n{texto}"[:2000], view=view, ephemeral=True,
+                                                allowed_mentions=discord.AllowedMentions.none())
+
+
 class OwnerSlash(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -654,6 +704,19 @@ class OwnerSlash(commands.Cog):
             automacoes._recentes.clear()
             automacoes._curtas.clear()
         await interaction.followup.send(f"Esperas de {membro.mention} zeradas neste servidor.", ephemeral=True)
+
+    @group.command(name="comunicado", description="[Dev] Envia um comunicado oficial aos donos de servidores.")
+    @app_commands.describe(servidor_id="Só este servidor (vazio = todos)")
+    @owner_only()
+    async def comunicado(self, interaction: discord.Interaction, servidor_id: str | None = None):
+        if servidor_id:
+            guild = self.bot.get_guild(int(servidor_id)) if servidor_id.strip().isdigit() else None
+            guilds = [guild] if guild else []
+        else:
+            guilds = list(self.bot.guilds)
+        if not guilds:
+            return await interaction.response.send_message("Não achei esse servidor.", ephemeral=True)
+        await interaction.response.send_modal(AvisoDonosModal(guilds))
 
     @group.command(name="status", description="[Dev] Latência, memória e módulos do bot.")
     @owner_only()

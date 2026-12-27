@@ -44,7 +44,7 @@ class BoasVindas(unittest.TestCase):
         saida = bv.desenhar_cartao(None, "a", "b", "#F08742", Image.open(gif))
         self.assertEqual(Image.open(io.BytesIO(saida)).n_frames, 2)
         cfg = {"entrada": {"fundo": "https://x/a.gif", "on": True}}
-        self.assertEqual(bv.sem_premium(cfg)["entrada"], {"fundo": "", "on": True})
+        self.assertEqual((bv.sem_premium(cfg)["entrada"]["fundo"], bv.sem_premium(cfg)["entrada"]["on"]), ("", True))
 
     def test_cartao_aguenta_avatar_quebrado_cor_ruim_e_texto_enorme(self):
         png = bv.desenhar_cartao(b"lixo", "x" * 500, "", "nao-e-cor")
@@ -89,7 +89,8 @@ class Arte(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(png)).getpixel((100, 200)), (0, 255, 0))
         arte = ler_arte({"img1": "https://i.imgur.com/a.png", "img2": "javascript:alert(1)"})
         self.assertEqual(list(arte), ["img1"])
-        self.assertEqual(sem_premium({"entrada": {"arte": arte}})["entrada"]["arte"], {})
+        limpo = sem_premium({"entrada": {"arte": arte, "rodape": "meu"}})["entrada"]
+        self.assertEqual((limpo["arte"], limpo["rodape"]), ({}, "Poin • Boas-vindas"))
 
     def test_cartao_com_tudo_ligado_e_gradiente(self):
         import io

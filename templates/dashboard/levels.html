@@ -281,12 +281,12 @@
                   </div>
                   <div class="form-grid-2" style="margin-bottom: 15px;">
                     <div>
-                      <span class="form-label">Texto do Rodapé (Footer)</span>
-                      <input type="text" name="announce_footer_text" id="preview-footer-text-input" value="{{ 'Poin • Sistema de Níveis' if settings.get('announce_footer_text') is none else settings.get('announce_footer_text').replace('PoinBot', 'Poin') }}" placeholder="Vazio = sem rodapé" maxlength="2048" class="input-dark" onkeyup="updatePreview()">
+                      <span class="form-label">Texto do Rodapé (Footer){% if not premium_info.status %} · ⭐ Premium{% endif %}</span>
+                      <input type="text" name="announce_footer_text" id="preview-footer-text-input" {{ '' if premium_info.status else 'disabled' }} value="{{ 'Poin • Sistema de Níveis' if not premium_info.status or settings.get('announce_footer_text') is none else settings.get('announce_footer_text').replace('PoinBot', 'Poin') }}" placeholder="Vazio = sem rodapé" maxlength="2048" class="input-dark" onkeyup="updatePreview()">
                     </div>
                     <div>
                       <span class="form-label">URL do Ícone do Rodapé</span>
-                      <input type="text" maxlength="500" name="announce_footer_icon" id="preview-footer-icon-input" value="{{ settings.get('announce_footer_icon') or '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
+                      <input type="text" maxlength="500" name="announce_footer_icon" id="preview-footer-icon-input" {{ '' if premium_info.status else 'disabled' }} value="{{ (settings.get('announce_footer_icon') or '') if premium_info.status else '' }}" placeholder="https://..." class="input-dark" onkeyup="updatePreview()">
                     </div>
                   </div>
                   <hr style="border-color: var(--border); margin: 15px 0;">

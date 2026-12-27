@@ -10,6 +10,7 @@ import logging
 import discord
 from discord.ext import commands
 
+from shared.constants import LOG_HERDA
 from utils.rate_limiter import rate_limiter
 from utils import embeds
 from utils.emojis_app import texto_original, trocar
@@ -235,6 +236,8 @@ def embed_auditoria(entry: discord.AuditLogEntry, autor=None) -> "tuple[discord.
     imagem = next((v.url for k in ("icon", "avatar", "banner") if isinstance(v := atual.get(k), discord.Asset)), None)
     if prefixo == "emoji" and getattr(alvo, "id", None):
         imagem = f"https://cdn.discordapp.com/emojis/{alvo.id}.png"
+    if tipo in ("srv_channel", "srv_role", "srv_emoji"):
+        tipo += "_update" if feminino is None else f"_{verbo}"
     return embeds.log(titulo, cor, linhas + mudancas, autor=autor, thumb=imagem), tipo
 
 
@@ -351,6 +354,16 @@ class LoggingCog(commands.Cog):
         except Exception:
             return {}
 
+    async def _ignorado(self, guild, canal=None, membro=None) -> bool:
+        """Canal (ou o pai/categoria dele) ou cargo que o servidor pediu para não registrar."""
+        cfg = await self._get_log_channels(guild)
+        canais = {str(i) for i in cfg.get("ignore_channels") or ()}
+        cargos = {str(i) for i in cfg.get("ignore_roles") or ()}
+        ids = (getattr(canal, a, None) for a in ("id", "parent_id", "category_id"))
+        if canais and any(str(i) in canais for i in ids):
+            return True
+        return any(str(r.id) in cargos for r in getattr(membro, "roles", ()))
+
     async def _enviar(self, guild: discord.Guild, tipos, embed: discord.Embed, completo: str | None = None,
                       nome: str = "mensagem-completa.txt"):
         """`completo`: texto anexado como .txt."""
@@ -360,7 +373,7 @@ class LoggingCog(commands.Cog):
             tipos = [tipos]
 
         log_channels = await self._get_log_channels(guild)
-        for tipo in tipos:
+        for tipo in (c for t in tipos for c in (t, *LOG_HERDA.get(t, ()))):
             cid = log_channels.get(tipo)
             if not cid:
                 continue
@@ -458,6 +471,8 @@ class LoggingCog(commands.Cog):
         guild = self.bot.get_guild(payload.guild_id)
         if not cached or not guild:
             return
+        if await self._ignorado(guild, guild.get_channel_or_thread(payload.channel_id), guild.get_member(cached["author_id"])):
+            return
         autor = f"@{cached['author_name']} ({cached['author_mention']})"
         criada = discord.utils.snowflake_time(payload.message_id)
         emb = self._embed_apagada(
@@ -474,6 +489,8 @@ class LoggingCog(commands.Cog):
             return
 
         guild = message.guild
+        if await self._ignorado(guild, message.channel, message.author):
+            return
         por, rodape = None, message.author
 
         if mod := getattr(self, "_apagada_por", {}).pop(message.id, None):
@@ -518,6 +535,8 @@ class LoggingCog(commands.Cog):
             return
         guild = messages[0].guild
         canal = messages[0].channel
+        if await self._ignorado(guild, canal):
+            return
 
         linhas = []
         for msg in messages:
@@ -542,6 +561,8 @@ class LoggingCog(commands.Cog):
     async def on_message_edit(self, before: discord.Message, after: discord.Message):
         if before.author.bot or not before.guild or before.content == after.content:
             return
+        if await self._ignorado(before.guild, before.channel, before.author):
+            return
 
         emb = embeds.log("Mensagem Editada", COR_EDIT, [
             ("💬", "Canal", before.channel.mention),
@@ -560,7 +581,7 @@ class LoggingCog(commands.Cog):
     async def _voto(self, user, answer, entrou: bool):
         poll = answer.poll
         msg = poll.message
-        if not msg or not msg.guild or user.bot:
+        if not msg or not msg.guild or user.bot or await self._ignorado(msg.guild, msg.channel):
             return
         emb = embeds.log(
             "Voto Adicionado na Enquete" if entrou else "Voto Removido da Enquete",
@@ -632,7 +653,7 @@ class LoggingCog(commands.Cog):
         entry = await _fetch_executor_safe(guild, acao, user.id)
         linhas = [("📝", "Motivo", (entry.reason or "Não especificado")[:1000])] if entry else []
         emb = self._embed_membro(titulo, cor, user, linhas, autor=entry.user if entry else None)
-        await self._enviar(guild, ["mem_ban", "mod"], emb)
+        await self._enviar(guild, ["mem_ban" if acao is discord.AuditLogAction.ban else "mem_unban", "mod"], emb)
 
     @commands.Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user):
@@ -663,7 +684,7 @@ class LoggingCog(commands.Cog):
             entrou = after.premium_since is not None
             emb = self._embed_membro("Novo Impulso" if entrou else "Impulso Removido",
                                      COR_BOOST if entrou else COR_DELETE, after)
-            await self._enviar(guild, ["mem_update", "members"], emb)
+            await self._enviar(guild, "mem_boost", emb)
             return
 
         if before.roles != after.roles:
@@ -681,7 +702,7 @@ class LoggingCog(commands.Cog):
                 ("➖", "Removido", " ".join(r.mention for r in rem[:40])),
                 ("📝", "Motivo", entry.reason if entry else None),
             ], autor=entry.user if entry else None)
-            await self._enviar(guild, ["mem_update", "members"], emb)
+            await self._enviar(guild, ["mem_role_add"] * bool(add) + ["mem_role_remove"] * bool(rem), emb)
             return
 
         if before.nick != after.nick:
@@ -690,7 +711,7 @@ class LoggingCog(commands.Cog):
                                      autor=entry.user if entry else None)
             emb.add_field(name=f"{trocar('🗑️')} Antes", value=before.nick or before.name, inline=True)
             emb.add_field(name=f"{trocar('✏️')} Depois", value=after.nick or after.name, inline=True)
-            await self._enviar(guild, ["mem_update", "members"], emb)
+            await self._enviar(guild, "mem_nick", emb)
 
     @commands.Cog.listener()
     async def on_user_update(self, before: discord.User, after: discord.User):
@@ -707,7 +728,7 @@ class LoggingCog(commands.Cog):
                 emb.add_field(name=f"{trocar('🗑️')} {rotulo} (antes)", value=discord.utils.escape_markdown(a or "—"), inline=True)
                 emb.add_field(name=f"{trocar('✏️')} {rotulo} (depois)", value=discord.utils.escape_markdown(d or "—"), inline=True)
                 emb.add_field(name="\u200b", value="\u200b", inline=True)
-            await self._enviar(guild, ["mem_update", "members"], emb)
+            await self._enviar(guild, "mem_boost", emb)
 
     @commands.Cog.listener()
     async def on_poin_sorteio(self, guild, titulo: str, s: dict, autor=None, ganhadores: list[str] | None = None):
@@ -765,6 +786,8 @@ class LoggingCog(commands.Cog):
             return
 
         canal = after.channel or before.channel
+        if await self._ignorado(member.guild, canal):
+            return
         linhas = [("👤", "Usuário", self._quem(member))]
         if before.channel and after.channel:
             titulo, cor = "Usuário Mudou de Canal", COR_UPDATE
@@ -775,7 +798,8 @@ class LoggingCog(commands.Cog):
             linhas.append(("🔊", "Canal", canal.mention))
         linhas.append(("👥", "Usuários", f"{len(canal.members)}/{getattr(canal, 'user_limit', 0) or '∞'}"))
         emb = embeds.log(titulo, cor, linhas, thumb=member.display_avatar.url)
-        await self._enviar(member.guild, "voice", emb)
+        tipo = "voice_move" if before.channel and after.channel else "voice_join" if after.channel else "voice_leave"
+        await self._enviar(member.guild, tipo, emb)
 
     @commands.Cog.listener()
     async def on_poin_level_up(
@@ -795,7 +819,7 @@ class LoggingCog(commands.Cog):
             "UNTIMEOUT": ("🔊 Castigo Removido", COR_CREATE, ["timeout", "mod"]),
             "KICK": ("👢 Membro Expulso", COR_DELETE, ["mod", "mem_leave", "members"]),
             "BAN": ("🔨 Membro Banido", COR_DELETE, ["mem_ban", "mod"]),
-            "UNBAN": ("🔓 Membro Desbanido", COR_CREATE, ["mem_ban", "mod"]),
+            "UNBAN": ("🔓 Membro Desbanido", COR_CREATE, ["mem_unban", "mod"]),
         }.get(acao, (f"Moderação: {acao}", COR_DELETE, ["mod"]))
         avatar = getattr(alvo, "display_avatar", None)
         emb = embeds.log(titulo, cor, [

@@ -1,3 +1,4 @@
+import importlib
 import os
 import sys
 import unittest
@@ -26,8 +27,9 @@ class Travas(unittest.TestCase):
         self.assertEqual([d.permitir(1), d.permitir(1), d.permitir(1), d.permitir(2)], [True, True, False, True])
 
     def test_modulos_importam_as_travas(self):
-        import cogs.mass_actions, cogs.config.joinrole, cogs.commands.leaderboard, cogs.leveling.rewards
-        for m in (cogs.mass_actions, cogs.config.joinrole, cogs.commands.leaderboard, cogs.leveling.rewards):
+        # import_module: depois de um unload, o atributo no pacote `cogs` some
+        for nome in ("mass_actions", "config.joinrole", "commands.leaderboard", "leveling.rewards"):
+            m = importlib.import_module(f"cogs.{nome}")
             self.assertIs(m.permissoes_graves, permissoes_graves, m.__name__)
 
 

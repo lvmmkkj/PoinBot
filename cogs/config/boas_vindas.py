@@ -315,11 +315,15 @@ async def montar(membro, tipo: str, cfg: dict) -> dict:
     return kwargs
 
 
+RODAPE_PADRAO = "Poin • Boas-vindas"
+
+
 def sem_premium(cfg: dict) -> dict:
-    """Fundo próprio e imagens são do Premium: sem ele, o cartão sai só com o desenho."""
+    """Rodapé, fundo próprio e imagens são do Premium: sem ele sai o rodapé padrão e o cartão só com o desenho."""
     entrada = cfg.get("entrada") or {}
     arte = {k: v for k, v in (entrada.get("arte") or {}).items() if k not in IMAGENS}
-    return {**cfg, "entrada": {**entrada, "fundo": "", **({"arte": arte} if "arte" in entrada else {})}}
+    cfg = {**cfg, "entrada": {**entrada, "fundo": "", **({"arte": arte} if "arte" in entrada else {})}}
+    return {k: {**v, "rodape": RODAPE_PADRAO, "rodape_icone": ""} for k, v in cfg.items()}
 
 
 class BoasVindasCog(commands.Cog):
@@ -329,7 +333,7 @@ class BoasVindasCog(commands.Cog):
     async def _config(self, guild_id: int) -> dict:
         try:
             cfg = (await self.bot.db.get_guild_settings(str(guild_id))).get("boas_vindas") or {}
-            if (cfg.get("entrada") or {}).get("fundo") and not await self.bot.db.is_premium(str(guild_id)):
+            if cfg and not await self.bot.db.is_premium(str(guild_id)):
                 return sem_premium(cfg)
             return cfg
         except Exception as e:

@@ -4,11 +4,15 @@ Importado no fim de bot/web.py (usa o mesmo blueprint e os helpers de lá).
 """
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
-from flask import flash
+from flask import flash, Response
+from cogs.leveling.rewards import sem_rodape_proprio
+from shared.constants import LOG_HERDA
 from shared.emoji import emoji_valido
 from shared.protecoes import EMOJIS_COMUNS, canal_publico, riscos_automod
 from shared.cache import guild_cache
@@ -133,6 +137,9 @@ def dashboard_levels(guild_id: str):
                     raise ErroFormulario("O XP mínimo não pode ser maior que o máximo.")
                 if erro := validar_anuncio(payload):
                     raise ErroFormulario(erro)
+                if not ctx["premium_info"].get("status"):  # rodapé é do Premium: não grava por cima
+                    del payload["announce_footer_text"], payload["announce_footer_icon"]
+                    atuais = sem_rodape_proprio(atuais)
                 if testar:
                     # Usa o que está no formulário, sem salvar.
                     erro = _run_async(_testar_anuncio_dm(
@@ -286,28 +293,36 @@ def dashboard_premium(guild_id: str):
 # ============================================================
 # Dashboard — Configurações (Logs e Blacklists)
 # ============================================================
-# (título, ícone, chave de grupo gravada pelo /setup e pelo painel do Discord, [(chave, rótulo)])
+# (título, ícone, [(chave, rótulo)])
 LOGS_SITE = [
-    ("Moderação", "shield", None, [
-        ("mod", "Punições dadas pelo Poin e expulsões"), ("timeout", "Castigos (timeout)"), ("mem_ban", "Banimentos")]),
-    ("Mensagens", "pencil", "messages", [
+    ("Moderação", "shield", [
+        ("mod", "Punições dadas pelo Poin e expulsões"), ("timeout", "Castigos (timeout)"),
+        ("mem_ban", "Banimentos"), ("mem_unban", "Desbanimentos")]),
+    ("Mensagens", "pencil", [
         ("msg_delete", "Mensagens apagadas"), ("msg_edit", "Mensagens editadas"), ("msg_bulk", "Limpezas em massa"), ("msg_poll", "Votos em enquetes")]),
-    ("Membros", "user-plus", "members", [
-        ("mem_join", "Entradas"), ("mem_leave", "Saídas"), ("mem_update", "Cargos, apelidos e boosts")]),
-    ("Servidor", "server", "server", [
-        ("srv_channel", "Canais"), ("srv_role", "Cargos"),
-        ("srv_emoji", "Emojis, figurinhas e sons"), ("srv_thread", "Tópicos"), ("srv_invite", "Convites"),
-        ("srv_event", "Eventos"), ("srv_guild", "Servidor, webhooks e aplicativos")]),
-    ("Níveis e voz", "bar-chart-2", None, [
-        ("leveling", "Subidas de nível"), ("voice", "Entradas e saídas de call")]),
+    ("Membros", "user-plus", [
+        ("mem_join", "Entradas"), ("mem_leave", "Saídas"), ("mem_nick", "Apelidos"),
+        ("mem_role_add", "Cargo dado a membro"), ("mem_role_remove", "Cargo tirado de membro"), ("mem_boost", "Boosts e nomes")]),
+    ("Cargos", "tag", [
+        ("srv_role_create", "Cargo criado"), ("srv_role_delete", "Cargo excluído"), ("srv_role_update", "Cargo atualizado")]),
+    ("Canais", "hash", [
+        ("srv_channel_create", "Canal criado"), ("srv_channel_delete", "Canal excluído"), ("srv_channel_update", "Canal atualizado")]),
+    ("Emojis, figurinhas e sons", "smile", [
+        ("srv_emoji_create", "Criação"), ("srv_emoji_delete", "Exclusão"), ("srv_emoji_update", "Atualização")]),
+    ("Servidor", "server", [
+        ("srv_thread", "Tópicos"), ("srv_invite", "Convites"), ("srv_event", "Eventos"),
+        ("srv_guild", "Servidor, webhooks e aplicativos")]),
+    ("Voz", "mic", [
+        ("voice_join", "Entrada em call"), ("voice_leave", "Saída de call"), ("voice_move", "Mudança de call")]),
+    ("Níveis", "bar-chart-2", [("leveling", "Subidas de nível")]),
 ]
 
 
 def _logs_atuais(settings: dict) -> dict[str, str]:
     """Canal em uso por tipo de log; o tipo sem canal próprio herda o do grupo, como em logs.py."""
     logs = settings.get("log_channels") or {}
-    return {chave: str(logs.get(chave) or logs.get(grupo) or "")
-            for _, _, grupo, tipos in LOGS_SITE for chave, _ in tipos}
+    return {chave: str(next((logs[c] for c in (chave, *LOG_HERDA.get(chave, ())) if logs.get(c)), ""))
+            for _, _, tipos in LOGS_SITE for chave, _ in tipos}
 
 
 @web_bp.route("/dashboard/<guild_id>/settings", methods=["GET", "POST"])
@@ -343,9 +358,16 @@ def dashboard_settings(guild_id: str):
                 for chave, canal in log_channels.items():
                     if canal and canal != atuais[chave]:
                         _exigir_canal(guild_id, canal)
-                bot.supabase.table("guild_settings").upsert({"guild_id": guild_id, "log_channels": log_channels}).execute()
-                flash("Logs configurados!", "success")
                 guild = bot.get_guild(int(guild_id))
+                ignorados = {
+                    "ignore_channels": [i for i in request.form.getlist("ignore_channels")
+                                        if i.isdigit() and guild and guild.get_channel(int(i))],
+                    "ignore_roles": [i for i in request.form.getlist("ignore_roles")
+                                     if i.isdigit() and guild and guild.get_role(int(i))],
+                }
+                bot.supabase.table("guild_settings").upsert(
+                    {"guild_id": guild_id, "log_channels": {**log_channels, **ignorados}}).execute()
+                flash("Logs configurados!", "success")
                 publicos = sorted({c.name for i in log_channels.values()
                                    if i and guild and (c := guild.get_channel(int(i))) and canal_publico(c)})
                 if publicos:
@@ -368,7 +390,12 @@ def dashboard_settings(guild_id: str):
     text_channels = list(guild_obj.text_channels) if guild_obj else []
     roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default()] if guild_obj else []
 
+    cfg = settings.get("log_channels") or {}
+    canais = [*guild_obj.text_channels, *guild_obj.voice_channels, *guild_obj.categories] if guild_obj else []
     return render_template("dashboard/settings.html", settings=settings, text_channels=text_channels, roles=roles,
+                           canais_ignoraveis=[{"id": str(c.id), "name": c.name} for c in canais],
+                           ignore_channels=[str(i) for i in cfg.get("ignore_channels") or []],
+                           ignore_roles=[str(i) for i in cfg.get("ignore_roles") or []],
                            logs_site=LOGS_SITE,
                            logs=_logs_atuais(settings), **ctx)
 
@@ -591,6 +618,45 @@ def dashboard_moderation(guild_id: str):
         "dashboard/moderation.html", infractions=infractions, user_cache=user_cache,
         canais=canais, denuncias=protecao.get("denuncias") or {}, **ctx,
     )
+
+
+def _csv_punicoes(linhas: list[dict], nome) -> str:
+    """CSV que o Excel em português abre direto. `nome` traduz ID em nome de usuário."""
+    def seguro(v):  # motivo é texto de usuário: sem isto, "=..." vira fórmula na planilha
+        v = "" if v is None else str(v)
+        return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+    saida = io.StringIO()
+    w = csv.writer(saida, delimiter=";")
+    w.writerow(["Caso", "Data (UTC)", "Tipo", "Membro", "ID do membro", "Moderador", "ID do moderador", "Motivo"])
+    for i in linhas:
+        uid, mod = i.get("user_id"), i.get("moderator_id")
+        w.writerow([seguro(v) for v in (
+            i.get("numero"), str(i.get("created_at") or "")[:19].replace("T", " "), i.get("type"),
+            nome(uid), uid, nome(mod), mod, i.get("reason"))])
+    return "\ufeff" + saida.getvalue()
+
+
+@web_bp.route("/dashboard/<guild_id>/moderation/punicoes.csv")
+def baixar_punicoes(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "moderation", "Moderação", "gavel")
+    if err:
+        return err
+    bot = _get_bot()
+    linhas: list[dict] = []
+    while True:  # o Supabase devolve no máximo 1000 por consulta
+        lote = bot.supabase.table("user_infractions").select("*").eq("guild_id", guild_id) \
+            .order("created_at", desc=True).range(len(linhas), len(linhas) + 999).execute().data or []
+        linhas += lote
+        if len(lote) < 1000:
+            break
+
+    def nome(uid):
+        u = bot.get_user(int(uid)) if str(uid or "").isdigit() else None
+        return u.name if u else ""
+
+    return Response(_csv_punicoes(linhas, nome), mimetype="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="punicoes-{int(guild_id)}.csv"', "Cache-Control": "no-store"})
 
 
 @web_bp.route("/dashboard/<guild_id>/antinuke", methods=["GET", "POST"])

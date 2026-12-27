@@ -2,33 +2,57 @@
 
 {% block dash_content %}
 <style>
-  .au-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 18px; max-width: 820px; }
-  .au-topo { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
-  .au-in { box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 9px 11px; border-radius: 8px; font: inherit; width: 100%; min-width: 0; }
-  .au-passo { border-left: 3px solid var(--cor); padding-left: 14px; margin-bottom: 14px; }
-  .au-passo > b { display: block; font-size: .72rem; letter-spacing: .08em; color: var(--cor); margin-bottom: 8px; }
-  .au-linha { display: grid; grid-template-columns: 270px 1fr 36px; gap: 8px; margin-bottom: 8px; align-items: start; }
-  @media (max-width: 640px) { .au-linha { grid-template-columns: 1fr 36px; } .au-linha > :first-child { grid-column: 1 / -1; } }
-  .au-linha textarea { margin-top: 6px; resize: vertical; }
-  .au-rm { background: none; border: none; color: #f87171; cursor: pointer; font-size: 1rem; padding: 8px; }
-  .au-add { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
+  .au { max-width: 880px; margin: 0 auto; }
+  .au-intro { color: var(--muted); font-size: .92rem; margin: 0 0 18px; }
+  .au-intro summary { cursor: pointer; color: var(--primary); font-weight: 600; margin-top: 4px; }
+  .au-intro code { background: var(--bg-2); border-radius: 5px; padding: 1px 5px; font-size: .82rem; }
+  .au-rotulo { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+  #au-modelos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  #au-modelos .au-rotulo { grid-column: 1 / -1; margin: 0; }
+  .au-modelo { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 14px; text-align: left; cursor: pointer; font: inherit; font-weight: 600; font-size: .9rem; transition: border-color .2s, transform .2s; }
+  .au-modelo:hover { border-color: var(--primary); transform: translateY(-2px); }
+  .au-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 18px; overflow: hidden; }
+  .au-topo { display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .au-nome { flex: 1; min-width: 0; background: none; border: 1px solid transparent; border-radius: 8px; color: var(--text); font: inherit; font-weight: 700; font-size: 1.05rem; padding: 6px 8px; }
+  .au-nome:hover, .au-nome:focus { border-color: var(--border); background: var(--bg-2); }
+  .au-corpo { padding: 18px; }
+  .au-in { box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; width: 100%; min-width: 0; }
+  .au-passo { background: color-mix(in srgb, var(--cor) 6%, transparent); border: 1px solid color-mix(in srgb, var(--cor) 25%, transparent); border-radius: 12px; padding: 14px; position: relative; }
+  .au-passo + .au-passo { margin-top: 22px; }
+  .au-passo + .au-passo::before { content: "↓"; position: absolute; top: -22px; left: 24px; color: var(--muted); line-height: 20px; }
+  .au-passo > b { display: inline-block; font-size: .7rem; letter-spacing: .1em; color: var(--cor); border: 1px solid currentColor; border-radius: 20px; padding: 2px 10px; margin-bottom: 10px; }
+  .au-linha { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr) 36px; gap: 8px; margin-bottom: 10px; align-items: start; }
+  @media (max-width: 640px) { .au-linha { grid-template-columns: minmax(0, 1fr) 36px; } .au-linha > :first-child { grid-column: 1 / -1; } }
+  .au-linha textarea { margin-top: 8px; resize: vertical; }
+  .au-linha textarea:first-child { margin-top: 0; }
+  .au-rm { background: none; border: none; border-radius: 8px; color: var(--muted); cursor: pointer; font-size: 1rem; width: 36px; height: 38px; flex-shrink: 0; }
+  .au-rm:hover { color: #f87171; background: var(--bg-2); }
+  .au-add { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 8px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: .85rem; }
   .au-add:hover { border-color: var(--primary); color: var(--primary); }
+  #au-nova { width: 100%; padding: 14px; border-radius: 16px; }
+  .au-rodape { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; color: var(--muted); font-size: .85rem; }
 </style>
 
-<p style="color: var(--muted); max-width: 820px;">Quando algo acontece, se as condições baterem, o Poin age sozinho. Nas mensagens valem {mention}, {display_name}, {server}, {membros} e {level} (ao subir de nível). Cada pessoa dispara a mesma automação no máximo uma vez a cada 10 s (60 s quando ela dá XP ou moedas). Limites: 5000 XP e 5000 moedas por membro ao dia, 30 execuções e 10 DMs por minuto no servidor. Uma automação não dispara outra.</p>
-
-<div id="au-modelos" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; max-width:820px;">
-  <span style="color:var(--muted); font-size:.85rem; width:100%">Comece por um modelo:</span>
+<div class="au">
+<div class="au-intro">
+  Escolha <b>quando</b> algo acontece, <b>se</b> quais condições valem e o <b>então</b> que o Poin faz sozinho.
+  <details>
+    <summary>Variáveis e limites</summary>
+    <p>Nas mensagens valem <code>{mention}</code> <code>{display_name}</code> <code>{server}</code> <code>{membros}</code> e <code>{level}</code> (ao subir de nível).</p>
+    <p>Cada pessoa dispara a mesma automação no máximo uma vez a cada 10 s (60 s quando ela dá XP ou moedas). Limites: 5000 XP e 5000 moedas por membro ao dia, 30 execuções e 10 DMs por minuto no servidor. Uma automação não dispara outra.</p>
+  </details>
 </div>
+
+<div id="au-modelos"><span class="au-rotulo">Comece por um modelo</span></div>
 
 <form method="POST" id="au-form" data-savebar="off">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="automacoes_json" id="au-json">
   <div id="au-lista"></div>
   <button type="button" class="au-add" id="au-nova">+ Nova automação</button>
-  <span id="au-conta" style="color: var(--muted); font-size: .85rem; margin-left: 10px;"></span>
-  <div style="margin-top: 18px;"><button type="submit" class="btn btn-primary">Salvar automações</button></div>
+  <div class="au-rodape"><span id="au-conta"></span><button type="submit" class="btn btn-primary">Salvar automações</button></div>
 </form>
+</div>
 
 <script>
 (() => {
@@ -60,11 +84,12 @@
   function desenhar() {
     lista.innerHTML = regras.map((r, i) => `<div class="au-card" data-i="${i}">
       <div class="au-topo">
-        <input type="checkbox" data-r="on" ${r.on ? 'checked' : ''} aria-label="Ligada">
-        <input class="au-in" data-r="nome" maxlength="60" value="${esc(r.nome)}" placeholder="Nome da automação">
-        <button type="button" class="au-rm au-copiar" style="color:var(--muted)" title="Duplicar" aria-label="Duplicar automação">⧉</button>
+        <label class="toggle-switch" title="Ligar ou desligar"><input type="checkbox" data-r="on" ${r.on ? 'checked' : ''} aria-label="Ligada"><span class="slider"></span></label>
+        <input class="au-nome" data-r="nome" maxlength="60" value="${esc(r.nome)}" placeholder="Nome da automação">
+        <button type="button" class="au-rm au-copiar" title="Duplicar" aria-label="Duplicar automação">⧉</button>
         <button type="button" class="au-rm au-apagar" aria-label="Apagar automação">🗑</button>
       </div>
+      <div class="au-corpo">
       <div class="au-passo" style="--cor:#fbbf24"><b>QUANDO</b>
         <div class="au-linha"><select class="au-in" data-r="quando">${opcoes(Object.entries(QUANDO), r.quando)}</select>
         ${r.quando === 'cargo' ? `<select class="au-in" data-r="cargo">${opcoes(de(CARGOS), r.cargo, 'Qual cargo?')}</select>` : ''}</div>
@@ -73,6 +98,7 @@
         <button type="button" class="au-add" data-add="se">+ Condição</button></div>
       <div class="au-passo" style="--cor:#4ade80"><b>ENTÃO</b>${r.entao.map(a => linha(a, 'entao', ENTAO)).join('')}
         <button type="button" class="au-add" data-add="entao">+ Ação</button></div>
+      </div>
     </div>`).join('');
     document.getElementById('au-conta').textContent = `${regras.length} de ${MAXIMO}`;
     document.getElementById('au-nova').hidden = regras.length >= MAXIMO;
@@ -132,7 +158,7 @@
   };
   Object.entries(MODELOS).forEach(([nome, modelo]) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'au-add'; b.textContent = nome;
+    b.type = 'button'; b.className = 'au-modelo'; b.textContent = nome;
     b.addEventListener('click', () => {
       if (regras.length >= MAXIMO) return;
       regras.push({ nome: nome.slice(nome.indexOf(' ') + 1), on: true, cargo: '', ...structuredClone(modelo) });

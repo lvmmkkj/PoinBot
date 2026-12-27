@@ -272,6 +272,10 @@ class LevelBot(commands.AutoShardedBot):
             ),
             # Status "custom" exige CustomActivity (Activity(type=custom) não aparece)
             discord.CustomActivity(name="Me manda um /daily! 🪙"),
+            discord.CustomActivity(name="Vota em mim com /info votar 💜"),
+            discord.CustomActivity(name="Sua arte no Poin: /arte enviar na comunidade 🎨"),
+            discord.CustomActivity(name="Monte seu perfil com /perfil ✨"),
+            discord.CustomActivity(name="Gaste suas moedas na /loja 🛒"),
         ]
 
     @tasks.loop(seconds=45)

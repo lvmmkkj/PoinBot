@@ -138,6 +138,10 @@ def dashboard_boas_vindas(guild_id: str):
                 return jsonify(erro="Não foi possível confirmar o envio." if erro is None else erro)
 
             atuais = _get_settings_cached(guild_id)
+            if not _premium(ctx):  # rodapé é do Premium: fica o que já estava salvo
+                for parte, dados in cfg.items():
+                    antes = (atuais.get("boas_vindas") or {}).get(parte) or {}
+                    dados.update(rodape=antes.get("rodape", ""), rodape_icone=antes.get("rodape_icone", ""))
             for chave, nome in (("entrada", "entrada"), ("saida", "saída")):
                 if cfg[chave]["on"]:
                     if not cfg[chave]["canal"]:

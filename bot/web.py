@@ -1415,7 +1415,7 @@ def dashboard(guild_id):
     log_channels_db = settings.get("log_channels") or {}
     log_channels = {}
     if isinstance(log_channels_db, dict):
-        log_channels = {k: str(v) for k, v in log_channels_db.items() if v is not None}
+        log_channels = {k: str(v) for k, v in log_channels_db.items() if v and not isinstance(v, list)}
 
     try:
         premium_info = _premium_do_painel(bot, guild_id)

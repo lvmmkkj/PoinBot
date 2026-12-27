@@ -17,14 +17,18 @@
   .lj-price s { color: var(--muted); font-size: .8rem; }
   .lj-price small { display: block; color: var(--muted); font-size: .75rem; margin-top: 2px; }
   .lj-promo { color: var(--honey, #fbbf24); font-size: .78rem; margin-top: 4px; }
-  .lj-item details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
-  .lj-item summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: .85rem; }
-  .lj-item details[open] summary { margin-bottom: 12px; }
+  .lj-item > details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .lj-item > details > summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: .85rem; }
+  .lj-item > details[open] > summary { margin-bottom: 12px; }
   .lj-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
   @media (max-width: 560px) { .lj-top { flex-wrap: wrap; } .lj-price { text-align: left; width: 100%; padding-left: 48px; } }
+  .lj-sec { border: 1px solid var(--border); border-radius: 10px; margin-top: 8px; padding: 0 14px; }
+  .lj-sec > summary { cursor: pointer; padding: 11px 0; font-weight: 600; font-size: .88rem; }
+  .lj-sec[open] { padding-bottom: 14px; }
+  .lj-sec[open] > summary { color: var(--primary); }
 </style>
 
-<div class="ec-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));">
+<div class="ec-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start;">
   <section class="ec-box">
     <h3><i data-lucide="plus"></i> Novo item</h3>
     <p class="ec-sub">Pode ser um cargo (para sempre ou por um tempo) ou um item que a staff entrega, como um pedido de música. Os campos com ⭐ são do <a href="/premium">Premium</a>.</p>
@@ -84,4 +88,8 @@
     {% endif %}
   </section>
 </div>
+<script>
+  // campo inválido dentro de seção fechada: abre para o navegador mostrar o erro
+  document.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+</script>
 {% endblock %}

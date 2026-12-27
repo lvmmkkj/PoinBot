@@ -1,0 +1,25 @@
+titulo: 🧭 Painel mais fácil e logs por evento
+---
+Olá a todos!
+
+Arrumamos o painel do Poin para ficar mais simples de configurar.
+
+### 📋 Logs por evento
+- Um canal para cada evento: cargos, canais, emojis, voz, apelidos e mais.
+- Um botão para usar o mesmo canal em tudo.
+- Canais e cargos que você quer ignorar.
+
+### ✨ Visual novo
+- **Automações** com blocos Quando, Se e Então.
+- **Loja** com um formulário bem menor.
+
+### 📥 Histórico de punições
+Em **Moderação**, baixe todas as punições do servidor em CSV.
+
+### ⭐ Rodapé personalizado agora é Premium
+Sem Premium, o Level Up e as boas-vindas usam o rodapé padrão do Poin. O que você já escreveu fica guardado.
+
+- **Painel:** [poin.yngs.dev](https://poin.yngs.dev)
+- **</> Comunidade yngs.dev (suporte):** [discord.gg/snGDwy79Rs](https://discord.gg/snGDwy79Rs)
+
+Até a próxima! 🦦🤎
