@@ -387,9 +387,9 @@ def create_flask_app(bot) -> Flask:
             try:
                 c = comp.container(accent=embeds.PRIMARY)
                 c.add_item(comp.section(
-                    f"## <:y_parceiro:1585486266441662474> Obrigado por votar!\n"
+                    f"## <:poin_parceiro:1586860476606980267> Obrigado por votar!\n"  # webhook: só emoji do servidor, não do app
                     f"<@{user_id}> votou no **{site}** e recebeu:\n\n"
-                    f"🏅 Badge **Apoiador**\n"
+                    f"<:poin_apoiador:1586860482600640636> Badge **Apoiador**\n"
                     f"⚡ **1.5x XP Global** por 12 horas",
                     accessory=comp.thumb(
                         bot.user.display_avatar.url

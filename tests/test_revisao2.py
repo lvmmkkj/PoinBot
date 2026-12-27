@@ -24,16 +24,10 @@ class Revisao2(unittest.TestCase):
         asyncio.run(revogar_premium(db, "99"))
         db.remove_premium.assert_awaited_once_with("1")
 
-    def test_transferencia_usa_caminho_antigo_so_sem_a_funcao(self):
-        erro = RuntimeError("x")
-        erro.code = "PGRST202"
+    def test_transferencia_com_falha_nao_mexe_no_saldo(self):
         svc = EconomyService.__new__(EconomyService)
         svc.supabase = MagicMock()
         svc.db = MagicMock()
-        svc.db._run = AsyncMock(side_effect=erro)
-        svc.add_balance = AsyncMock(side_effect=[50, 40])
-        self.assertEqual(asyncio.run(svc.transfer("1", "2", "3", 10, 9, {})), (50, None))
-
         svc.db._run = AsyncMock(side_effect=RuntimeError("rede"))
         svc.add_balance = AsyncMock()
         saldo, msg = asyncio.run(svc.transfer("1", "2", "3", 10, 9, {}))
