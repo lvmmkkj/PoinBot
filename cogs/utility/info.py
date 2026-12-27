@@ -418,7 +418,7 @@ class InfoCog(commands.Cog):
             "**<:y_presente:1585488794344493178> Recompensa:** Badge **Apoiador** + **1.5x XP** por 12h.\n\n"
             f"**Top.gg (Poin):** [Clique aqui](https://top.gg/bot/{BOT_ID}/vote)\n"
             "**Top.gg (</> Comunidade yngs.dev)**: "
-            "[Clique aqui](https://top.gg/discord/servers/897153813169197056/vote)\n"
+            "[Clique aqui](https://top.gg/discord/servers/924457692712054784/vote)\n"
             "**DiscordBotList:** "
             "[Clique aqui](https://discordbotlist.com/bots/poin/upvote)",
             color=embeds.PREMIUM,
