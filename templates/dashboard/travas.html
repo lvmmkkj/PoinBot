@@ -46,16 +46,17 @@
   <input type="hidden" name="travas_json" id="tv-json">
 
   <div class="tv-card">
-    <div class="tv-head">
-      <h3><i data-lucide="shield"></i> Admins e PoinMod ignoram as travas</h3>
-      <label class="switch"><input type="checkbox" id="tv-bypass" {% if atual.ignore_admins %}checked{% endif %}><span class="slider"></span></label>
-    </div>
+    <div class="tv-head"><h3><i data-lucide="info"></i> Regras das travas</h3></div>
     <div class="tv-body">
+      <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+        <span class="switch"><input type="checkbox" id="tv-bypass" {% if atual.ignore_admins %}checked{% endif %}><span class="slider"></span></span>
+        <span>Admins e PoinMod podem usar comandos mesmo onde estão travados</span>
+      </label>
       <div class="tv-info"><i data-lucide="info"></i>
         <div>Como o Poin decide:
           <ol>
             <li><b>/travas</b> e <b>/ajuda</b> sempre funcionam.</li>
-            <li>Admins e PoinMod passam direto (se a chave acima estiver ligada).</li>
+            <li>Admins e PoinMod passam direto (se a opção acima estiver ligada).</li>
             <li>Cargo em <b>whitelist</b> libera os comandos listados, <b>até em canais travados</b>, e bloqueia o resto para quem tem o cargo.</li>
             <li>Cargo em <b>blacklist</b> bloqueia os listados (<code>*</code> = todos).</li>
             <li>Depois valem as travas do canal (threads seguem o canal pai).</li>

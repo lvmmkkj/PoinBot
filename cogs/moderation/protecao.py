@@ -226,6 +226,11 @@ class Protecao(commands.Cog):
                     await canal.get_partial_message(botao.msg).delete()
                 except discord.NotFound:
                     return await recusar("A mensagem já não existe.")
+                except discord.HTTPException:
+                    # não apagou: se outra pessoa apagar depois, o log não pode culpar este moderador
+                    if logs:
+                        logs.desmarcar_apagada(botao.msg)
+                    raise
                 # a denúncia segue aberta (dá para punir), mas fica marcada
                 emb = relatorio.embeds[0]
                 emb.add_field(name=f"{trocar('🗑️')} Mensagem apagada por", value=mod.mention, inline=False)

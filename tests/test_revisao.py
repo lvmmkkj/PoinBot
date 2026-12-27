@@ -35,7 +35,7 @@ def _png(lado):
 class Revisao(unittest.TestCase):
     def _baixar(self, *respostas, publico=lambda url: True):
         sessao = mock.Mock(get=mock.Mock(side_effect=respostas))
-        with mock.patch.object(profile, "host_publico", publico):
+        with mock.patch("utils.imagem_url.host_publico", publico):
             img = asyncio.run(profile.ProfileCog._fetch_bg(None, sessao, "https://fora.example/a.png"))
         return img, sessao.get.call_count
 

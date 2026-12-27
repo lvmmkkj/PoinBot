@@ -268,6 +268,8 @@ async def processar_level_up(
     channel, novo_nivel: int, settings: dict,
 ):
     guild_id = str(guild.id)
+    if bot:  # gatilho das Automações
+        bot.dispatch("poin_nivel", member, channel, novo_nivel)
 
     # ─── Normaliza configs ───
     announce_mode = str(settings.get("announce_mode") or "atual").strip().lower()

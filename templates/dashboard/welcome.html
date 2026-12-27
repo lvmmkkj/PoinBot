@@ -1,0 +1,241 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+{% set en = cfg.get('entrada') or {} %}
+{% set sa = cfg.get('saida') or {} %}
+{% set dm = cfg.get('dm') or {} %}
+<style>
+  .bv-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 22px; margin-bottom: 20px; max-width: 760px; }
+  .bv-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .bv-topo h3 { margin: 0; font-size: 1.05rem; }
+  .bv-campo { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; min-width: 0; }
+  .bv-campo > span { font-size: .75rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+  .bv-campo small, .bv-vars { font-size: .78rem; color: var(--muted); }
+  .bv-in { width: 100%; box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; }
+  textarea.bv-in { resize: vertical; min-height: 78px; }
+  .bv-linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+  .bv-previa { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-2); margin-bottom: 10px; }
+  .bv-card { max-width: 820px; }
+  .bv-dc { background: #313338; border-radius: 10px; padding: 14px; margin-bottom: 18px; color: #dbdee1; font-size: .92rem; display: flex; gap: 12px; }
+  .bv-dc > img { width: 40px; height: 40px; border-radius: 50%; }
+  .bv-dc .corpo { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bv-emb { background: #2b2d31; border-left: 4px solid; border-radius: 4px; padding: 12px 14px; margin-top: 4px; max-width: 520px; }
+  .bv-emb .topo { display: flex; gap: 12px; }
+  .bv-emb .mini { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; margin-left: auto; }
+  .bv-emb .autor, .bv-emb .rod { display: flex; align-items: center; gap: 8px; font-size: .78rem; }
+  .bv-emb .rod { color: #949ba4; margin-top: 8px; }
+  .bv-emb .autor img, .bv-emb .rod img { width: 20px; height: 20px; border-radius: 50%; }
+  .bv-emb .campos { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+  .bv-emb .grande { width: 100%; border-radius: 6px; margin-top: 10px; display: block; }
+  .bv-dc .mencao { background: #3c4270; color: #c9cdfb; border-radius: 3px; padding: 0 3px; }
+  .bv-field { display: grid; grid-template-columns: 1fr 1.4fr 130px auto; gap: 8px; margin-bottom: 8px; }
+  @media (max-width: 640px) { .bv-field { grid-template-columns: 1fr; } }
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-3, #3d2a1d); border-radius: 24px; transition: .25s; border: 1px solid var(--border); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #a89684; border-radius: 50%; transition: .25s; }
+  .switch input:checked + .slider { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+</style>
+
+{% macro canal(nome, atual) %}
+<label class="bv-campo"><span>Canal</span>
+  <select name="{{ nome }}" class="bv-in">
+    <option value="">Escolha um canal</option>
+    {% for c in canais %}<option value="{{ c.id }}" {% if atual == c.id|string %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+{% macro linha(rotulo, nome, valor, max, dica='') %}
+<label class="bv-campo"><span>{{ rotulo }}</span><input class="bv-in" name="{{ nome }}" maxlength="{{ max }}" value="{{ valor or '' }}" placeholder="{{ dica }}"></label>
+{% endmacro %}
+{% macro campo_extra(p, f) %}
+<div class="bv-field">
+  <input class="bv-in" name="{{ p }}_campo_nome[]" maxlength="256" placeholder="Nome" value="{{ f.get('name', '') }}">
+  <input class="bv-in" name="{{ p }}_campo_valor[]" maxlength="1024" placeholder="Valor" value="{{ f.get('value', '') }}">
+  <select class="bv-in" name="{{ p }}_campo_lado[]"><option value="0">Linha inteira</option><option value="1" {% if f.get('inline') %}selected{% endif %}>Lado a lado</option></select>
+  <button type="button" class="btn btn-ghost btn-remove" aria-label="Remover campo">✕</button>
+</div>
+{% endmacro %}
+{% macro editor(p, c, modelo) %}
+<div class="bv-dc" data-previa="{{ p }}" aria-label="Prévia da mensagem"></div>
+<label class="bv-campo"><span>Estilo</span>
+  <select class="bv-in" name="{{ p }}_estilo">
+    <option value="embed" {% if c.get('estilo', 'embed') == 'embed' %}selected{% endif %}>Embed</option>
+    <option value="moderno" {% if c.get('estilo') == 'moderno' %}selected{% endif %}>Moderno (V2)</option>
+    <option value="texto" {% if c.get('estilo') == 'texto' %}selected{% endif %}>Texto puro</option>
+  </select>
+</label>
+<div data-so="embed moderno">
+  {{ linha('Texto acima do cartão (aqui a menção notifica)', p ~ '_fora', c.get('fora', '{mention}' if p == 'entrada' else ''), 1000) }}
+  {{ linha('Título', p ~ '_e_titulo', c.get('e_titulo', ''), 256) }}
+</div>
+<label class="bv-campo"><span>Mensagem</span>
+  <textarea name="{{ p }}_mensagem" class="bv-in" maxlength="1800">{{ c.get('mensagem') or modelo }}</textarea>
+</label>
+<div data-so="embed moderno">
+  <div class="bv-linha">
+    <label class="bv-campo"><span>Cor da borda</span><input type="color" name="{{ p }}_e_cor" value="{{ c.get('e_cor') or padrao.cor }}"></label>
+    {{ linha('Miniatura (link ou {avatar})', p ~ '_miniatura', c.get('miniatura', '{avatar}'), 500) }}
+  </div>
+  {{ linha('Imagem grande (link)', p ~ '_imagem', c.get('imagem'), 500, 'Na entrada, a imagem com avatar tem prioridade') }}
+  <div class="bv-linha" data-so="embed">
+    {{ linha('Autor', p ~ '_autor', c.get('autor'), 256) }}
+    {{ linha('Ícone do autor (link ou {avatar})', p ~ '_autor_icone', c.get('autor_icone'), 500) }}
+  </div>
+  <div class="bv-linha">
+    {{ linha('Rodapé', p ~ '_rodape', c.get('rodape'), 300) }}
+    <div data-so="embed">{{ linha('Ícone do rodapé (link)', p ~ '_rodape_icone', c.get('rodape_icone'), 500) }}</div>
+  </div>
+  <div class="bv-campo"><span>Campos extras (até 10)</span>
+    <div data-campos="{{ p }}">{% for f in c.get('campos') or [] %}{{ campo_extra(p, f) }}{% endfor %}</div>
+    <template>{{ campo_extra(p, {}) }}</template>
+    <button type="button" class="btn btn-ghost btn-add">+ Adicionar campo</button>
+  </div>
+</div>
+{% endmacro %}
+
+<nav class="dx-abas" role="tablist">
+  <button type="button" role="tab" data-aba-ir="entrada"><i data-lucide="log-in"></i> Entrada</button>
+  <button type="button" role="tab" data-aba-ir="saida"><i data-lucide="log-out"></i> Saída</button>
+  <button type="button" role="tab" data-aba-ir="dm"><i data-lucide="mail"></i> Mensagem privada</button>
+  <button type="button" role="tab" data-aba-ir="cargo"><i data-lucide="user-plus"></i> Cargo automático</button>
+</nav>
+
+<form method="POST" id="bv-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <p class="bv-vars">Você pode usar: <code>{mention}</code> <code>{display_name}</code> <code>{username}</code> <code>{server}</code> <code>{membros}</code></p>
+
+  <div data-aba="entrada">
+    <div class="bv-card">
+      <div class="bv-topo"><h3>Mensagem de entrada</h3>
+        <label class="switch"><input type="checkbox" name="entrada_on" value="1" data-liga=".bv-card" {% if en.get('on') %}checked{% endif %}><span class="slider"></span></label></div>
+      {{ canal('entrada_canal', en.get('canal')) }}
+      {{ editor('entrada', en, padrao.entrada) }}
+      <label class="bv-campo" style="flex-direction:row; align-items:center; gap:10px;">
+        <input type="checkbox" name="cartao" value="1" {% if en.get('cartao', true) %}checked{% endif %}> Enviar imagem com o avatar
+      </label>
+      <label class="bv-campo"><span>Posição do avatar na imagem</span>
+        <select name="layout" class="bv-in"><option value="centro">No centro</option><option value="esquerda" {% if en.get('layout') == 'esquerda' %}selected{% endif %}>À esquerda</option></select>
+      </label>
+      <img class="bv-previa" id="bv-previa" alt="Prévia da imagem de boas-vindas">
+      <div class="bv-linha">
+        <label class="bv-campo"><span>Título da imagem</span><input class="bv-in" name="titulo" maxlength="80" value="{{ en.get('titulo') or padrao.titulo }}"></label>
+        <label class="bv-campo"><span>Segunda linha</span><input class="bv-in" name="subtitulo" maxlength="100" value="{{ en.get('subtitulo') or padrao.subtitulo }}"></label>
+      </div>
+      <div class="bv-linha">
+        <label class="bv-campo"><span>Cor</span><input type="color" name="cor" value="{{ en.get('cor') or padrao.cor }}"></label>
+        <label class="bv-campo"><span>⭐ Fundo próprio (imagem ou GIF animado)</span><input class="bv-in" name="fundo" maxlength="500" {% if not premium and not en.get('fundo') %}disabled{% endif %} placeholder="{{ 'https://... (vazio = fundo escuro)' if premium else 'Disponível no Premium' }}" value="{{ en.get('fundo') or '' }}"></label>
+      </div>
+      <button type="button" class="btn btn-ghost" id="bv-testar" style="width:100%">Testar na minha DM</button>
+      <small class="bv-vars" id="bv-status" role="status">Envia o que está no formulário, sem salvar.</small>
+    </div>
+  </div>
+
+  <div data-aba="saida">
+    <div class="bv-card">
+      <div class="bv-topo"><h3>Mensagem de saída</h3>
+        <label class="switch"><input type="checkbox" name="saida_on" value="1" data-liga=".bv-card" {% if sa.get('on') %}checked{% endif %}><span class="slider"></span></label></div>
+      {{ canal('saida_canal', sa.get('canal')) }}
+      {{ editor('saida', sa, padrao.saida) }}
+    </div>
+  </div>
+
+  <div data-aba="dm">
+    <div class="bv-card">
+      <div class="bv-topo"><h3>Mensagem privada para quem entra</h3>
+        <label class="switch"><input type="checkbox" name="dm_on" value="1" data-liga=".bv-card" {% if dm.get('on') %}checked{% endif %}><span class="slider"></span></label></div>
+      {{ editor('dm', dm, padrao.dm) }}
+    </div>
+  </div>
+
+  <div data-aba="cargo">
+    <div class="bv-card">
+      <div class="bv-topo"><h3>Cargo automático</h3></div>
+      <label class="bv-campo"><span>Cargo entregue a quem entra</span>
+        <select name="join_role_id" class="bv-in">
+          <option value="">Nenhum</option>
+          {% for r in roles %}<option value="{{ r.id }}" {% if settings.get('join_role_id')|string == r.id %}selected{% endif %}>@{{ r.name }}</option>{% endfor %}
+        </select>
+        <small>Cargos com poder de staff são recusados.</small>
+      </label>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary">Salvar</button>
+</form>
+
+<script>
+(() => {
+  const form = document.getElementById('bv-form');
+  const img = document.getElementById('bv-previa');
+  let espera;
+  function previa() {
+    const q = new URLSearchParams();
+    ['titulo', 'subtitulo', 'cor', 'fundo', 'layout'].forEach(n => q.set(n, form.elements[n].value));
+    img.src = location.pathname + '/previa.png?' + q;
+  }
+  ['titulo', 'subtitulo', 'cor', 'fundo', 'layout'].forEach(n => form.elements[n].addEventListener('input', () => {
+    clearTimeout(espera); espera = setTimeout(previa, 600);
+  }));
+  previa();
+
+  // prévia da mensagem, como aparece no Discord
+  const EU = { avatar: {{ avatar|tojson }} || {{ static_url('img/otters/poin.png')|tojson }}, nome: {{ (session.get('discord_user') or {}).get('username', 'você')|tojson }} };
+  const VARS = { display_name: EU.nome, username: EU.nome, name: EU.nome, server: {{ guild.name|tojson }}, membros: '128', level: '0', xp: '0' };
+  const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const md = s => esc(s)
+    .replace(/\{(mention|user)\}/g, '<span class="mencao">@' + esc(EU.nome) + '</span>')
+    .replace(/\{(\w+)\}/g, (m, v) => v in VARS ? esc(VARS[v]) : m)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const link = s => s === '{avatar}' ? EU.avatar : (/^https?:\/\//.test(s) ? s : '');
+  const foto = (url, classe) => url ? `<img class="${classe || ''}" src="${esc(url)}" alt="">` : '';
+  function mensagem(p) {
+    const v = n => (form.elements[p + '_' + n]?.value || '').trim();
+    const estilo = v('estilo'), emb = estilo === 'embed';
+    const caixa = form.querySelector(`[data-previa="${p}"]`);
+    caixa.closest('.bv-card').querySelectorAll('[data-so]').forEach(el => { el.hidden = !el.dataset.so.split(' ').includes(estilo); });
+    const cartao = p === 'entrada' && form.elements.cartao.checked ? document.getElementById('bv-previa').src : '';
+    let corpo = md(v('mensagem')) + foto(cartao, 'grande');
+    if (estilo !== 'texto') {
+      const campos = [...form.querySelectorAll(`[data-campos="${p}"] .bv-field`)].map(f => {
+        const [n, val, lado] = f.querySelectorAll('input, select');
+        return n.value && val.value ? `<div style="${emb && lado.value === '1' ? '' : 'width:100%'}"><b>${md(n.value)}</b><br>${md(val.value)}</div>` : '';
+      }).join('');
+      const autor = emb && v('autor') ? `<div class="autor">${foto(link(v('autor_icone')))}<b>${md(v('autor'))}</b></div>` : '';
+      const rodape = v('rodape') ? `<div class="rod">${emb ? foto(link(v('rodape_icone'))) : ''}${md(v('rodape'))}</div>` : '';
+      corpo = md(v('fora')) + `<div class="bv-emb" style="border-color:${v('e_cor')}">${autor}<div class="topo"><div>`
+        + (v('e_titulo') ? `<b>${md(v('e_titulo'))}</b><br>` : '') + md(v('mensagem')) + `</div>${foto(link(v('miniatura')), 'mini')}</div>`
+        + (campos ? `<div class="campos">${campos}</div>` : '') + foto(cartao || link(v('imagem')), 'grande') + rodape + '</div>';
+    }
+    caixa.innerHTML = `${foto('{{ static_url('img/otters/poin.png') }}')}<div class="corpo"><b>Poin</b>\n${corpo}</div>`;
+  }
+  const todas = () => ['entrada', 'saida', 'dm'].forEach(mensagem);
+  form.addEventListener('input', todas);
+  form.addEventListener('change', todas);
+  document.getElementById('bv-previa').addEventListener('load', () => mensagem('entrada'));
+  form.addEventListener('click', e => {
+    const add = e.target.closest('.btn-add'), rm = e.target.closest('.bv-field .btn-remove');
+    if (add) {
+      const lista = add.parentElement.querySelector('[data-campos]');
+      if (lista.children.length < 10) lista.append(add.parentElement.querySelector('template').content.cloneNode(true));
+    }
+    if (rm) rm.closest('.bv-field').remove();
+    if (add || rm) todas();
+  });
+  todas();
+
+  document.getElementById('bv-testar').addEventListener('click', async (e) => {
+    const botao = e.currentTarget, status = document.getElementById('bv-status');
+    const dados = new FormData(form);
+    dados.append('acao', 'testar');
+    botao.disabled = true; status.textContent = 'Enviando...';
+    try {
+      const r = await (await fetch(location.pathname, { method: 'POST', body: dados })).json();
+      status.textContent = r.erro || 'Enviado! Confira sua DM no Discord.';
+    } catch (_) { status.textContent = 'Não foi possível enviar agora.'; }
+    botao.disabled = false;
+  });
+})();
+</script>
+{% endblock %}

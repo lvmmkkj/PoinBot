@@ -12,7 +12,7 @@ import uuid
 import markdown  # type: ignore
 import bleach  # type: ignore
 from bleach.css_sanitizer import CSSSanitizer  # type: ignore
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from flask import flash, url_for, send_from_directory
@@ -20,6 +20,7 @@ from markupsafe import Markup
 from PIL import Image
 import time as _time
 from shared.cache import TTLCache, guild_cache
+from shared.supabase_client import premium_ativo
 from shared.ranking import lideres_ativos
 from shared.supabase_client import vitalicio
 
@@ -345,6 +346,13 @@ def _get_invite_cached(guild: discord.Guild) -> str | None:
 # ============================================================
 # Helpers
 # ============================================================
+@web_bp.app_template_global()
+def selo(nome: str, lancado: str, dias: int = 30) -> str:
+    """"Novo" nos primeiros dias do lançamento; depois, o nome do módulo."""
+    recente = date.today() - date.fromisoformat(lancado) < timedelta(days=dias)
+    return "Novo" if recente else nome
+
+
 @web_bp.app_template_global()
 def static_url(filename):
     filepath = os.path.join(web_bp.static_folder or "", filename)
@@ -1410,9 +1418,7 @@ def dashboard(guild_id):
         log_channels = {k: str(v) for k, v in log_channels_db.items() if v is not None}
 
     try:
-        premium_info = _run_async(bot.db.get_premium_info(guild_id)) or {}
-        if premium_info:
-            premium_info["status"] = bool(_run_async(bot.db.is_premium(guild_id)))
+        premium_info = _premium_do_painel(bot, guild_id)
     except Exception:
         premium_info = {}
 
@@ -1453,6 +1459,21 @@ def _pagina_erro(codigo: int, titulo: str, texto: str):
     return render_template("404.html", codigo=codigo, titulo=titulo, texto=texto), codigo
 
 
+_premium_painel_cache = TTLCache(ttl=30, max_size=5_000)
+
+
+def _premium_do_painel(bot, guild_id: str) -> dict:
+    """Uma consulta a cada 30s por servidor, em vez de uma ou duas em toda página aberta."""
+    chave = (id(bot), str(guild_id))
+    info = _premium_painel_cache.get(chave)
+    if info is None:
+        info = _run_async(bot.db.get_premium_info(guild_id)) or {}
+        if info:
+            info["status"] = premium_ativo(info)
+        _premium_painel_cache.set(chave, info)
+    return info
+
+
 def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, **extra):
     bot = _get_bot()
     if not bot:
@@ -1465,11 +1486,7 @@ def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, 
 
     premium_info = {}
     try:
-        info = _run_async(bot.db.get_premium_info(guild_id)) or {}
-        is_prem = _run_async(bot.db.is_premium(guild_id)) or False
-        if info:
-            info["status"] = is_prem
-            premium_info = info
+        premium_info = _premium_do_painel(bot, guild_id)
     except Exception as e:
         logger.exception("[Dashboard] Erro ao checar premium: %s", e)
 
@@ -1494,7 +1511,7 @@ def _exigir_admin(guild_id: str) -> None:
     uid = int((session.get("discord_user") or {}).get("id") or 0)
     membro = guild and (guild.get_member(uid) or _run_async(guild.fetch_member(uid), quiet=True))
     if not membro or not (membro.guild_permissions.administrator or membro.id == guild.owner_id):
-        raise ErroFormulario("Só administradores do servidor podem mudar o cargo de staff.")
+        raise ErroFormulario("Só administradores do servidor podem mudar essa opção.")
 
 
 def _exigir_canal(guild_id: str, canal_id: str) -> None:

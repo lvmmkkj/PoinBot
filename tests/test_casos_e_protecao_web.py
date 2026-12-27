@@ -78,6 +78,12 @@ class Testes(unittest.IsolatedAsyncioTestCase):
         await cog.on_message_delete(msg)
         self.assertEqual(cog._embed_apagada.call_args.kwargs["por"], "@mod (<@7>), por uma denúncia")
 
+    def test_apagar_que_falhou_nao_culpa_o_moderador(self):
+        cog = LoggingCog.__new__(LoggingCog)
+        cog.marcar_apagada(10, MagicMock())
+        cog.desmarcar_apagada(10)
+        self.assertNotIn(10, cog._apagada_por)
+
     def test_testar_entrada_no_grupo_dev(self):
         self.assertEqual(RENOMEADOS["testar-entrada"], "dev testar-entrada")
 

@@ -5,11 +5,11 @@
 {% set _am = settings.get('automod_config') or {} %}
 {% set _tr = settings.get('tribunal_config') or {} %}
 {% set _passos = [
-  ('levels', 'Cargo de entrada', 'Cargo entregue a quem entra no servidor', settings.get('join_role_id') not in (None, '', 'Nenhum')),
+  ('boas-vindas', 'Cargo de entrada', 'Cargo entregue a quem entra no servidor', settings.get('join_role_id') not in (None, '', 'Nenhum')),
   ('levels', 'Cargos por nível', 'Recompensas entregues ao subir de nível', rewards_db|length > 0),
   ('settings', 'Canais de logs', 'Registro de mensagens, membros e canais', log_channels|length > 0),
-  ('automod', 'AutoMod ligado', 'Filtros contra spam, links e palavras', _am.get('enabled')),
-  ('moderation', 'Cargo de staff', 'Quem pode usar os comandos de moderação', settings.get('poinmod_role_id')),
+  ('automod', 'AutoMod', 'Filtros contra spam, links e palavras', _am.get('enabled')),
+  ('settings', 'Cargo de staff', 'Quem pode usar os comandos de moderação', settings.get('poinmod_role_id')),
   ('tribunal', 'Tribunal', 'Punições decididas no voto da staff', _tr.get('enabled') and _tr.get('forum_channel_id')),
   ('travas', 'Travas de comandos', 'Onde e para quem cada comando funciona', settings.get('blocked_commands') or settings.get('whitelisted_channels') or settings.get('role_command_rules')),
 ] %}

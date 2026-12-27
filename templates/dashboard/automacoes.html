@@ -1,0 +1,154 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .au-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 18px; max-width: 820px; }
+  .au-topo { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .au-in { box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 9px 11px; border-radius: 8px; font: inherit; width: 100%; min-width: 0; }
+  .au-passo { border-left: 3px solid var(--cor); padding-left: 14px; margin-bottom: 14px; }
+  .au-passo > b { display: block; font-size: .72rem; letter-spacing: .08em; color: var(--cor); margin-bottom: 8px; }
+  .au-linha { display: grid; grid-template-columns: 270px 1fr 36px; gap: 8px; margin-bottom: 8px; align-items: start; }
+  @media (max-width: 640px) { .au-linha { grid-template-columns: 1fr 36px; } .au-linha > :first-child { grid-column: 1 / -1; } }
+  .au-linha textarea { margin-top: 6px; resize: vertical; }
+  .au-rm { background: none; border: none; color: #f87171; cursor: pointer; font-size: 1rem; padding: 8px; }
+  .au-add { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
+  .au-add:hover { border-color: var(--primary); color: var(--primary); }
+</style>
+
+<p style="color: var(--muted); max-width: 820px;">Quando algo acontece, se as condições baterem, o Poin age sozinho. Nas mensagens valem {mention}, {display_name}, {server}, {membros} e {level} (ao subir de nível). Cada pessoa dispara a mesma automação no máximo uma vez a cada 10 s (60 s quando ela dá XP ou moedas). Limites: 5000 XP e 5000 moedas por membro ao dia, 30 execuções e 10 DMs por minuto no servidor. Uma automação não dispara outra.</p>
+
+<div id="au-modelos" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; max-width:820px;">
+  <span style="color:var(--muted); font-size:.85rem; width:100%">Comece por um modelo:</span>
+</div>
+
+<form method="POST" id="au-form" data-savebar="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="automacoes_json" id="au-json">
+  <div id="au-lista"></div>
+  <button type="button" class="au-add" id="au-nova">+ Nova automação</button>
+  <span id="au-conta" style="color: var(--muted); font-size: .85rem; margin-left: 10px;"></span>
+  <div style="margin-top: 18px;"><button type="submit" class="btn btn-primary">Salvar automações</button></div>
+</form>
+
+<script>
+(() => {
+  const QUANDO = {{ quando|tojson }}, SE = {{ se|tojson }}, ENTAO = {{ entao|tojson }};
+  const CANAIS = {{ canais|tojson }}, CARGOS = {{ cargos|tojson }}, MAXIMO = {{ maximo }};
+  const regras = {{ regras|tojson }};
+  const lista = document.getElementById('au-lista');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const opcoes = (pares, atual, vazio) => (vazio ? `<option value="">${vazio}</option>` : '')
+    + pares.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(atual) ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const de = l => l.map(x => [x.id, x.nome]);
+
+  function valor(item, parte) {
+    const t = item.tipo;
+    const sel = (l, v) => `<select class="au-in" data-k="valor">${opcoes(de(l), item.valor, v)}</select>`;
+    const msg = `<textarea class="au-in" data-k="texto" maxlength="1500" rows="2" placeholder="Mensagem">${esc(item.texto)}</textarea>`;
+    if (t === 'canal') return sel(CANAIS, 'Escolha o canal');
+    if (['tem_cargo', 'sem_cargo', 'dar_cargo', 'tirar_cargo'].includes(t)) return sel(CARGOS, 'Escolha o cargo');
+    if (t === 'enviar') return `<div>${sel(CANAIS, 'Escolha o canal')}${msg}</div>`;
+    if (t === 'dm' || t === 'responder') return `<div>${msg}</div>`;
+    const numero = ['nivel', 'rep', 'conta_dias', 'membro_dias', 'xp', 'moedas', 'chance'].includes(t);
+    return `<input class="au-in" data-k="valor" ${numero ? 'type="number" min="1"' : 'maxlength="100"'} value="${esc(item.valor)}" placeholder="${t === 'emoji' || t === 'reagir' ? 'Emoji' : ''}">`;
+  }
+
+  const linha = (item, parte, tipos) => `<div class="au-linha" data-parte="${parte}">
+    <select class="au-in" data-k="tipo">${opcoes(Object.entries(tipos), item.tipo)}</select>${valor(item, parte)}
+    <button type="button" class="au-rm" aria-label="Remover">✕</button></div>`;
+
+  function desenhar() {
+    lista.innerHTML = regras.map((r, i) => `<div class="au-card" data-i="${i}">
+      <div class="au-topo">
+        <input type="checkbox" data-r="on" ${r.on ? 'checked' : ''} aria-label="Ligada">
+        <input class="au-in" data-r="nome" maxlength="60" value="${esc(r.nome)}" placeholder="Nome da automação">
+        <button type="button" class="au-rm au-copiar" style="color:var(--muted)" title="Duplicar" aria-label="Duplicar automação">⧉</button>
+        <button type="button" class="au-rm au-apagar" aria-label="Apagar automação">🗑</button>
+      </div>
+      <div class="au-passo" style="--cor:#fbbf24"><b>QUANDO</b>
+        <div class="au-linha"><select class="au-in" data-r="quando">${opcoes(Object.entries(QUANDO), r.quando)}</select>
+        ${r.quando === 'cargo' ? `<select class="au-in" data-r="cargo">${opcoes(de(CARGOS), r.cargo, 'Qual cargo?')}</select>` : ''}</div>
+      </div>
+      <div class="au-passo" style="--cor:#38bdf8"><b>SE</b>${r.se.map(c => linha(c, 'se', SE)).join('')}
+        <button type="button" class="au-add" data-add="se">+ Condição</button></div>
+      <div class="au-passo" style="--cor:#4ade80"><b>ENTÃO</b>${r.entao.map(a => linha(a, 'entao', ENTAO)).join('')}
+        <button type="button" class="au-add" data-add="entao">+ Ação</button></div>
+    </div>`).join('');
+    document.getElementById('au-conta').textContent = `${regras.length} de ${MAXIMO}`;
+    document.getElementById('au-nova').hidden = regras.length >= MAXIMO;
+    document.getElementById('au-modelos').hidden = regras.length >= MAXIMO;
+  }
+
+  function mudou(e) {
+    const card = e.target.closest('[data-i]');
+    if (!card) return;
+    const r = regras[card.dataset.i], el = e.target;
+    if (el.dataset.r) {
+      r[el.dataset.r] = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.dataset.r === 'quando' && e.type === 'change') desenhar();
+      return;
+    }
+    const row = el.closest('[data-parte]');
+    const itens = r[row.dataset.parte];
+    const item = itens[[...card.querySelectorAll(`[data-parte="${row.dataset.parte}"]`)].indexOf(row)];
+    item[el.dataset.k] = el.value;
+    if (el.dataset.k === 'tipo' && e.type === 'change') { item.valor = ''; item.texto = ''; desenhar(); }
+  }
+  lista.addEventListener('input', mudou);
+  lista.addEventListener('change', mudou);
+  lista.addEventListener('click', e => {
+    const card = e.target.closest('[data-i]');
+    if (!card) return;
+    const r = regras[card.dataset.i];
+    if (e.target.matches('.au-copiar')) {
+      if (regras.length >= MAXIMO) return;
+      const copia = structuredClone(r);
+      delete copia.id;
+      copia.nome = (copia.nome + ' (cópia)').slice(0, 60);
+      regras.splice(+card.dataset.i + 1, 0, copia);
+    } else if (e.target.matches('.au-apagar')) {
+      if (!confirm('Apagar esta automação?')) return;
+      regras.splice(card.dataset.i, 1);
+    } else if (e.target.dataset.add) {
+      const p = e.target.dataset.add;
+      if (r[p].length >= 5) return;
+      r[p].push({ tipo: p === 'se' ? 'nivel' : 'dar_cargo', valor: '', texto: '' });
+    } else if (e.target.matches('.au-rm')) {
+      const row = e.target.closest('[data-parte]');
+      r[row.dataset.parte].splice([...card.querySelectorAll(`[data-parte="${row.dataset.parte}"]`)].indexOf(row), 1);
+    } else return;
+    desenhar();
+  });
+  const se = (tipo, valor) => ({ tipo, valor, texto: '' });
+  const faz = (tipo, valor, texto) => ({ tipo, valor: valor || '', texto: texto || '' });
+  // canal e cargo ficam em branco para a pessoa escolher
+  const MODELOS = {
+    '💜 Agradecer boost': { quando: 'boost', se: [], entao: [faz('enviar', '', 'Valeu pelo boost, {mention}! 💜'), faz('moedas', '1000')] },
+    '🏷️ Cargo por reação': { quando: 'reacao', se: [se('canal', ''), se('emoji', '✅')], entao: [faz('dar_cargo')] },
+    '👋 DM de boas-vindas': { quando: 'entrou', se: [], entao: [faz('dm', '', 'Que bom ter você no {server}, {display_name}!')] },
+    '🎉 Marco de nível': { quando: 'nivel', se: [se('nivel', '10')], entao: [faz('enviar', '', '{mention} chegou ao nível {level}! 🎉'), faz('moedas', '500')] },
+    '🎲 Sorte no chat': { quando: 'mensagem', se: [se('chance', '2')], entao: [faz('reagir', '🍀'), faz('moedas', '50')] },
+    '🎙️ Bônus de call': { quando: 'voz', se: [], entao: [faz('xp', '50')] },
+  };
+  Object.entries(MODELOS).forEach(([nome, modelo]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'au-add'; b.textContent = nome;
+    b.addEventListener('click', () => {
+      if (regras.length >= MAXIMO) return;
+      regras.push({ nome: nome.slice(nome.indexOf(' ') + 1), on: true, cargo: '', ...structuredClone(modelo) });
+      desenhar();
+      lista.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    document.getElementById('au-modelos').append(b);
+  });
+  document.getElementById('au-nova').addEventListener('click', () => {
+    regras.push({ nome: '', on: true, quando: 'mensagem', cargo: '', se: [], entao: [{ tipo: 'dar_cargo', valor: '', texto: '' }] });
+    desenhar();
+  });
+  document.getElementById('au-form').addEventListener('submit', () => {
+    document.getElementById('au-json').value = JSON.stringify(regras);
+  });
+  desenhar();
+})();
+</script>
+{% endblock %}

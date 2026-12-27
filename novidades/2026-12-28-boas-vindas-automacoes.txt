@@ -1,0 +1,25 @@
+titulo: 👋 Boas-vindas novas, reputação e automações
+---
+Olá a todos!
+
+O painel ganhou abas, ficou mais organizado e trouxe novidades.
+
+### 👋 Boas-vindas
+Mensagem de entrada, saída e privada, com editor de embed, imagem com o avatar de quem chegou e prévia antes de salvar.
+
+### ⭐ Reputação
+Use **/rep** para elogiar alguém, uma vez por dia. Sem escolher ninguém, aparece o ranking do servidor.
+
+### ⚡ Automações
+Monte regras de **quando, se e então**. Dá para agradecer quem impulsiona o servidor, entregar cargo por reação e muito mais. São 3 no grátis e 20 no Premium.
+
+### 🎨 Personalizar o Poin (Premium)
+Nome, avatar, banner e bio do Poin só no seu servidor.
+
+### 🧹 Painel
+Anti-Nuke ganhou página própria, o cargo da equipe foi para Configurações e os bloqueios de XP foram para XP & Níveis.
+
+- **Painel:** [poin.yngs.dev](https://poin.yngs.dev)
+- **</> Comunidade yngs.dev (suporte):** [discord.gg/snGDwy79Rs](https://discord.gg/snGDwy79Rs)
+
+Até a próxima! 🦦🤎

@@ -73,9 +73,41 @@
   .char-counter { font-size: 0.7rem; color: var(--muted); float: right; margin-top: 4px; font-weight: 600; }
   
   .reward-row { display: flex; align-items: center; gap: 12px; background: var(--bg-2); padding: 10px 15px; border-radius: 8px; border: 1px solid var(--border); flex-wrap: wrap; }
+  /* Correção das caixas de seleção múltiplas */
+  select[multiple] { 
+    height: 200px; 
+    padding: 10px; 
+    background-color: var(--bg-2); 
+    border: 1px solid var(--border); 
+    color: var(--text); 
+    border-radius: 8px; 
+    outline: none; 
+    width: 100%;
+  }
+  select[multiple] option { 
+    padding: 8px 10px; 
+    border-radius: 6px; 
+    margin-bottom: 3px; 
+    cursor: pointer; 
+    transition: background 0.2s; 
+  }
+  select[multiple] option:hover { background: rgba(240, 135, 66, 0.1); }
+  select[multiple] option:checked { 
+    background: linear-gradient(90deg, var(--primary) 0%, var(--primary-hover) 100%) !important; 
+    color: white !important; 
+    font-weight: bold; 
+  }
 </style>
 
 <div class="profile-wrapper">
+
+  <nav class="dx-abas" role="tablist">
+    <button type="button" role="tab" data-aba-ir="ganho"><i data-lucide="zap"></i> Ganho de XP</button>
+    <button type="button" role="tab" data-aba-ir="anuncio"><i data-lucide="message-square"></i> Anúncio</button>
+    <button type="button" role="tab" data-aba-ir="recompensas"><i data-lucide="gift"></i> Recompensas</button>
+    <button type="button" role="tab" data-aba-ir="extras"><i data-lucide="star"></i> Temporada e extras</button>
+    <button type="button" role="tab" data-aba-ir="bloqueios"><i data-lucide="ban"></i> Bloqueios de XP</button>
+  </nav>
 
   <form id="levels-form" method="POST" onsubmit="return validateForm();">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -84,7 +116,7 @@
     <div class="profile-layout-server">
       
       <!-- COLUNA 1: PREVIEW -->
-      <div class="profile-col-left">
+      <div class="profile-col-left" data-aba="anuncio">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
           <h2 style="font-size: 0.9rem; font-weight: bold; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; margin: 0;">
             <i data-lucide="eye" style="width: 16px; height: 16px; color: var(--primary);"></i> Pré-visualização
@@ -137,7 +169,7 @@
       <div class="profile-col-right">
 
         <!-- CARD: GANHO DE XP BASE -->
-        <div class="control-card">
+        <div class="control-card" data-aba="ganho">
           <div class="control-header">
             <h3><i data-lucide="zap"></i> Ganho de XP Base</h3>
           </div>
@@ -157,21 +189,12 @@
                 <span class="form-label">Cooldown (segundos)</span>
                 <input type="number" name="cooldown" value="{{ settings.get('cooldown') or 60 }}" min="2" max="3600" class="input-dark">
               </div>
-              <div>
-                <span class="form-label">Cargo Autorole</span>
-                <select name="join_role_id" class="input-dark">
-                  <option value="">Nenhum</option>
-                  {% for r in roles %}
-                    <option value="{{ r.id }}" {% if settings.get('join_role_id') == r.id|string %}selected{% endif %}>@{{ r.name }}</option>
-                  {% endfor %}
-                </select>
-              </div>
             </div>
           </div>
         </div>
 
         <!-- CARD: ANÚNCIO DE LEVEL UP -->
-        <div class="control-card">
+        <div class="control-card" data-aba="anuncio">
           <div class="control-header">
             <h3><i data-lucide="message-square"></i> Anúncio de Level Up</h3>
           </div>
@@ -315,7 +338,7 @@
         </div>
 
         <!-- CARD: RECOMPENSAS POR NÍVEL -->
-        <div class="control-card">
+        <div class="control-card" data-aba="recompensas">
           <div class="control-header">
             <h3><i data-lucide="gift"></i> Recompensas por Nível</h3>
           </div>
@@ -359,7 +382,7 @@
         </div>
 
         <!-- CARD: TEMPORADA, PRESTÍGIO E DESTAQUES -->
-        <div class="control-card">
+        <div class="control-card" data-aba="extras">
           <div class="control-header">
             <h3><i data-lucide="star"></i> Temporada, Prestígio, Destaques e Represa</h3>
           </div>
@@ -414,6 +437,58 @@
       </div>
     </div>
   </form>
+
+  <!-- BLACKLIST -->
+  <div class="card" data-aba="bloqueios" style="padding: 25px; border-radius: 16px; max-width: 800px; margin: 0 auto;">
+    <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+      <i data-lucide="ban"></i> Quem não ganha XP
+    </h3>
+    <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Membros com estes cargos ou nesses canais e calls não ganharão XP.</p>
+    
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="form_type" value="blacklist">
+      
+      <label style="display: block; margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; text-transform: uppercase;">Cargos Bloqueados</span>
+        </div>
+        <select name="bl_roles" multiple>
+          {% for r in roles %}
+            <option value="{{ r.id }}" {% if r.id|string in listas['blacklisted_roles'] %}selected{% endif %}>@{{ r.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label style="display: block; margin-bottom: 25px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; text-transform: uppercase;">Canais Bloqueados</span>
+        </div>
+        <select name="bl_channels" multiple>
+          {% for c in text_channels %}
+            <option value="{{ c.id }}" {% if c.id|string in listas['blacklisted_text_channels'] %}selected{% endif %}>#{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label style="display: block; margin-bottom: 25px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <span style="font-size: 0.75rem; color: var(--muted); font-weight: bold; text-transform: uppercase;">Calls Bloqueadas</span>
+        </div>
+        <select name="bl_voice" multiple>
+          {% for c in voice_channels %}
+            <option value="{{ c.id }}" {% if c.id|string in listas['blacklisted_voice_channels'] %}selected{% endif %}>🔊 {{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
+          <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar lista negra
+        </button>
+      </div>
+    </form>
+  </div>
 
   <form id="reward-form" method="POST" style="display: none;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -553,6 +628,14 @@
 
   function updatePreview() {
     const style = document.getElementById('preview-style-input').value;
+    // Moderno (V2) só usa título, descrição, cor e imagem grande: o resto some
+    const moderno = style === 'modern';
+    ['author-name', 'author-icon', 'thumbnail', 'footer-text', 'footer-icon'].forEach((id) => {
+      document.getElementById(`preview-${id}-input`).parentElement.hidden = moderno;
+    });
+    document.getElementById('fields-container').parentElement.hidden = moderno;
+    ['preview-author-box', 'preview-thumbnail', 'preview-fields-container'].forEach((id) => { document.getElementById(id).hidden = moderno; });
+    document.getElementById('preview-footer-text').parentElement.hidden = moderno;
     const embedForm = document.getElementById('embed-form-container');
     const textForm = document.getElementById('text-form-container');
     const embedPreview = document.getElementById('discord-embed-preview');

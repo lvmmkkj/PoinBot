@@ -4,7 +4,6 @@ import os
 import re
 import textwrap
 from pathlib import Path
-from urllib.parse import urljoin
 import logging
 
 import asyncio
@@ -16,11 +15,12 @@ from discord.app_commands import locale_str
 from discord.ext import commands
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 
+from shared import reputacao
 from shared.cache import emoji_image_cache, rank_card_cache
 from shared.constants import xp_no_nivel
 from shared.supabase_client import pode_personalizar
 from utils import embeds, components as comp
-from utils.imagem_url import checar_imagem_url, host_publico
+from utils.imagem_url import baixar_imagem, checar_imagem_url
 from utils.artes import bloqueio
 
 logger = logging.getLogger(__name__)
@@ -671,28 +671,7 @@ class ProfileCog(commands.Cog):
                 if _PROJECT_ROOT / "static" in local.parents and local.is_file():
                     return Image.open(local).convert("RGBA")
                 bg_url = _BASE_URL + bg_url
-            # O link foi validado ao salvar, mas pode passar a redirecionar para a rede interna
-            for _ in range(4):
-                if not await asyncio.to_thread(host_publico, bg_url):
-                    return None
-                async with session.get(
-                    bg_url, timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False,
-                ) as r:
-                    if r.status in (301, 302, 303, 307, 308) and r.headers.get("Location"):
-                        bg_url = urljoin(bg_url, r.headers["Location"])
-                        continue
-                    if r.status != 200:
-                        return None
-                    data = bytearray()
-                    async for parte in r.content.iter_chunked(64 * 1024):
-                        data += parte
-                        if len(data) > 15 * 1024 * 1024:
-                            return None
-                src = Image.open(io.BytesIO(data))
-                # Poucos MB comprimidos podem virar centenas de MB na memória
-                if src.width * src.height > 4096 * 4096:
-                    return None
-                return src.convert("RGBA")
+            return await baixar_imagem(session, bg_url)
         except Exception as e:
             logger.error(f"Cog: Profile | _gerar_card | Falha ao baixar bg: {bg_url[:60]}", exc_info=e)
         return None
@@ -730,6 +709,13 @@ class ProfileCog(commands.Cog):
             print(f"[card font] ⚠️ Nenhuma TTF encontrada em {_FONTS_DIR} nem no sistema")
             self._avisou_font = True
         return ImageFont.load_default()
+
+    async def _reputacao(self, guild_id: int, user_id: int) -> int:
+        try:
+            return await asyncio.to_thread(reputacao.total, self.bot.supabase, guild_id, user_id)
+        except Exception as e:
+            logger.warning("Cog: Profile | reputação indisponível: %s", e)
+            return 0
 
     async def _gerar_card(
         self, member, exp, level, weekly,
@@ -1018,6 +1004,7 @@ class ProfileCog(commands.Cog):
 
         progresso_txt = (
             f"**Nível** `{nivel}`\n"
+                f"**Reputação** `{await self._reputacao(interaction.guild_id, alvo.id)}`\n"
             f"**XP** `{dentro}/{necessario}`\n"
             f"{barra} **{round(pct * 100)}%**"
         )

@@ -22,92 +22,12 @@
   .p-meta strong { color: var(--text); font-weight: 500;}
 </style>
 
-<div class="grid grid-2" style="gap: 30px; align-items: start;">
-  
-  <!-- COLUNA 1: CONFIGURAÇÃO DE CARGO -->
-  <div style="display: flex; flex-direction: column; gap: 24px;">
-    <div class="card" style="padding: 25px; border-radius: 16px;">
-      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="shield-check"></i> Cargo PoinMod
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--muted); margin-top: -10px; margin-bottom: 20px;">Membros com este cargo usam os comandos de staff do Poin e, se o bypass estiver ligado, ignoram as travas. Cargos chamados "PoinMod" também contam.</p>
-      
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        
-        <label style="margin-bottom: 20px; display: block;">
-          <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: bold; margin-bottom: 5px; display: block;">Selecione o Cargo de Staff</span>
-          <select name="poinmod_role_id" style="width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px;">
-            <option value="">Nenhum (Apenas Admins)</option>
-            {% for r in roles %}
-              <option value="{{ r.id }}" {% if settings.get('poinmod_role_id')|string == r.id|string %}selected{% endif %}>@{{ r.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        
-        <div style="background: rgba(240, 135, 66, 0.1); border: 1px solid rgba(240, 135, 66, 0.2); border-radius: 8px; padding: 15px; display: flex; gap: 10px; align-items: flex-start; margin-bottom: 20px;">
-          <i data-lucide="info" style="color: var(--primary); width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px;"></i>
-          <p style="color: var(--muted); font-size: 0.85rem; margin: 0; line-height: 1.4;">O cargo selecionado acima terá permissão para aplicar Banimentos, Expulsões e Advertências mesmo sem ser Administrador do servidor.</p>
-        </div>
+<nav class="dx-abas" role="tablist">
+  <button type="button" role="tab" data-aba-ir="punicoes"><i data-lucide="history"></i> Punições</button>
+  <button type="button" role="tab" data-aba-ir="denuncias"><i data-lucide="flag"></i> Denúncias por reação</button>
+</nav>
 
-        <div style="display: flex; justify-content: flex-end;">
-          <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 0.95rem;">
-            <i data-lucide="save" style="width: 16px; height: 16px;"></i> Salvar Cargo
-          </button>
-        </div>
-      </form>
-    </div>
-
-    {% set campo = "width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin: 5px 0 14px;" %}
-    <div class="card" style="padding: 25px; border-radius: 16px;">
-      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="flag"></i> Denúncias por reação
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--muted);">Quem reagir com o emoji denuncia a mensagem. A reação é removida e o relatório chega no canal escolhido, que só a equipe deve ver.</p>
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="denuncias">
-        <label style="display:block;"><input type="checkbox" name="on" value="1" {% if denuncias.get('canal') %}checked{% endif %}> Ligado</label>
-        <label style="display:block;">Canal dos relatórios
-          <select name="canal" style="{{ campo }}">
-            <option value="">Escolha um canal</option>
-            {% for c in canais %}<option value="{{ c.id }}" {% if denuncias.get('canal') == c.id %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
-          </select>
-        </label>
-        <label style="display:block;">Emoji
-          <input type="text" name="emoji" maxlength="60" value="{{ denuncias.get('emoji') or '🚩' }}" style="{{ campo }}">
-        </label>
-        <button type="submit" class="btn btn-primary">Salvar denúncias</button>
-      </form>
-    </div>
-
-    <div class="card" style="padding: 25px; border-radius: 16px;">
-      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="siren"></i> Anti-nuke
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--muted);">Quem apagar ou banir em massa perde os cargos. O cargo do Poin precisa ficar <strong>acima</strong> dos cargos da equipe. Bots de confiança são liberados com <code>/antinuke confiavel</code>.</p>
-      {% if not eh_dono %}
-        <p style="font-size: 0.85rem; color: var(--muted);">Só o dono do servidor pode mudar. Estado atual: <strong>{{ 'ligado' if antinuke.get('on') else 'desligado' }}</strong>.</p>
-      {% else %}
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="antinuke">
-        <label style="display:block;"><input type="checkbox" name="on" value="1" {% if antinuke.get('on') %}checked{% endif %}> Ligado</label>
-        <label style="display:block;">Canal dos avisos
-          <select name="canal" style="{{ campo }}">
-            <option value="">Escolha um canal</option>
-            {% for c in canais %}<option value="{{ c.id }}" {% if antinuke.get('canal') == c.id %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
-          </select>
-        </label>
-        <label style="display:block;">Ações destrutivas por minuto antes de agir (2 a 30)
-          <input type="number" name="limite" min="2" max="30" value="{{ antinuke.get('limite') or 5 }}" style="{{ campo }}">
-        </label>
-        <button type="submit" class="btn btn-primary">Salvar anti-nuke</button>
-      </form>
-      {% endif %}
-    </div>
-  </div>
-
+<div data-aba="punicoes">
   <!-- COLUNA 2: HISTÓRICO -->
   <div class="card" style="padding: 25px; border-radius: 16px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
@@ -119,7 +39,7 @@
       </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; max-height: 600px; overflow-y: auto; padding-right: 5px;">
+    <div style="display: flex; flex-direction: column; max-height: 70vh; overflow-y: auto; padding-right: 5px;">
       
       {% if not infractions %}
         <div style="text-align: center; color: var(--muted); padding: 30px;">
@@ -159,6 +79,42 @@
 
     </div>
   </div>
-
 </div>
+
+<div data-aba="denuncias" style="max-width: 720px;">
+    {% set campo = "width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin: 5px 0 14px;" %}
+    <div class="card" style="padding: 25px; border-radius: 16px;">
+      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="flag"></i> Denúncias por reação
+      </h3>
+      <p style="font-size: 0.85rem; color: var(--muted);">Quem reagir com o emoji denuncia a mensagem. A reação é removida e o relatório chega no canal escolhido, que só a equipe deve ver.</p>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="acao" value="denuncias">
+        <div class="toggle-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <strong>Denúncias ligadas</strong>
+          <label class="switch"><input type="checkbox" name="on" value="1" data-liga=".card" {% if denuncias.get('canal') %}checked{% endif %}><span class="slider"></span></label>
+        </div>
+        <label style="display:block;">Canal dos relatórios
+          <select name="canal" style="{{ campo }}">
+            <option value="">Escolha um canal</option>
+            {% for c in canais %}<option value="{{ c.id }}" {% if denuncias.get('canal') == c.id %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label style="display:block;">Emoji
+          <input type="text" name="emoji" maxlength="60" value="{{ denuncias.get('emoji') or '🚩' }}" style="{{ campo }}">
+        </label>
+        <button type="submit" class="btn btn-primary">Salvar denúncias</button>
+      </form>
+    </div>
+</div>
+
+<style>
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-3, #3d2a1d); border-radius: 24px; transition: .25s; border: 1px solid var(--border); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #a89684; border-radius: 50%; transition: .25s; }
+  .switch input:checked + .slider { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+</style>
 {% endblock %}

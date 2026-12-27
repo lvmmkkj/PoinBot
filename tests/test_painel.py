@@ -127,7 +127,7 @@ class Painel(unittest.TestCase):
         membro = guild.get_member.return_value
         for admin in (False, True):
             membro.guild_permissions.administrator = admin
-            salvo, _ = self.post("moderation", {"csrf_token": "t", "poinmod_role_id": "5"})
+            salvo, _ = self.post("settings", {"csrf_token": "t", "form_type": "staff", "poinmod_role_id": "5"})
             self.assertEqual(bool(salvo), admin)
 
     def test_tribunal_diz_o_que_esta_errado(self):

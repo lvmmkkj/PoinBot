@@ -97,11 +97,11 @@ Aplica uma advertência formal (warn) e envia uma DM ao membro, ou mostra o hist
 ---
 
 ### /remover-infracao
-Remove uma infração (Warn, Kick, Ban) do banco de dados usando o ID numérico dela.
+Remove uma infração (Warn, Kick, Ban) do banco de dados usando o número do caso.
 
 | Argumento | Tipo | Obrigatório | Descrição |
 | :--- | :--- | :---: | :--- |
-| `id_infracao` | Número | ✅ | O ID da infração mostrada no histórico. |
+| `id_infracao` | Número | ✅ | O número do caso, mostrado em `/advertencias`. |
 
 ---
 
@@ -322,7 +322,7 @@ Define o cargo automático que todos ganham ao entrar.
 Abre o painel visual para bloquear XP para membros com cargos específicos (ex: @Muted, @Bot) ou em canais específicos.
 
 ### /config travas
-Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Use `/config travas` para abrir o painel (ou `/config travas canal:` e `/config travas cargo:` para ir direto) ou o site, em Painel → Travas. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Moderação) ou qualquer cargo chamado "PoinMod".
+Bloqueie ou libere comandos por **canal** e por **cargo**, cada um em blacklist (bloqueia os listados) ou whitelist (só os listados). Use `/config travas` para abrir o painel (ou `/config travas canal:` e `/config travas cargo:` para ir direto) ou o site, em Painel → Travas. Um cargo em whitelist libera os comandos listados até em canais travados. O cargo PoinMod é o escolhido no painel (Configurações, aba Equipe) ou qualquer cargo chamado "PoinMod".
 
 ### /config vitrine
 **mostrar:** `Não` tira o servidor de Servidores em destaque e do ranking global. Só aparecem servidores com Comunidade, Descoberta ou URL personalizada.
@@ -423,6 +423,29 @@ Cada vitória conta para as conquistas de mini-games (veja com `/conquistas`).
 Para desligar todos os comandos de diversão (inclusive os mini-games) em um canal, use `/config travas`, escolha o canal e adicione `diversao`. Para bloquear só um, informe o nome dele (ex: `ship` ou `forca`). Também dá para travar por cargo, no mesmo painel ou na página **Travas** do site. Por padrão, administradores e PoinMod ignoram as travas (botão **Bypass de Admins**).
 
 O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proibidas do AutoMod, e links e menções são removidos.
+        """,
+    },
+    "comunidade": {
+        "title": "Boas-vindas, Reputação e Automações",
+        "icon": "👋",
+        "content": """
+### Boas-vindas
+No painel, abra **Boas-vindas**: ligue a mensagem de entrada, saída ou privada, escolha o canal e monte o texto ou o embed. A prévia mostra o resultado antes de salvar. Na aba **Cargo automático**, escolha o cargo de quem chega.
+
+Variáveis: `{mention}`, `{display_name}`, `{username}`, `{server}` e `{membros}`.
+
+### /rep
+Dá um ponto de reputação a um membro, uma vez a cada 24 horas. Sem escolher ninguém, mostra o ranking do servidor. A reputação também aparece no `/perfil`.
+
+### Automações
+No painel, abra **Automações** e monte a regra: **Quando** (mensagem, reação, entrada, cargo, boost, subida de nível ou entrada em call), **Se** (condições) e **Então** (cargo, mensagem, DM, XP ou moedas).
+
+Para agradecer quem impulsiona o servidor: Quando **Alguém impulsiona o servidor**, Então **Enviar no canal**.
+
+**Limites:** 3 automações no grátis e 20 no Premium; 5000 XP e 5000 moedas por membro ao dia; 30 execuções e 10 DMs por minuto no servidor. Uma automação não dispara outra.
+
+### Personalizar o Poin (Premium)
+Em **Personalizar o Poin**, troque nome, avatar, banner e bio só no seu servidor. **Voltar ao Poin padrão** desfaz tudo.
         """,
     },
     "premium": {

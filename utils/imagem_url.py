@@ -7,11 +7,16 @@ Regras iguais nos dois lados:
 """
 from __future__ import annotations
 
+import asyncio
+import io
 import ipaddress
 import socket
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import aiohttp
+from PIL import Image
 
 _CHARS_PROIBIDOS = "'\"()\\<>{};"
 _MAX_REDIRECTS = 3
@@ -84,3 +89,30 @@ def checar_imagem_url(url: str | None) -> str | None:
         except (urllib.error.URLError, TimeoutError, OSError, ValueError):
             return "Não consegui abrir a imagem a tempo. Confira o link e tente de novo."
     return "O link redireciona vezes demais."
+
+
+async def baixar_imagem(session: aiohttp.ClientSession, url: str, animada: bool = False) -> Image.Image | None:
+    """Baixa uma imagem de link do usuário. None se o endereço for interno, grande demais ou falhar."""
+    # O link foi validado ao salvar, mas pode passar a redirecionar para a rede interna
+    for _ in range(_MAX_REDIRECTS + 1):
+        if not await asyncio.to_thread(host_publico, url):
+            return None
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False) as r:
+            if r.status in (301, 302, 303, 307, 308) and r.headers.get("Location"):
+                url = urllib.parse.urljoin(url, r.headers["Location"])
+                continue
+            if r.status != 200:
+                return None
+            data = bytearray()
+            async for parte in r.content.iter_chunked(64 * 1024):
+                data += parte
+                if len(data) > 15 * 1024 * 1024:
+                    return None
+        src = Image.open(io.BytesIO(data))
+        # Poucos MB comprimidos podem virar centenas de MB na memória
+        if src.width * src.height > 4096 * 4096:
+            return None
+        if animada and getattr(src, "is_animated", False):
+            return src  # quem pediu animação percorre os quadros
+        return src.convert("RGBA")
+    return None

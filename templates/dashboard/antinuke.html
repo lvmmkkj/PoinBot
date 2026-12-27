@@ -1,0 +1,43 @@
+{% extends "_dashboard_base.html" %}
+
+{% block dash_content %}
+<style>
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-3, #3d2a1d); border-radius: 24px; transition: .25s; border: 1px solid var(--border); }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #a89684; border-radius: 50%; transition: .25s; }
+  .switch input:checked + .slider { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+</style>
+<div style="max-width: 720px;">
+    {% set campo = "width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin: 5px 0 14px;" %}
+    <div class="card" style="padding: 25px; border-radius: 16px;">
+      <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="siren"></i> Anti-nuke
+      </h3>
+      <p style="font-size: 0.85rem; color: var(--muted);">Quem apagar ou banir em massa perde os cargos. O cargo do Poin precisa ficar <strong>acima</strong> dos cargos da equipe. Bots de confiança são liberados com <code>/antinuke confiavel</code>.</p>
+      {% if not eh_dono %}
+        <p style="font-size: 0.85rem; color: var(--muted);">Só o dono do servidor pode mudar. Estado atual: <strong>{{ 'ligado' if antinuke.get('on') else 'desligado' }}</strong>.</p>
+      {% else %}
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="acao" value="antinuke">
+        <div class="toggle-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <strong>Anti-nuke ligado</strong>
+          <label class="switch"><input type="checkbox" name="on" value="1" data-liga=".card" {% if antinuke.get('on') %}checked{% endif %}><span class="slider"></span></label>
+        </div>
+        <label style="display:block;">Canal dos avisos
+          <select name="canal" style="{{ campo }}">
+            <option value="">Escolha um canal</option>
+            {% for c in canais %}<option value="{{ c.id }}" {% if antinuke.get('canal') == c.id %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label style="display:block;">Ações destrutivas por minuto antes de agir (2 a 30)
+          <input type="number" name="limite" min="2" max="30" value="{{ antinuke.get('limite') or 5 }}" style="{{ campo }}">
+        </label>
+        <button type="submit" class="btn btn-primary">Salvar anti-nuke</button>
+      </form>
+      {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -182,6 +182,74 @@
   </div>
 </section>
 
+{# ─────────────── NOVIDADES DO PAINEL ─────────────── #}
+<section class="lp-section">
+  <div class="wrap feat">
+    <div class="feat-copy">
+      <span class="eyebrow">{{ selo('Boas-vindas', '2026-12-27') }}</span>
+      <h2 class="h-section">Boas-vindas do seu jeito</h2>
+      <p class="lead-text">Entrada, saída e mensagem privada, com embed completo, imagem com o avatar de quem chegou e prévia antes de salvar.</p>
+      <ul class="feat-list">
+        <li><i data-lucide="check-circle-2"></i> Editor de embed com campos, autor, rodapé e imagem</li>
+        <li><i data-lucide="check-circle-2"></i> Cartão com o avatar do membro</li>
+        <li><i data-lucide="check-circle-2"></i> Cargo automático na entrada</li>
+        <li><i data-lucide="check-circle-2"></i> Fundo próprio e animado no Premium</li>
+      </ul>
+      <a href="/docs/comunidade" class="link-arrow">Como configurar <i data-lucide="arrow-right"></i></a>
+    </div>
+    <div class="feat-media">
+      <div class="mock">
+        <div class="mock-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> Painel · Boas-vindas</div>
+        <img class="mock-print" src="{{ static_url('img/prints/boas_vindas.webp') }}" alt="Editor de boas-vindas do Poin com a prévia da mensagem" width="657" height="416" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="lp-section lp-section--alt">
+  <div class="wrap feat feat--rev">
+    <div class="feat-copy">
+      <span class="eyebrow">{{ selo('Automações', '2026-12-27') }}</span>
+      <h2 class="h-section">Automações e reputação</h2>
+      <p class="lead-text">Monte regras de quando, se e então: agradecer quem impulsiona o servidor, dar cargo por reação, premiar por mensagem. Com <code>/rep</code>, os membros elogiam uns aos outros.</p>
+      <ul class="feat-list">
+        <li><i data-lucide="check-circle-2"></i> Modelos prontos e gatilhos de mensagem, reação, boost, nível e call</li>
+        <li><i data-lucide="check-circle-2"></i> Condições por nível, reputação, cargo e idade da conta</li>
+        <li><i data-lucide="check-circle-2"></i> Teto diário de prêmios e limites contra abuso</li>
+        <li><i data-lucide="check-circle-2"></i> 3 automações no grátis, 20 no Premium</li>
+      </ul>
+      <a href="/docs/comunidade" class="link-arrow">Ver como funciona <i data-lucide="arrow-right"></i></a>
+    </div>
+    <div class="feat-media">
+      <div class="mock">
+        <div class="mock-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> Painel · Automações</div>
+        <img class="mock-print" src="{{ static_url('img/prints/automacoes.webp') }}" alt="Automação que agradece quem impulsiona o servidor" width="657" height="524" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="lp-section">
+  <div class="wrap feat">
+    <div class="feat-copy">
+      <span class="eyebrow">{{ selo('Premium', '2026-12-27') }}</span>
+      <h2 class="h-section">O Poin com a sua cara</h2>
+      <p class="lead-text">Troque o nome, o avatar, o banner e a bio do Poin só no seu servidor, com prévia na hora.</p>
+      <ul class="feat-list">
+        <li><i data-lucide="check-circle-2"></i> Vale só no seu servidor</li>
+        <li><i data-lucide="check-circle-2"></i> Volta ao padrão com um clique</li>
+      </ul>
+      <a href="/premium" class="link-arrow">Conhecer o Premium <i data-lucide="arrow-right"></i></a>
+    </div>
+    <div class="feat-media">
+      <div class="mock">
+        <div class="mock-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> Painel · Personalizar o Poin</div>
+        <img class="mock-print" src="{{ static_url('img/prints/personalizar.webp') }}" alt="Tela para personalizar nome e avatar do Poin" width="871" height="352" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
 {# ─────────────── E MAIS ─────────────── #}
 <section class="lp-section">
   <div class="wrap lp-extra">
@@ -189,7 +257,7 @@
       <h2 class="h-section">Também tem</h2>
       <dl>
         <dt>Perfis personalizáveis</dt><dd>Cores, fontes, fundos, molduras, badges e página pública.</dd>
-        <dt>Boas-vindas e autorole</dt><dd>Mensagem de entrada e cargo automático, inclusive após a verificação do Discord.</dd>
+        <dt>Anti-nuke e denúncias por reação</dt><dd>Quem apagar ou banir em massa perde os cargos, e os membros denunciam com um emoji.</dd>
         <dt>AFK</dt><dd>Avisa quem te marcar e remove o status quando você volta.</dd>
         <dt>Travas de comandos</dt><dd>Bloqueie ou libere comandos por canal e por cargo, em blacklist ou whitelist.</dd>
         <dt>Conquistas</dt><dd>Desbloqueadas sozinhas por nível, mensagens, call, sequência e mini-games.</dd>

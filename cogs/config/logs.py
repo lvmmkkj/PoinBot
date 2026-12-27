@@ -64,18 +64,18 @@ async def _fetch_executor_safe(
                 async for entry in guild.audit_logs(limit=5, action=action):
                     if not _recente(entry):
                         break
-                    if target_id is None or (entry.target and entry.target.id == target_id):
+                    if target_id is None or getattr(_alvo(entry), "id", None) == target_id:
                         return entry
-                    if entry.target is None and target_id:
+                    if _alvo(entry) is None and target_id:
                         return entry
         except AttributeError:
             async def _inner():
                 async for entry in guild.audit_logs(limit=5, action=action):
                     if not _recente(entry):
                         break
-                    if target_id is None or (entry.target and entry.target.id == target_id):
+                    if target_id is None or getattr(_alvo(entry), "id", None) == target_id:
                         return entry
-                    if entry.target is None and target_id:
+                    if _alvo(entry) is None and target_id:
                         return entry
                 return None
             return await asyncio.wait_for(_inner(), timeout=5.0)
@@ -168,10 +168,18 @@ def _diff_overwrite(antes: dict, depois: dict) -> list[str]:
             for n in sorted(a.keys() | d.keys()) if a.get(n) != d.get(n)][:20]
 
 
+def _alvo(entry):
+    """entry.target, ou None quando a auditoria vem sem ID (o discord.py quebra ao converter)."""
+    try:
+        return entry.target
+    except TypeError:
+        return None
+
+
 def embed_auditoria(entry: discord.AuditLogEntry, autor=None) -> "tuple[discord.Embed, str] | None":
     """(embed, tipo de log) de uma entrada da auditoria; None = não registramos."""
     acao = entry.action.name
-    alvo = entry.target
+    alvo = _alvo(entry)
     autor = autor or entry.user
     if acao in _AUTOMOD:
         extra = entry.extra
@@ -285,6 +293,9 @@ class LoggingCog(commands.Cog):
     def marcar_apagada(self, msg_id: int, por: discord.Member) -> None:
         """Quem mandou apagar pelo botão da denúncia: o registro de auditoria só mostraria o bot."""
         self._apagada_por = {**dict(list(getattr(self, "_apagada_por", {}).items())[-50:]), msg_id: por}
+
+    def desmarcar_apagada(self, msg_id: int) -> None:
+        getattr(self, "_apagada_por", {}).pop(msg_id, None)
 
     def _can_send_to_channel(self, guild: discord.Guild, canal) -> bool:
         if canal is None or not hasattr(canal, "permissions_for"):

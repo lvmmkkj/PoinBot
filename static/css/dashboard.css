@@ -185,3 +185,12 @@
 .mod-aviso::before { content: "🔒"; }
 .chips, .toggle-box, .grid-2 > *, .grid-3 > * { min-width: 0; }
 .chips-busca { width: 100%; min-width: 0; }
+
+/* `display` de classe não pode vencer o atributo hidden (o aviso "Ligue a chave" aparecia sempre) */
+.dx-main [hidden] { display: none !important; }
+
+.dx-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 24px; overflow-x: auto; scrollbar-width: none; }
+.dx-abas button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .92rem; cursor: pointer; white-space: nowrap; }
+.dx-abas button:hover { color: var(--text); }
+.dx-abas button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
+.dx-abas svg { width: 16px; height: 16px; }

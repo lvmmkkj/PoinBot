@@ -9,6 +9,29 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const semAcento = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+  /* ── 0. Abas: <nav class="dx-abas"> com data-aba-ir, seções com data-aba ── */
+  const botoesAba = Array.from(main.querySelectorAll("[data-aba-ir]"));
+  if (botoesAba.length) {
+    const chave = "aba:" + location.pathname;
+    const abrir = (nome) => {
+      if (!botoesAba.some((b) => b.dataset.abaIr === nome)) nome = botoesAba[0].dataset.abaIr;
+      botoesAba.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.abaIr === nome)));
+      main.querySelectorAll("[data-aba]").forEach((el) => { el.hidden = el.dataset.aba !== nome; });
+      // lembra a aba depois que o formulário salva e a página recarrega
+      sessionStorage.setItem(chave, nome);
+    };
+    botoesAba.forEach((b) => b.addEventListener("click", () => abrir(b.dataset.abaIr)));
+    abrir(location.hash.slice(1) || sessionStorage.getItem(chave));
+  }
+
+  // campo inválido numa aba escondida: o navegador travaria o envio sem dizer nada
+  main.addEventListener("invalid", (e) => {
+    const parte = e.target.closest("[data-aba][hidden]");
+    if (!parte) return;
+    main.querySelector('[data-aba-ir="' + parte.dataset.aba + '"]').click();
+    setTimeout(() => e.target.reportValidity());
+  }, true);
+
   /* ── 1. Etiquetas ─────────────────────────────────────── */
   function montarEtiquetas(select) {
     if (select.dataset.chips === "off" || select.closest(".chips")) return;
@@ -67,7 +90,7 @@
     let no = cabeca;
     while (no && no !== caixa) {
       Array.from(no.parentElement.children).forEach((irmao) => {
-        if (irmao === no || irmao.matches(".toggle-desc, input[type=hidden]")) return;
+        if (irmao === no || irmao.matches(".toggle-desc, input[type=hidden], h3, h3 + p")) return;
         if (irmao.querySelector('[type="submit"]') || irmao.matches('[type="submit"]')) return;
         alvos.push(irmao);
       });
@@ -107,8 +130,9 @@
   document.body.appendChild(barra);
 
   let sujo = null;
+  const sujos = new Set();
   let enviando = false;
-  const marcar = (f) => { sujo = f; barra.classList.add("on"); };
+  const marcar = (f) => { sujo = f; sujos.add(f); barra.classList.add("on"); };
 
   forms.forEach((f) => {
     const onMuda = (e) => { if (e.target.closest(".chips-busca") || e.target.type === "search") return; marcar(f); };
@@ -130,10 +154,21 @@
     });
   });
 
-  barra.addEventListener("click", (e) => {
+  barra.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b || !sujo) return;
     if (b.dataset.acao === "desfazer") { enviando = true; location.reload(); return; }
+    // com mais de um formulário alterado, os outros vão antes, sem sair da página
+    for (const f of sujos) {
+      if (f === sujo) continue;
+      if (!f.reportValidity()) return;
+      const r = await fetch(f.getAttribute("action") || location.pathname, { method: "POST", body: new FormData(f) });
+      if (!r.ok || (await r.text()).includes("dx-alert-error")) {
+        alert("Uma parte não foi salva. Confira os campos e salve de novo.");
+        return;
+      }
+      sujos.delete(f);
+    }
     if (sujo.requestSubmit) sujo.requestSubmit(); else { enviando = true; sujo.submit(); }
   });
 

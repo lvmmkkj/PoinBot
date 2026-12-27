@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from flask import flash
 from shared.emoji import emoji_valido
@@ -34,6 +35,9 @@ from bot.web import (
     _safe_hex_color,
     web_bp,
 )
+
+import bot.web_boas_vindas  # noqa: E402,F401  (registra as rotas de Boas-vindas)
+import bot.web_poin  # noqa: E402,F401  (Personalizar e Automações)
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +109,6 @@ def dashboard_levels(guild_id: str):
                     "min_xp": _num(request.form.get("min_xp"), 15, 1, 200, "XP mínimo"),
                     "max_xp": _num(request.form.get("max_xp"), 25, 1, 200, "XP máximo"),
                     "cooldown": _num(request.form.get("cooldown"), 60, 2, 3600, "Cooldown"),
-                    "join_role_id": join_role_id,
                     "announce_type": announce_type,
                     "announce_channel": announce_channel,
                     "announce_mode": announce_mode,
@@ -120,6 +123,9 @@ def dashboard_levels(guild_id: str):
                     "announce_footer_icon": (request.form.get("announce_footer_icon") or "").strip() or None,
                     "announce_fields": fields,
                 }
+                # o cargo de entrada agora é salvo em Boas-vindas; sem o campo, não apaga
+                if "join_role_id" in request.form:
+                    payload["join_role_id"] = join_role_id
                 # Página aberta antes desta versão não tem estes campos: não apaga o que está salvo
                 if not testar and "prestige_level" in request.form:
                     payload.update(_campos_engajamento(guild_id, request.form, atuais))
@@ -147,6 +153,15 @@ def dashboard_levels(guild_id: str):
                     "guild_id": guild_id, "level_required": level, "role_id": role_id,
                 }, on_conflict="guild_id,level_required").execute()
                 flash("Recompensa adicionada!", "success")
+
+            elif form_type == "blacklist":
+                bot.supabase.table("guild_settings").upsert({
+                    "guild_id": guild_id,
+                    "blacklisted_roles": request.form.getlist("bl_roles"),
+                    "blacklisted_text_channels": request.form.getlist("bl_channels"),
+                    "blacklisted_voice_channels": request.form.getlist("bl_voice"),
+                }).execute()
+                flash("Lista negra atualizada!", "success")
 
             elif form_type == "reward_delete":
                 level = int(request.form["level_required"])
@@ -192,8 +207,14 @@ def dashboard_levels(guild_id: str):
             "role_color": color_hex,
         })
 
+    voice_channels = [*guild_obj.voice_channels, *guild_obj.stage_channels] if guild_obj else []
+    listas = {k: {str(i) for i in settings.get(k) or []}
+              for k in ("blacklisted_roles", "blacklisted_text_channels", "blacklisted_voice_channels")}
+
     return render_template(
         "dashboard/levels.html",
+        voice_channels=voice_channels,
+        listas=listas,
         settings=settings,
         rewards=rewards,
         roles=roles_list,
@@ -291,7 +312,7 @@ def _logs_atuais(settings: dict) -> dict[str, str]:
 
 @web_bp.route("/dashboard/<guild_id>/settings", methods=["GET", "POST"])
 def dashboard_settings(guild_id: str):
-    ctx, err = _dashboard_ctx(guild_id, "settings", "Configurações de Logs", "settings-2")
+    ctx, err = _dashboard_ctx(guild_id, "settings", "Configurações", "settings-2")
     if err:
         return err
     assert ctx is not None
@@ -304,7 +325,19 @@ def dashboard_settings(guild_id: str):
 
         form_type = request.form.get("form_type")
         try:
-            if form_type == "logs":
+            if form_type == "staff":
+                raw = (request.form.get("poinmod_role_id") or "").strip()
+                poinmod_role_id = int(raw) if raw.isdigit() else None
+                _exigir_admin(guild_id)
+                if poinmod_role_id and not bot.get_guild(int(guild_id)).get_role(poinmod_role_id):
+                    raise ErroFormulario("Cargo não encontrado neste servidor.")
+                bot.supabase.table("guild_settings").upsert({
+                    "guild_id": guild_id,
+                    "poinmod_role_id": poinmod_role_id,
+                }, on_conflict="guild_id").execute()
+                flash("Cargo de PoinMod configurado!", "success")
+
+            elif form_type == "logs":
                 atuais = _logs_atuais(_get_settings_cached(guild_id))
                 log_channels = {k: request.form.get(f"log_{k}") or None for k in atuais}
                 for chave, canal in log_channels.items():
@@ -319,14 +352,6 @@ def dashboard_settings(guild_id: str):
                     flash("Atenção: todo mundo vê " + ", ".join(f"#{n}" for n in publicos)
                           + ", inclusive mensagens apagadas. Deixe os logs só para a equipe.", "error")
 
-            elif form_type == "blacklist":
-                bot.supabase.table("guild_settings").upsert({
-                    "guild_id": guild_id,
-                    "blacklisted_roles": request.form.getlist("bl_roles"),
-                    "blacklisted_text_channels": request.form.getlist("bl_channels"),
-                    "blacklisted_voice_channels": request.form.getlist("bl_voice"),
-                }).execute()
-                flash("Lista negra atualizada!", "success")
         except Exception as e:
             logger.exception(
                 "[Dashboard/settings] erro guild=%s form=%s: %s",
@@ -343,12 +368,8 @@ def dashboard_settings(guild_id: str):
     text_channels = list(guild_obj.text_channels) if guild_obj else []
     roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default()] if guild_obj else []
 
-    voice_channels = [*guild_obj.voice_channels, *guild_obj.stage_channels] if guild_obj else []
-    listas = {k: {str(i) for i in settings.get(k) or []}
-              for k in ("blacklisted_roles", "blacklisted_text_channels", "blacklisted_voice_channels")}
-
     return render_template("dashboard/settings.html", settings=settings, text_channels=text_channels, roles=roles,
-                           voice_channels=voice_channels, listas=listas, logs_site=LOGS_SITE,
+                           logs_site=LOGS_SITE,
                            logs=_logs_atuais(settings), **ctx)
 
 
@@ -535,7 +556,7 @@ def dashboard_moderation(guild_id: str):
         if not _check_csrf():
             flash("Sessão expirada.", "error")
             return redirect(f"/dashboard/{guild_id}/moderation")
-        if request.form.get("acao") in ("denuncias", "antinuke"):
+        if request.form.get("acao") == "denuncias":
             try:
                 for aviso in _salvar_protecao(guild_id, request.form):
                     flash(aviso, "warning")
@@ -545,30 +566,12 @@ def dashboard_moderation(guild_id: str):
                 _flash_erro(e)
             guild_cache.invalidate(f"settings:{guild_id}")
             return redirect(f"/dashboard/{guild_id}/moderation")
-        raw = (request.form.get("poinmod_role_id") or "").strip()
-        poinmod_role_id = int(raw) if raw.isdigit() else None
-        try:
-            _exigir_admin(guild_id)
-            if poinmod_role_id and not bot.get_guild(int(guild_id)).get_role(poinmod_role_id):
-                raise ErroFormulario("Cargo não encontrado neste servidor.")
-            bot.supabase.table("guild_settings").upsert({
-                "guild_id": guild_id,
-                "poinmod_role_id": poinmod_role_id,
-            }, on_conflict="guild_id").execute()
-            flash("Cargo de PoinMod configurado!", "success")
-        except Exception as e:
-            logger.exception("[Dashboard/moderation] erro guild=%s: %s", guild_id, e)
-            _flash_erro(e)
-
-        guild_cache.invalidate(f"settings:{guild_id}")
         return redirect(f"/dashboard/{guild_id}/moderation")
 
     infractions = bot.supabase.table("user_infractions").select("*") \
         .eq("guild_id", guild_id).order("created_at", desc=True).limit(50).execute().data or []
 
     guild_obj = bot.get_guild(int(guild_id))
-    roles = [{"id": str(r.id), "name": r.name} for r in guild_obj.roles if not r.is_default() and not r.managed] if guild_obj else []
-
     user_cache = {}
     for inf in infractions:
         for k in ("user_id", "moderator_id"):
@@ -585,10 +588,36 @@ def dashboard_moderation(guild_id: str):
     canais = [{"id": str(c.id), "name": c.name} for c in guild_obj.text_channels] if guild_obj else []
     protecao = settings.get("protecao") or {}
     return render_template(
-        "dashboard/moderation.html", infractions=infractions, user_cache=user_cache, roles=roles, settings=settings,
-        canais=canais, denuncias=protecao.get("denuncias") or {}, antinuke=protecao.get("antinuke") or {},
-        eh_dono=_eh_dono(guild_id), **ctx,
+        "dashboard/moderation.html", infractions=infractions, user_cache=user_cache,
+        canais=canais, denuncias=protecao.get("denuncias") or {}, **ctx,
     )
+
+
+@web_bp.route("/dashboard/<guild_id>/antinuke", methods=["GET", "POST"])
+def dashboard_antinuke(guild_id: str):
+    ctx, err = _dashboard_ctx(guild_id, "antinuke", "Anti-Nuke", "siren")
+    if err:
+        return err
+    assert ctx is not None
+
+    if request.method == "POST":
+        if not _check_csrf():
+            flash("Sessão expirada.", "error")
+        else:
+            try:
+                _salvar_protecao(guild_id, request.form)  # acao=antinuke; só o dono
+                flash("Anti-nuke salvo!", "success")
+            except Exception as e:
+                logger.exception("[Dashboard/antinuke] erro guild=%s: %s", guild_id, e)
+                _flash_erro(e)
+            guild_cache.invalidate(f"settings:{guild_id}")
+        return redirect(f"/dashboard/{guild_id}/antinuke")
+
+    guild_obj = _get_bot().get_guild(int(guild_id))
+    canais = [{"id": str(c.id), "name": c.name} for c in guild_obj.text_channels] if guild_obj else []
+    protecao = _get_settings_cached(guild_id).get("protecao") or {}
+    return render_template("dashboard/antinuke.html", canais=canais, antinuke=protecao.get("antinuke") or {},
+                           eh_dono=_eh_dono(guild_id), **ctx)
 
 
 # ============================================================
@@ -816,36 +845,41 @@ def api_guild_insights(guild_id: str):
         total_members = guild.member_count if guild else 0
         online_members = sum(1 for m in guild.members if m.status != discord.Status.offline) if guild else 0
 
-        total_coins = 0
-        top_coins = []
-        try:
-            total_coins = int(bot.supabase.rpc("econ_total", {"p_guild_id": guild_id}).execute().data or 0)
+        sb = bot.supabase
 
-            res_top = bot.supabase.table("user_economy").select("user_id, balance") \
-                .eq("guild_id", guild_id).order("balance", desc=True).limit(5).execute()
-            top_coins = res_top.data or []
-        except Exception as e:
-            logger.exception("[Insights] Erro economia: %s", e)
-
-        total_bans = total_kicks = total_warns = 0
-        try:
-            def _contar(tipo: str) -> int:  # o banco conta; nenhuma linha precisa vir
-                return bot.supabase.table("user_infractions").select("id", count="exact") \
-                    .eq("guild_id", guild_id).eq("type", tipo).limit(1).execute().count or 0
-
-            total_bans, total_kicks, total_warns = _contar("BAN"), _contar("KICK"), _contar("WARN")
-        except Exception as e:
-            logger.exception("[Insights] Erro moderação: %s", e)
+        def _contar(tipo: str) -> int:  # o banco conta; nenhuma linha precisa vir
+            return sb.table("user_infractions").select("id", count="exact") \
+                .eq("guild_id", guild_id).eq("type", tipo).limit(1).execute().count or 0
 
         hoje = datetime.now(timezone.utc).date()
         dias = [(hoje - timedelta(days=i)) for i in range(6, -1, -1)]
         chart_labels = [d.strftime("%d/%m") for d in dias]
 
+        # consultas independentes vão juntas: o gráfico não espera uma de cada vez
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            f_total = pool.submit(lambda: sb.rpc("econ_total", {"p_guild_id": guild_id}).execute())
+            f_top = pool.submit(lambda: sb.table("user_economy").select("user_id, balance")
+                                .eq("guild_id", guild_id).order("balance", desc=True).limit(5).execute())
+            f_mod = [pool.submit(_contar, t) for t in ("BAN", "KICK", "WARN")]
+            f_an = pool.submit(lambda: sb.table("guild_analytics").select("*")
+                               .eq("guild_id", guild_id).order("date", desc=True).limit(7).execute())
+
+        total_coins, top_coins = 0, []
+        try:
+            total_coins = int(f_total.result().data or 0)
+            top_coins = f_top.result().data or []
+        except Exception as e:
+            logger.exception("[Insights] Erro economia: %s", e)
+
+        total_bans = total_kicks = total_warns = 0
+        try:
+            total_bans, total_kicks, total_warns = (f.result() for f in f_mod)
+        except Exception as e:
+            logger.exception("[Insights] Erro moderação: %s", e)
+
         analytics_by_date: dict[str, dict] = {}
         try:
-            res_an = bot.supabase.table("guild_analytics").select("*") \
-                .eq("guild_id", guild_id).order("date", desc=True).limit(7).execute()
-            for row in (res_an.data or []):
+            for row in (f_an.result().data or []):
                 analytics_by_date[str(row.get("date", ""))[:10]] = row
         except Exception as e:
             logger.exception("[Insights] Erro analytics: %s", e)
