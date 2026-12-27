@@ -18,6 +18,7 @@ import discord
 from discord import app_commands, ui
 from discord.ext import commands, tasks
 
+from shared import mensagens as msgs
 from utils import embeds
 
 logger = logging.getLogger(__name__)
@@ -386,7 +387,9 @@ class TribunalCog(commands.Cog):
             return "Não consegui punir: o cargo do membro está acima do meu."
 
         try:
-            if membro:
+            acao_msg = {"ban": "BAN", "kick": "KICK", "warn": "WARN"}.get(acao, "TIMEOUT")
+            avisar = msgs.da_acao(await msgs.carregar(self.bot.db, guild.id), acao_msg).get("dm_on") is not False
+            if membro and avisar:
                 try:
                     await membro.send(embed=embeds.warn(
                         f"**Servidor:** {guild.name}\n**Decisão da staff:** {_desc_acao(caso)}\n**Motivo:** {caso['reason_label']}",

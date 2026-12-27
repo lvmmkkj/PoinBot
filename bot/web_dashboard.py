@@ -42,6 +42,7 @@ from bot.web import (
 
 import bot.web_boas_vindas  # noqa: E402,F401  (registra as rotas de Boas-vindas)
 import bot.web_poin  # noqa: E402,F401  (Personalizar e Automações)
+import bot.web_mensagens  # noqa: E402,F401  (Mensagens de punição e canal armadilha)
 
 logger = logging.getLogger(__name__)
 

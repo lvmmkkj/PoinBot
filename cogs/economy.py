@@ -81,7 +81,8 @@ class EconomyCog(commands.Cog):
             proprio = alvo.id == interaction.user.id
             titulo = "Seu Saldo" if proprio else f"Saldo de {alvo.display_name}"
             sujeito = "Você tem" if proprio else f"{alvo.mention} tem"
-            texto = f"## 💳 {titulo}\n{sujeito} **{bal:,}** {sym} neste servidor."
+            texto = f"## 💳 {titulo}\n{sujeito} **{bal:,}** {sym} na carteira."
+            texto += f"\n🏦 No banco: **{int(carteira.get('bank') or 0):,}** {sym}"
 
             streak = int(carteira.get("daily_streak") or 0)
             if streak > 1:
@@ -274,6 +275,73 @@ class EconomyCog(commands.Cog):
         view = ui.LayoutView()
         view.add_item(c)
         await interaction.followup.send(view=view)
+
+    banco = app_commands.Group(name="banco", description="Guarde moedas onde ninguém rouba.", guild_only=True)
+
+    async def _mover(self, interaction: discord.Interaction, valor: int | None, depositar: bool):
+        await interaction.response.defer(ephemeral=True)
+        uid, gid = interaction.user.id, interaction.guild_id
+        carteira = await self.service.get_wallet(uid, gid)
+        disponivel = int(carteira.get("balance" if depositar else "bank") or 0)
+        valor = valor or disponivel  # vazio = tudo
+        if valor <= 0 or valor > disponivel:
+            onde = "na carteira" if depositar else "no banco"
+            return await interaction.followup.send(
+                embed=embeds.error(f"Você tem **{disponivel:,}** {onde}."), ephemeral=True,
+            )
+        res = await self.service.mover_banco(uid, gid, valor if depositar else -valor)
+        if not res.get("ok"):
+            return await interaction.followup.send(embed=embeds.error(ERRO_GENERICO), ephemeral=True)
+        sym = (await self.service.get_config(gid)).get("currency_symbol", "💰")
+        await interaction.followup.send(embed=embeds.success(
+            f"{'Depositado' if depositar else 'Sacado'}: **{valor:,}** {sym}\n"
+            f"Carteira: **{int(res['balance']):,}** {sym} · Banco: **{int(res['bank']):,}** {sym}",
+        ), ephemeral=True)
+
+    @banco.command(name="depositar", description="[Todos] Guarda moedas no banco.")
+    @app_commands.describe(valor="Quanto guardar (vazio = tudo)")
+    async def depositar(self, interaction: discord.Interaction, valor: app_commands.Range[int, 1] | None = None):
+        await self._mover(interaction, valor, True)
+
+    @banco.command(name="sacar", description="[Todos] Tira moedas do banco.")
+    @app_commands.describe(valor="Quanto sacar (vazio = tudo)")
+    async def sacar(self, interaction: discord.Interaction, valor: app_commands.Range[int, 1] | None = None):
+        await self._mover(interaction, valor, False)
+
+    @app_commands.command(name="roubar", description="[Todos] Tente roubar a carteira de alguém. Se falhar, paga multa.")
+    @app_commands.guild_only()
+    @app_commands.describe(membro="De quem roubar")
+    async def roubar(self, interaction: discord.Interaction, membro: discord.Member):
+        if membro.bot or membro.id == interaction.user.id:
+            return await interaction.response.send_message(
+                embed=embeds.error("Escolha outro membro (não pode ser você nem um bot)."), ephemeral=True,
+            )
+        cfg = await self.service.get_config(interaction.guild_id)
+        if not cfg.get("rob_enabled"):
+            return await interaction.response.send_message(
+                embed=embeds.error("O roubo está desligado neste servidor."), ephemeral=True,
+            )
+        await interaction.response.defer()
+        res = await self.service.roubar(interaction.user.id, membro.id, interaction.guild_id)
+        sym = cfg.get("currency_symbol", "💰")
+        if not res.get("ok"):
+            erro = {
+                "ladrao_pobre": f"Você precisa de pelo menos **{res.get('min')}** {sym} na carteira.",
+                "alvo_pobre": "Essa pessoa não tem o bastante na carteira para valer o risco.",
+                "protegido": "Essa pessoa acabou de ser roubada. Deixe ela respirar.",
+                "espera": f"A polícia está de olho. Tente em **{_fmt_espera(res.get('segundos', 0))}**.",
+            }.get(res.get("error"), ERRO_GENERICO)
+            return await interaction.followup.send(embed=embeds.error(erro), ephemeral=True)
+        valor = int(res["valor"])
+        if res.get("sucesso"):
+            texto = f"## 🦹 Roubo bem-sucedido\n{interaction.user.mention} levou **{valor:,}** {sym} de {membro.mention}."
+        else:
+            texto = f"## 🚓 Pego no flagra\n{interaction.user.mention} tentou roubar {membro.mention} e pagou **{valor:,}** {sym} de multa."
+        c = comp.container(accent=embeds.SUCCESS if res.get("sucesso") else embeds.ERROR)
+        c.add_item(comp.text(texto))
+        view = ui.LayoutView()
+        view.add_item(c)
+        await interaction.followup.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     # ═══════════════════════════════════════════════════════
     # Moedas ao subir de nível

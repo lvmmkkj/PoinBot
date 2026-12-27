@@ -198,3 +198,18 @@ def avaliar(
                 return {"motivo": "canal", "tudo": False, "comando": qualified}
             return None
     return None
+
+
+# Linha de guild_settings que vale para todos os servidores (/dev desligar).
+GLOBAL = "0"
+
+
+async def desligados(db, guild_id) -> set:
+    """O que o dono do bot desligou, neste servidor ou em todos."""
+    fora: set = set()
+    for gid in (GLOBAL, str(guild_id)):
+        try:
+            fora.update((await db.get_guild_settings(gid)).get("dev_off") or [])
+        except Exception:  # banco fora do ar não trava o bot inteiro
+            pass
+    return fora

@@ -16,7 +16,7 @@ DEFAULT_CONFIG = {
     "work_min": None, "work_max": None, "work_messages": [],
     "daily_streak_pct": 10, "daily_streak_max_pct": 100,
     "pay_fee_pct": 5, "level_up_coins": 0, "voice_coins_per_minute": 0, "mission_coins": 0,
-    "role_multipliers": {}, "economy_public": False,
+    "role_multipliers": {}, "economy_public": False, "rob_enabled": False,
 }
 
 FRASES_TRABALHO = [
@@ -114,7 +114,7 @@ class EconomyService:
         """Saldo e sequência do daily."""
         def _q():
             res = self.supabase.table("user_economy") \
-                .select("balance, daily_streak, last_daily").eq("user_id", str(user_id)) \
+                .select("*").eq("user_id", str(user_id)) \
                 .eq("guild_id", str(guild_id)).execute()
             return res.data[0] if res.data else {}
 
@@ -239,6 +239,25 @@ class EconomyService:
             return None, ("Falha ao transferir. Seu saldo foi restaurado." if voltou is not None
                           else "Falha ao transferir. Avise a staff: o valor não voltou.")
         return saldo, None
+
+    async def _rpc_dict(self, nome: str, params: dict) -> dict:
+        try:
+            res = await self.db._run(lambda: self.supabase.rpc(nome, params).execute())
+            return res.data or {"ok": False, "error": "internal_error"}
+        except Exception as e:
+            logger.exception("[EconomyService.%s] %s: %s", nome, params, e)
+            return {"ok": False, "error": "internal_error"}
+
+    async def mover_banco(self, user_id, guild_id, valor: int) -> dict:
+        """valor > 0 deposita, < 0 saca (sql/2026-12-28_banco_mensagens.sql)."""
+        return await self._rpc_dict("econ_bank_move", {
+            "p_user_id": str(user_id), "p_guild_id": str(guild_id), "p_amount": int(valor),
+        })
+
+    async def roubar(self, ladrao, alvo, guild_id) -> dict:
+        return await self._rpc_dict("econ_rob", {
+            "p_thief": str(ladrao), "p_victim": str(alvo), "p_guild_id": str(guild_id),
+        })
 
     async def claim(self, user_id: str, guild_id: str, tipo: str, member=None) -> dict:
         """Tenta resgatar daily/work.

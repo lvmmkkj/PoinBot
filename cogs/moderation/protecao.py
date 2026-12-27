@@ -266,6 +266,7 @@ class Protecao(commands.Cog):
                     return await recusar("Não foi possível registrar a advertência.")
                 await moderacao._avisar_dm(
                     alvo, guild, "Você foi silenciado(a)" if silenciar else "Advertência recebida", "Denúncia da comunidade",
+                    acao="TIMEOUT" if silenciar else "WARN",
                 )
                 if not silenciar and (automod := self.bot.get_cog("AutoMod")):
                     await automod._check_escalation(guild, alvo, await automod._get_config(str(guild.id)))

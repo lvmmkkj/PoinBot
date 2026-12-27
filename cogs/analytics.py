@@ -33,6 +33,7 @@ class AnalyticsCog(commands.Cog):
                     .gte("created_at", desde.isoformat()) \
                     .gt("amount", 0) \
                     .neq("type", "pay_refund").neq("type", "shop_refund") \
+                    .neq("type", "bank_out").neq("type", "rob_win").neq("type", "rob_comp") \
                     .order("id")
 
             rows = await self.db._run(lambda: buscar_tudo(_q), timeout=300)

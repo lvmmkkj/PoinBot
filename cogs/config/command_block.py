@@ -14,7 +14,7 @@ from discord.ext import commands
 
 from shared.travas import (
     CMD_GROUP_NAME, RESERVED_COMMANDS, SOMENTE, canais_somente, payload_somente, COMANDOS_DIVERSAO, NOMES_ANTIGOS,  # noqa: F401
-    avaliar, normalizar_cmds, regras_cargos, poinmod_role_id,
+    avaliar, desligados, nomes_do_comando, normalizar_cmds, regras_cargos, poinmod_role_id,
 )
 from utils.checks import is_admin_or_poinmod, is_poinmod
 from utils import embeds
@@ -488,6 +488,13 @@ class CommandBlockCog(commands.Cog):
         root = cmd.root_parent.name if getattr(cmd, "root_parent", None) else qualified.split()[0]
         if root in RESERVED_COMMANDS or qualified in RESERVED_COMMANDS:
             return True
+
+        if nomes_do_comando(qualified, root) & await desligados(self.db, interaction.guild.id):
+            await interaction.response.send_message(
+                embed=embeds.error(f"`/{qualified}` está temporariamente desativado pela equipe do Poin."),
+                ephemeral=True,
+            )
+            return False
 
         try:
             settings = await self.db.get_guild_settings(str(interaction.guild.id))

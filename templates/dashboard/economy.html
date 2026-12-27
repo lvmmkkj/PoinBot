@@ -119,6 +119,19 @@
       </section>
 
       <section class="ec-box">
+        <h3><i data-lucide="landmark"></i> Banco e roubo</h3>
+        <p class="ec-sub">O <code>/banco</code> guarda moedas em segurança. O <code>/roubar</code> só alcança a carteira: 45% de chance, multa se falhar, 2h de espera e de proteção.</p>
+        <label class="pb-row">
+          <span><strong>Permitir o /roubar</strong>
+            <small>Desligado, o banco continua funcionando.</small></span>
+          <span class="pb-switch">
+            <input type="checkbox" name="rob_enabled" value="true" {{ 'checked' if config.get('rob_enabled') }}>
+            <span aria-hidden="true"></span>
+          </span>
+        </label>
+      </section>
+
+      <section class="ec-box">
         <h3><i data-lucide="globe"></i> Página pública</h3>
         <p class="ec-sub">Uma página no site com o ranking de quem tem mais moedas e os itens da loja. Qualquer pessoa com o link pode ver.</p>
         {% set _pub = config.get('economy_public') %}

@@ -41,6 +41,12 @@ TIPOS = {
     "pay_out": "Pagamento enviado",
     "pay_in": "Pagamento recebido",
     "pay_refund": "Estorno",
+    "bank_in": "Depósito no banco",
+    "bank_out": "Saque do banco",
+    "rob_win": "Roubo",
+    "rob_loss": "Foi roubado(a)",
+    "rob_fine": "Multa por roubo",
+    "rob_comp": "Indenização por roubo",
     "shop_refund": "Compra cancelada",
     "shop_buy": "Compra na loja",
     "shop_sell": "Venda para a loja",
@@ -246,6 +252,7 @@ def _salvar_config(guild_id: str, form, guild) -> list[str]:
         "mission_coins": _num(form, "mission_coins", 0, 100_000, 0, "Moedas por missão", erros),
         "role_multipliers": mults,
         "economy_public": form.get("economy_public") == "true",
+        "rob_enabled": form.get("rob_enabled") == "true",
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     if erros:
@@ -701,7 +708,7 @@ def _zerar_economia(guild_id: str, guild, form) -> None:
         return
     saldos = _saldos(bot, guild_id)
     total = sum(saldos)
-    bot.supabase.table("user_economy").update({"balance": 0, "daily_streak": 0}) \
+    bot.supabase.table("user_economy").update({"balance": 0, "bank": 0, "daily_streak": 0}) \
         .eq("guild_id", guild_id).execute()
     bot.supabase.table("economy_transactions").insert({
         "user_id": _admin_id(), "guild_id": guild_id, "amount": 0, "type": "admin_reset",

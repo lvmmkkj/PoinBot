@@ -13,6 +13,7 @@ from discord.ext import commands
 from bot.organizar import organizar
 from shared import reputacao
 from shared.constants import level_from_exp, xp_acumulado
+from shared.travas import GLOBAL
 from shared.economy_service import EconomyService
 
 from utils import embeds
@@ -618,7 +619,7 @@ class OwnerSlash(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         sb, gid, uid = self.bot.supabase, str(interaction.guild_id), str(membro.id)
         nivel = await self.db.get_user_level(gid, uid) or {}
-        moedas = await EconomyService(self.bot).get_balance(uid, gid)
+        carteira = await EconomyService(self.bot).get_wallet(uid, gid)
         xp_global = await self.db.get_global_xp(uid)
 
         def _q():
@@ -627,7 +628,7 @@ class OwnerSlash(commands.Cog):
 
         contagens = await asyncio.to_thread(_q)
         linhas = [f"**Nível** {nivel.get('level', 0)} · **XP** {nivel.get('exp', 0)} · **XP global** {xp_global}",
-                  f"**Moedas** {moedas}",
+                  f"**Carteira** {carteira.get('balance') or 0} · **Banco** {carteira.get('bank') or 0}",
                   " · ".join(f"**{nome}** {n}" for nome, n in contagens.items())]
         await interaction.followup.send(f"{membro.mention}\n" + "\n".join(linhas), ephemeral=True,
                                         allowed_mentions=discord.AllowedMentions.none())
@@ -652,6 +653,8 @@ class OwnerSlash(commands.Cog):
             economia = EconomyService(self.bot)
             if await economia.add_balance(uid, gid, -await economia.get_balance(uid, gid), tipo="admin") is None:
                 raise RuntimeError("o banco recusou zerar o saldo")
+            await asyncio.to_thread(lambda: self.bot.supabase.table("user_economy").update({"bank": 0})
+                                    .eq("guild_id", gid).eq("user_id", uid).execute())
 
         def _q():
             for nome, (tabela, coluna) in _APAGAVEIS.items():
@@ -660,6 +663,30 @@ class OwnerSlash(commands.Cog):
 
         await asyncio.to_thread(_q)
         await self._feito(interaction, f"Apagado de {membro.mention}: **{o_que.name}**.")
+
+    @group.command(name="desligar", description="[Dev] Desliga ou religa um comando ou a armadilha.")
+    @app_commands.describe(recurso="Ex.: roubar, banco, armadilha (vazio = ver o que está desligado)",
+                           religar="True para ligar de novo", todos="Vale para todos os servidores")
+    @app_commands.guild_only()
+    @owner_only()
+    async def desligar(self, interaction: discord.Interaction, recurso: str | None = None,
+                       religar: bool = False, todos: bool = False):
+        await interaction.response.defer(ephemeral=True)
+        gid = GLOBAL if todos else str(interaction.guild_id)
+        fora = set((await self.db.get_guild_settings(gid, use_cache=False)).get("dev_off") or [])
+        onde = "em todos os servidores" if todos else "neste servidor"
+        if not recurso:
+            return await interaction.followup.send(
+                f"Desligado {onde}: {', '.join(sorted(fora)) or 'nada'}.", ephemeral=True)
+        recurso = " ".join(recurso.lower().lstrip("/").split())
+        validos = {"armadilha", "diversao"}
+        for c in self.bot.tree.walk_commands():
+            validos |= {c.qualified_name, c.qualified_name.split()[0]}
+        if recurso not in fora and (recurso not in validos or recurso.split()[0] == "dev"):
+            return await interaction.followup.send(f"Não conheço `{recurso[:50]}`.", ephemeral=True)
+        fora = fora - {recurso} if religar else fora | {recurso}
+        await self.db.upsert_guild_settings(gid, {"dev_off": sorted(fora)})
+        await self._feito(interaction, f"`{recurso}` {'religado' if religar else 'desligado'} {onde}.")
 
     @group.command(name="simular", description="[Dev] Testa boas-vindas e automações sem precisar do evento real.")
     @app_commands.describe(membro="Quem simula o evento (vazio = você)")
@@ -685,7 +712,7 @@ class OwnerSlash(commands.Cog):
             f"Simulei **{evento.name}** para {alvo.mention}. Ações ligadas rodaram de verdade "
             "(mensagem, cargo, moedas, XP).", ephemeral=True)
 
-    @group.command(name="liberar", description="[Dev] Zera a espera do /rep e das automações de um membro aqui.")
+    @group.command(name="liberar", description="[Dev] Zera a espera do /rep, do /roubar e das automações de um membro aqui.")
     @app_commands.guild_only()
     @owner_only()
     async def liberar(self, interaction: discord.Interaction, membro: discord.Member):
@@ -698,6 +725,8 @@ class OwnerSlash(commands.Cog):
             self.bot.supabase.table("reputacao").update({"criado_em": ontem}) \
                 .eq("guild_id", gid).eq("de", uid).gt("criado_em", ontem).execute()
             self.bot.supabase.table("automacao_uso").delete().eq("guild_id", gid).eq("user_id", uid).execute()
+            self.bot.supabase.table("user_economy").update({"last_rob": None, "robbed_at": None}) \
+                .eq("guild_id", gid).eq("user_id", uid).execute()
 
         await asyncio.to_thread(_q)
         if automacoes := self.bot.get_cog("AutomacoesCog"):
