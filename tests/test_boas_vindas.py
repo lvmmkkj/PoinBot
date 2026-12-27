@@ -51,6 +51,22 @@ class BoasVindas(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(png)).size, (1000, 400))
 
 
+class Salvar(unittest.TestCase):
+    def test_salvar_volta_para_a_propria_pagina(self):
+        from unittest import mock
+        import flask
+        from bot import web_boas_vindas as w
+        app = flask.Flask("t")
+        app.secret_key = "t"
+        with app.test_request_context("/", method="POST", data={"cartao": "1"}), \
+             mock.patch.object(w, "_dashboard_ctx", return_value=({}, None)), \
+             mock.patch.object(w, "_get_bot", return_value=mock.MagicMock()), \
+             mock.patch.object(w, "_check_csrf", return_value=True), \
+             mock.patch.object(w, "_get_settings_cached", return_value={}):
+            resposta = w.dashboard_boas_vindas("9")
+        self.assertEqual(resposta.location, "/dashboard/9/boas-vindas")
+
+
 class Arte(unittest.TestCase):
     def test_valores_de_fora_sao_presos_ou_ignorados(self):
         from cogs.config.boas_vindas import ler_arte

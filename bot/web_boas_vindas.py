@@ -126,12 +126,12 @@ def dashboard_boas_vindas(guild_id: str):
                 raise ErroFormulario(erro)
             salva = ((_get_settings_cached(guild_id).get("boas_vindas") or {}).get("entrada") or {}).get("arte") or {}
             for nome in IMAGENS:
-                url = cfg["entrada"].get("arte", {}).get(nome)
-                if not url:
+                link = cfg["entrada"].get("arte", {}).get(nome)
+                if not link:
                     continue
-                if not _premium(ctx) and url != salva.get(nome) and not testar:
+                if not _premium(ctx) and link != salva.get(nome) and not testar:
                     raise ErroFormulario("Imagens próprias no cartão são do Premium.")
-                if erro := checar_imagem_url(url):
+                if erro := checar_imagem_url(link):
                     raise ErroFormulario(erro)
             if testar:
                 erro = _run_async(_testar(_membro(guild_id), cfg))
