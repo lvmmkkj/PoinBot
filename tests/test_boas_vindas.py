@@ -51,5 +51,44 @@ class BoasVindas(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(png)).size, (1000, 400))
 
 
+class Arte(unittest.TestCase):
+    def test_valores_de_fora_sao_presos_ou_ignorados(self):
+        from cogs.config.boas_vindas import ler_arte
+        lido = ler_arte({"av_tam": "99999", "av_x": "-5", "ti_tam": "nan", "su_x": "inf",
+                         "cor_fundo": "red", "fonte": "../x", "forma": "hexagono"})
+        self.assertEqual(lido, {"av_tam": 360, "av_x": 0, "forma": "hexagono"})
+
+    def test_modelos_sao_validos_e_desenham(self):
+        from cogs.config.boas_vindas import PREDEFINICOES, desenhar_cartao, ler_arte
+        for m in PREDEFINICOES.values():
+            self.assertEqual(ler_arte(m["arte"]), m["arte"])
+            desenhar_cartao(None, "Oi", "Dois", m["cor"], lado=m["layout"] == "esquerda", arte=m["arte"])
+
+    def test_imagem_aparece_e_sai_sem_premium(self):
+        import io
+        from PIL import Image
+        from cogs.config.boas_vindas import desenhar_cartao, ler_arte, sem_premium
+        png = desenhar_cartao(None, "", "", "#000000", arte={"img1_x": 10, "img1_y": 50},
+                              imagens={"img1": Image.new("RGBA", (50, 50), "#00ff00")})
+        self.assertEqual(Image.open(io.BytesIO(png)).getpixel((100, 200)), (0, 255, 0))
+        arte = ler_arte({"img1": "https://i.imgur.com/a.png", "img2": "javascript:alert(1)"})
+        self.assertEqual(list(arte), ["img1"])
+        self.assertEqual(sem_premium({"entrada": {"arte": arte}})["entrada"]["arte"], {})
+
+    def test_cartao_com_tudo_ligado_e_gradiente(self):
+        import io
+        from PIL import Image
+        from cogs.config.boas_vindas import FONTES, FORMAS, desenhar_cartao
+        for fonte in FONTES:
+            for forma in FORMAS:
+                png = desenhar_cartao(None, "Oi", "Dois", "#F08742", arte={
+                    "cor_fundo": "#ff0000", "cor_fundo2": "#0000ff", "fonte": fonte, "forma": forma,
+                    "extra": "Três", "sombra": True, "av_x": 0, "av_y": 100, "ti_x": 100, "ti_y": 0})
+        img = Image.open(io.BytesIO(png)).convert("RGB")
+        esquerda, direita = img.getpixel((5, 200)), img.getpixel((994, 200))
+        self.assertGreater(esquerda[0], esquerda[2])
+        self.assertGreater(direita[2], direita[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,10 +14,69 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from cogs.leveling.rewards import _format_template, _url_final
 from utils import components as comp
-from utils.imagem_url import baixar_imagem
+from utils.imagem_url import baixar_imagem, formato_valido
 from utils.rate_limiter import rate_limiter
 
 logger = logging.getLogger(__name__)
+
+_PASTA_FONTES = Path(__file__).resolve().parents[2] / "fonts"
+FONTES = {
+    "baloo": ("Baloo (padrão)", "Baloo2-Bold.ttf"), "poppins": ("Poppins", "Poppins-Bold.ttf"),
+    "fredoka": ("Fredoka", "Fredoka-Medium.ttf"), "montserrat": ("Montserrat", "Montserrat-Medium.ttf"),
+    "rounded": ("Rounded", "MPLUSRounded1c-Bold.ttf"), "orbitron": ("Orbitron", "Orbitron-Black.ttf"),
+    "playfair": ("Playfair", "PlayfairDisplay-Bold.ttf"), "cursiva": ("Cursiva", "DancingScript-Bold.ttf"),
+    "gotica": ("Gótica", "UnifrakturCook-Bold.ttf"), "pixel": ("Pixel", "PressStart2P-Regular.ttf"),
+    "minecraft": ("Minecraft", "Minecraftia-Regular.ttf"), "mono": ("Mono", "JetBrainsMono-Bold.ttf"),
+}
+FORMAS = {"circulo": "Círculo", "arredondado": "Arredondado", "quadrado": "Quadrado", "hexagono": "Hexágono"}
+# ajustes do cartão: nome -> (mínimo, máximo). Posições são em % do cartão (centro do elemento).
+NUMEROS = {
+    "angulo": (0, 360), "escurecer": (0, 95), "av_x": (0, 100), "av_y": (0, 100), "av_tam": (60, 360),
+    "borda": (0, 30), "ti_x": (0, 100), "ti_y": (0, 100), "ti_tam": (18, 110),
+    "su_x": (0, 100), "su_y": (0, 100), "su_tam": (14, 80), "ex_x": (0, 100), "ex_y": (0, 100), "ex_tam": (14, 80),
+}
+IMAGENS = {"img1": (15, 22), "img2": (85, 22), "img3": (85, 78)}  # posição inicial (%)
+for _n in IMAGENS:
+    NUMEROS.update({f"{_n}_x": (0, 100), f"{_n}_y": (0, 100), f"{_n}_tam": (20, 1000)})
+# modelos de um clique: só ajustes de desenho, os textos continuam os da pessoa
+PREDEFINICOES = {
+    "lontra": {"nome": "🦦 Lontra", "layout": "centro", "cor": "#F08742", "arte": {
+        "cor_fundo": "#3b2214", "cor_fundo2": "#c8662b", "angulo": 25, "su_cor": "#FFE3CC", "fonte": "fredoka"}},
+    "noite": {"nome": "🌌 Noite", "layout": "esquerda", "cor": "#7C6CF2", "arte": {
+        "cor_fundo": "#0d1030", "cor_fundo2": "#4b2a8a", "angulo": 40, "forma": "hexagono", "borda": 8,
+        "fonte": "poppins", "su_cor": "#C9C4FF", "av_tam": 220}},
+    "neon": {"nome": "⚡ Neon", "layout": "centro", "cor": "#22E6C8", "arte": {
+        "cor_fundo": "#05070d", "cor_fundo2": "#10233a", "angulo": 90, "forma": "arredondado", "borda": 6,
+        "fonte": "orbitron", "ti_cor": "#22E6C8", "ti_tam": 46, "su_cor": "#FF5FD2", "su_tam": 26}},
+}
+CORES = ("cor_fundo", "cor_fundo2", "borda_cor", "ti_cor", "su_cor", "ex_cor")
+
+
+def ler_arte(dados) -> dict:
+    """Só o que for válido; o que faltar usa o desenho padrão. `dados` é o formulário ou o que está salvo."""
+    arte = {}
+    for nome, (menor, maior) in NUMEROS.items():
+        try:
+            arte[nome] = min(maior, max(menor, round(float(str(dados.get(nome) or "").replace(",", ".")))))
+        except (ValueError, OverflowError):
+            pass
+    for nome in CORES:
+        valor = str(dados.get(nome) or "")
+        if len(valor) == 7 and valor[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in valor[1:]):
+            arte[nome] = valor
+    for nome, opcoes in (("fonte", FONTES), ("forma", FORMAS)):
+        if dados.get(nome) in opcoes:
+            arte[nome] = dados.get(nome)
+    for nome in IMAGENS:
+        url = str(dados.get(nome) or "").strip()[:500]
+        if url and formato_valido(url):
+            arte[nome] = url
+    if texto := str(dados.get("extra") or "").strip()[:100]:
+        arte["extra"] = texto
+    if str(dados.get("sombra") or "") in ("1", "True"):
+        arte["sombra"] = True
+    return arte
+
 
 _DESENHOS = asyncio.Semaphore(2)  # numa enxurrada de entradas, o resto do bot continua respondendo
 _FONTE = str(Path(__file__).resolve().parents[2] / "fonts" / "Baloo2-Bold.ttf")
@@ -36,59 +95,126 @@ def _texto(modelo: str, membro) -> str:
     return _format_template(modelo, membro, membro.guild, 0)
 
 
-def _ajustar(draw: ImageDraw.ImageDraw, texto: str, tamanho: int, largura: int):
+def _ajustar(draw: ImageDraw.ImageDraw, texto: str, tamanho: int, largura: int, arquivo: str):
     """Diminui a fonte (e por fim corta o texto) até caber na largura."""
-    fonte = ImageFont.truetype(_FONTE, tamanho)
-    while tamanho > 22 and draw.textlength(texto, font=fonte) > largura:
+    caminho = str(_PASTA_FONTES / arquivo)
+    fonte = ImageFont.truetype(caminho, tamanho)
+    while tamanho > 14 and draw.textlength(texto, font=fonte) > largura:
         tamanho -= 2
-        fonte = ImageFont.truetype(_FONTE, tamanho)
+        fonte = ImageFont.truetype(caminho, tamanho)
     while len(texto) > 1 and draw.textlength(texto, font=fonte) > largura:
         texto = texto[:-2] + "…"
     return texto, fonte
 
 
+def _mascara(forma: str, lado: int) -> Image.Image:
+    """Recorte do avatar, desenhado 4x maior para a borda sair lisa."""
+    g = lado * 4
+    mascara = Image.new("L", (g, g), 0)
+    d = ImageDraw.Draw(mascara)
+    if forma == "quadrado":
+        d.rectangle((0, 0, g, g), fill=255)
+    elif forma == "arredondado":
+        d.rounded_rectangle((0, 0, g, g), radius=g // 5, fill=255)
+    elif forma == "hexagono":
+        d.polygon([(g * x, g * y) for x, y in ((.5, 0), (1, .25), (1, .75), (.5, 1), (0, .75), (0, .25))], fill=255)
+    else:
+        d.ellipse((0, 0, g, g), fill=255)
+    return mascara.resize((lado, lado), Image.LANCZOS)
+
+
+def _degrade(tamanho: tuple[int, int], cor1: str, cor2: str, angulo: int) -> Image.Image:
+    largura, altura = tamanho
+    diagonal = int((largura ** 2 + altura ** 2) ** .5) + 2
+    # 0° vai da esquerda para a direita; girar no sentido horário
+    rampa = Image.linear_gradient("L").rotate(90, expand=True).resize((diagonal, diagonal)).rotate(-angulo)
+    sobra = ((diagonal - largura) // 2, (diagonal - altura) // 2)
+    mascara = rampa.crop((sobra[0], sobra[1], sobra[0] + largura, sobra[1] + altura))
+    return Image.composite(Image.new("RGBA", tamanho, cor2), Image.new("RGBA", tamanho, cor1), mascara)
+
+
 def desenhar_cartao(avatar: bytes | None, titulo: str, subtitulo: str, cor: str,
-                    fundo: Image.Image | None = None, lado: bool = False) -> bytes:
-    """PNG 1000x400: fundo, avatar redondo e duas linhas; `lado` põe o avatar à esquerda.
+                    fundo: Image.Image | None = None, lado: bool = False, arte: dict | None = None,
+                    imagens: dict[str, Image.Image] | None = None) -> bytes:
+    """PNG 1000x400: fundo, avatar e textos; `arte` (ver ler_arte) muda posição, cores, fonte e formato.
 
     Fundo animado (GIF, Premium) devolve um GIF menor, com no máximo 15 quadros.
     """
+    arte = arte or {}
     if getattr(fundo, "is_animated", False):
         quadros, tempos = [], []
         passo = max(1, -(-fundo.n_frames // 15))
         for i in range(0, fundo.n_frames, passo):
             fundo.seek(i)
             tempos.append(int(fundo.info.get("duration") or 100) * passo)
-            png = desenhar_cartao(avatar, titulo, subtitulo, cor, fundo.convert("RGBA"), lado)
+            png = desenhar_cartao(avatar, titulo, subtitulo, cor, fundo.convert("RGBA"), lado, arte, imagens)
             quadros.append(Image.open(io.BytesIO(png)).resize((600, 240)))
         saida = io.BytesIO()
         quadros[0].save(saida, "GIF", save_all=True, append_images=quadros[1:], duration=tempos, loop=0, optimize=True)
         return saida.getvalue()
-    L, A, D = 1000, 400, 180
+    L, A = 1000, 400
     try:
         base = Image.new("RGBA", (L, A), cor)
     except ValueError:
         cor = PADRAO["cor"]
         base = Image.new("RGBA", (L, A), cor)
-    if fundo is None:
-        img = Image.alpha_composite(base, Image.new("RGBA", (L, A), (20, 14, 10, 225)))
+    if fundo is not None:
+        img, veu = ImageOps.fit(fundo, (L, A)).convert("RGBA"), (0, 0, 0, 130)
+    elif arte.get("cor_fundo"):
+        cor1 = arte["cor_fundo"]
+        img = _degrade((L, A), cor1, arte.get("cor_fundo2") or cor1, arte.get("angulo", 0))
+        veu = (0, 0, 0, 0)  # quem escolheu a cor quer vê-la como é
     else:
-        img = Image.alpha_composite(ImageOps.fit(fundo, (L, A)), Image.new("RGBA", (L, A), (0, 0, 0, 130)))
+        img, veu = base, (20, 14, 10, 225)
+    if "escurecer" in arte:
+        veu = (*veu[:3], arte["escurecer"] * 255 // 100)
+    img = Image.alpha_composite(img, Image.new("RGBA", (L, A), veu))
     draw = ImageDraw.Draw(img)
-    x, y = (60, (A - D) // 2) if lado else ((L - D) // 2, 35)
-    draw.ellipse((x - 7, y - 7, x + D + 7, y + D + 7), fill=cor)
-    try:
-        foto = Image.open(io.BytesIO(avatar or b"")).convert("RGBA")
-    except Exception:
-        foto = Image.new("RGBA", (D, D), (80, 70, 62, 255))
-    mascara = Image.new("L", (D * 4, D * 4), 0)
-    ImageDraw.Draw(mascara).ellipse((0, 0, D * 4, D * 4), fill=255)
-    img.paste(ImageOps.fit(foto, (D, D)), (x, y), mascara.resize((D, D)))
-    centro, ancora, largura = (x + D + 45, "lm", L - D - 145) if lado else (L // 2, "mm", L - 80)
-    linhas = ((titulo, 52, 170 if lado else 275, "white"), (subtitulo, 32, 240 if lado else 340, "#E7D9CC"))
-    for texto, tamanho, altura, tinta in linhas:
-        texto, fonte = _ajustar(draw, texto, tamanho, largura)
-        draw.text((centro, altura), texto, font=fonte, fill=tinta, anchor=ancora)
+
+    D = arte.get("av_tam", 180)
+    # sem posição escolhida: avatar no centro em cima, ou à esquerda com o texto ao lado
+    av_x = arte["av_x"] * L // 100 if "av_x" in arte else (60 + D // 2 if lado else L // 2)
+    av_y = arte["av_y"] * A // 100 if "av_y" in arte else (A // 2 if lado else 35 + D // 2)
+    if D:
+        forma, borda = arte.get("forma", "circulo"), arte.get("borda", 7)
+        if borda:
+            anel = D + borda * 2
+            img.paste(Image.new("RGBA", (anel, anel), arte.get("borda_cor") or cor),
+                      (av_x - anel // 2, av_y - anel // 2), _mascara(forma, anel))
+        try:
+            foto = Image.open(io.BytesIO(avatar or b"")).convert("RGBA")
+        except Exception:
+            foto = Image.new("RGBA", (D, D), (80, 70, 62, 255))
+        img.paste(ImageOps.fit(foto, (D, D)), (av_x - D // 2, av_y - D // 2), _mascara(forma, D))
+
+    # por cima do avatar (coroa, moldura) e por baixo dos textos
+    for nome, (px, py) in IMAGENS.items():
+        if enfeite := (imagens or {}).get(nome):
+            tam = arte.get(f"{nome}_tam", 120)
+            enfeite = ImageOps.contain(enfeite.convert("RGBA"), (tam, tam))
+            camada = Image.new("RGBA", (L, A))
+            camada.paste(enfeite, (arte.get(f"{nome}_x", px) * L // 100 - enfeite.width // 2,
+                                   arte.get(f"{nome}_y", py) * A // 100 - enfeite.height // 2))
+            img = Image.alpha_composite(img, camada)
+    draw = ImageDraw.Draw(img)
+
+    texto_x = av_x + D // 2 + 45 if lado else L // 2
+    arquivo = FONTES[arte.get("fonte", "baloo")][1]
+    linhas = (("ti", titulo, 52, 170 if lado else 275, "#FFFFFF"),
+              ("su", subtitulo, 32, 240 if lado else 340, "#E7D9CC"),
+              ("ex", arte.get("extra", ""), 24, 320 if lado else 378, "#E7D9CC"))
+    for p, texto, tamanho, altura, tinta in linhas:
+        if not texto:
+            continue
+        movido = f"{p}_x" in arte
+        x = arte[f"{p}_x"] * L // 100 if movido else texto_x
+        y = arte[f"{p}_y"] * A // 100 if f"{p}_y" in arte else altura
+        esquerda = lado and not movido
+        largura = L - x - 40 if esquerda else 2 * min(x, L - x) - 20
+        texto, fonte = _ajustar(draw, texto, arte.get(f"{p}_tam", tamanho), max(largura, 80), arquivo)
+        sombra = {"stroke_width": 3, "stroke_fill": "#000000"} if arte.get("sombra") else {}
+        draw.text((x, y), texto, font=fonte, fill=arte.get(f"{p}_cor") or tinta,
+                  anchor="lm" if esquerda else "mm", **sombra)
     saida = io.BytesIO()
     img.convert("RGB").save(saida, "PNG")
     return saida.getvalue()
@@ -101,18 +227,27 @@ async def cartao_de(membro, cfg: dict) -> bytes:
         avatar = await membro.display_avatar.with_size(256).read()
     except discord.DiscordException:
         pass
-    if cfg.get("fundo"):
-        try:
-            async with aiohttp.ClientSession() as sessao:
-                fundo = await baixar_imagem(sessao, cfg["fundo"], animada=True)
-        except Exception as e:
-            logger.warning("[boas-vindas] fundo não baixou: %s", e)
+    arte = ler_arte(cfg.get("arte") or {})
+    imagens = {}
+    links = [(n, arte[n]) for n in IMAGENS if n in arte] + ([("fundo", cfg["fundo"])] if cfg.get("fundo") else [])
+    if links:
+        async with aiohttp.ClientSession() as sessao:
+            for nome, url in links:
+                try:
+                    if nome == "fundo":
+                        fundo = await baixar_imagem(sessao, url, animada=True)
+                    else:
+                        imagens[nome] = await baixar_imagem(sessao, url)
+                except Exception as e:
+                    logger.warning("[boas-vindas] %s não baixou: %s", nome, e)
+    if "extra" in arte:
+        arte["extra"] = _texto(arte["extra"], membro)
     async with _DESENHOS:
         return await asyncio.to_thread(
             desenhar_cartao, avatar,
             _texto(cfg.get("titulo") or PADRAO["titulo"], membro),
             _texto(cfg.get("subtitulo") or PADRAO["subtitulo"], membro),
-            cfg.get("cor") or PADRAO["cor"], fundo, cfg.get("layout") == "esquerda",
+            cfg.get("cor") or PADRAO["cor"], fundo, cfg.get("layout") == "esquerda", arte, imagens,
         )
 
 
@@ -181,8 +316,10 @@ async def montar(membro, tipo: str, cfg: dict) -> dict:
 
 
 def sem_premium(cfg: dict) -> dict:
-    """Fundo próprio (parado ou animado) é do Premium: sem ele, o cartão sai no fundo padrão."""
-    return {**cfg, "entrada": {**(cfg.get("entrada") or {}), "fundo": ""}}
+    """Fundo próprio e imagens são do Premium: sem ele, o cartão sai só com o desenho."""
+    entrada = cfg.get("entrada") or {}
+    arte = {k: v for k, v in (entrada.get("arte") or {}).items() if k not in IMAGENS}
+    return {**cfg, "entrada": {**entrada, "fundo": "", **({"arte": arte} if "arte" in entrada else {})}}
 
 
 class BoasVindasCog(commands.Cog):

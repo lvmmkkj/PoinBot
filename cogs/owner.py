@@ -1,14 +1,19 @@
 # cogs/owner.py
 """Comandos exclusivos do dono do bot."""
+import asyncio
 import logging
 import re
 from datetime import datetime, timedelta, timezone
 
 import discord
+import psutil
 from discord import app_commands
 from discord.ext import commands
 
 from bot.organizar import organizar
+from shared import reputacao
+from shared.constants import level_from_exp, xp_acumulado
+from shared.economy_service import EconomyService
 
 from utils import embeds
 
@@ -36,6 +41,22 @@ def expiracao(tempo: str) -> str | None:
         raise ValueError(tempo)
     dias = int(m[1]) * {"day": 1, "month": 30, "year": 365}[m[2]]
     return (datetime.now(timezone.utc) + timedelta(days=dias)).isoformat()
+
+
+_ACOES = [app_commands.Choice(name=n, value=v) for n, v in (
+    ("Adicionar", "add"), ("Remover", "rm"), ("Definir", "set"))]
+_Valor = app_commands.Range[int, 0, 1_000_000_000]
+# o que /dev zerar apaga, por tabela (sempre filtrado por servidor e membro)
+_APAGAVEIS = {
+    "reputacao": ("reputacao", "para"), "inventario": ("user_inventory", "user_id"),
+    "conquistas": ("user_achievements", "user_id"), "infracoes": ("user_infractions", "user_id"),
+    "missoes": ("user_missions", "user_id"), "minigames": ("minigame_stats", "user_id"),
+}
+
+
+def novo_valor(atual: int, acao: str, valor: int) -> int:
+    """Resultado de adicionar, remover ou definir; nunca abaixo de zero."""
+    return max(0, {"add": atual + valor, "rm": atual - valor, "set": valor}[acao])
 
 
 def owner_only():
@@ -445,6 +466,204 @@ class OwnerSlash(commands.Cog):
                 "OwnerSlash.show_featured falhou guild=%s: %s", guild_id, e,
             )
             await interaction.response.send_message(f"<:negative:1566274395603738634> Erro: {e}", ephemeral=True)
+
+    # ── edição de dados (só o dono) ──────────────────────────
+    async def _feito(self, interaction: discord.Interaction, texto: str) -> None:
+        logger.info("[dev] %s em guild=%s: %s", interaction.user.id, interaction.guild_id, texto)
+        await interaction.followup.send(f"<:positive:1566274397466009691> {texto}", ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())
+
+    async def _mudar_xp(self, membro: discord.Member, calcular) -> tuple[int, int]:
+        gid, uid = str(membro.guild.id), str(membro.id)
+        dados = await self.db.get_user_level(gid, uid)
+        exp = calcular(int((dados or {}).get("exp") or 0))
+        # mesmo caminho do /xp: não conta para a temporada e entrega os cargos de nível
+        await self.bot.get_cog("AdminXP")._salvar_xp(membro, dados, exp, level_from_exp(exp))
+        return exp, level_from_exp(exp)
+
+    @group.command(name="moedas", description="[Dev] Adiciona, remove ou define as moedas de um membro.")
+    @app_commands.choices(acao=_ACOES)
+    @app_commands.guild_only()
+    @owner_only()
+    async def moedas(self, interaction: discord.Interaction, membro: discord.Member,
+                     acao: app_commands.Choice[str], valor: _Valor):
+        await interaction.response.defer(ephemeral=True)
+        economia, gid, uid = EconomyService(self.bot), str(interaction.guild_id), str(membro.id)
+        atual = await economia.get_balance(uid, gid)
+        saldo = await economia.add_balance(uid, gid, novo_valor(atual, acao.value, valor) - atual, tipo="admin")
+        if saldo is None:
+            raise RuntimeError("o banco recusou a mudança de saldo")
+        await self._feito(interaction, f"Moedas de {membro.mention}: {atual} → **{saldo}**.")
+
+    @group.command(name="xp", description="[Dev] Adiciona, remove ou define o XP de um membro.")
+    @app_commands.choices(acao=_ACOES)
+    @app_commands.guild_only()
+    @owner_only()
+    async def xp(self, interaction: discord.Interaction, membro: discord.Member,
+                 acao: app_commands.Choice[str], valor: _Valor):
+        await interaction.response.defer(ephemeral=True)
+        exp, nivel = await self._mudar_xp(membro, lambda atual: novo_valor(atual, acao.value, valor))
+        await self._feito(interaction, f"XP de {membro.mention}: **{exp}** (nível {nivel}).")
+
+    @group.command(name="nivel", description="[Dev] Define o nível de um membro.")
+    @app_commands.guild_only()
+    @owner_only()
+    async def nivel(self, interaction: discord.Interaction, membro: discord.Member,
+                    nivel: app_commands.Range[int, 0, 1000]):
+        await interaction.response.defer(ephemeral=True)
+        exp, novo = await self._mudar_xp(membro, lambda _: xp_acumulado(nivel))
+        await self._feito(interaction, f"{membro.mention} agora é nível **{novo}** ({exp} XP).")
+
+    @group.command(name="xpglobal", description="[Dev] Muda o XP global de um usuário (ranking de todos).")
+    @app_commands.choices(acao=_ACOES)
+    @owner_only()
+    async def xpglobal(self, interaction: discord.Interaction, usuario: discord.User,
+                       acao: app_commands.Choice[str], valor: _Valor):
+        await interaction.response.defer(ephemeral=True)
+        atual = await self.db.get_global_xp(str(usuario.id))
+        novo = novo_valor(atual, acao.value, valor)
+        await self.db.set_global_xp(str(usuario.id), novo)
+        await self._feito(interaction, f"XP global de {usuario.mention}: {atual} → **{novo}**.")
+
+    @group.command(name="reputacao", description="[Dev] Adiciona, remove ou define a reputação de um membro.")
+    @app_commands.choices(acao=_ACOES)
+    @app_commands.guild_only()
+    @owner_only()
+    async def reputacao_dev(self, interaction: discord.Interaction, membro: discord.Member,
+                            acao: app_commands.Choice[str], valor: app_commands.Range[int, 0, 1000]):
+        await interaction.response.defer(ephemeral=True)
+        sb, gid, uid, dono = self.bot.supabase, str(interaction.guild_id), str(membro.id), str(interaction.user.id)
+
+        def _q():
+            atual = reputacao.total(sb, gid, uid)
+            novo = novo_valor(atual, acao.value, valor)
+            if novo > atual:  # data antiga: não gasta a espera de 24h de quem deu
+                linha = {"guild_id": gid, "de": dono, "para": uid, "motivo": "ajuste do dono",
+                         "criado_em": "2000-01-01T00:00:00+00:00"}
+                sb.table("reputacao").insert([linha] * (novo - atual)).execute()
+            elif novo < atual:
+                ids = sb.table("reputacao").select("id").eq("guild_id", gid).eq("para", uid) \
+                    .order("id", desc=True).limit(atual - novo).execute().data
+                sb.table("reputacao").delete().in_("id", [r["id"] for r in ids]).execute()
+            return atual, novo
+
+        atual, novo = await asyncio.to_thread(_q)
+        await self._feito(interaction, f"Reputação de {membro.mention}: {atual} → **{novo}**.")
+
+    @group.command(name="streak", description="[Dev] Define a sequência diária (daily) de um membro.")
+    @app_commands.guild_only()
+    @owner_only()
+    async def streak(self, interaction: discord.Interaction, membro: discord.Member,
+                     dias: app_commands.Range[int, 0, 10_000]):
+        await interaction.response.defer(ephemeral=True)
+        linha = {"guild_id": str(interaction.guild_id), "user_id": str(membro.id), "daily_streak": dias}
+        await asyncio.to_thread(lambda: self.bot.supabase.table("user_economy")
+                                .upsert(linha, on_conflict="user_id,guild_id").execute())
+        await self._feito(interaction, f"Sequência diária de {membro.mention}: **{dias}** dias.")
+
+    @group.command(name="ver", description="[Dev] Tudo o que o bot guarda de um membro neste servidor.")
+    @app_commands.guild_only()
+    @owner_only()
+    async def ver(self, interaction: discord.Interaction, membro: discord.Member):
+        await interaction.response.defer(ephemeral=True)
+        sb, gid, uid = self.bot.supabase, str(interaction.guild_id), str(membro.id)
+        nivel = await self.db.get_user_level(gid, uid) or {}
+        moedas = await EconomyService(self.bot).get_balance(uid, gid)
+        xp_global = await self.db.get_global_xp(uid)
+
+        def _q():
+            return {nome: sb.table(tabela).select("*", count="exact").eq("guild_id", gid).eq(coluna, uid)
+                    .limit(1).execute().count or 0 for nome, (tabela, coluna) in _APAGAVEIS.items()}
+
+        contagens = await asyncio.to_thread(_q)
+        linhas = [f"**Nível** {nivel.get('level', 0)} · **XP** {nivel.get('exp', 0)} · **XP global** {xp_global}",
+                  f"**Moedas** {moedas}",
+                  " · ".join(f"**{nome}** {n}" for nome, n in contagens.items())]
+        await interaction.followup.send(f"{membro.mention}\n" + "\n".join(linhas), ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())
+
+    @group.command(name="zerar", description="[Dev] Apaga dados de um membro neste servidor. Não dá para desfazer.")
+    @app_commands.describe(o_que="O que apagar", confirmar="Marque True para apagar de verdade")
+    @app_commands.choices(o_que=[app_commands.Choice(name=n, value=v) for n, v in (
+        ("XP e nível", "xp"), ("Moedas", "moedas"), ("Reputação", "reputacao"), ("Inventário", "inventario"),
+        ("Conquistas", "conquistas"), ("Infrações", "infracoes"), ("Missões", "missoes"),
+        ("Mini-games", "minigames"), ("TUDO", "tudo"))])
+    @app_commands.guild_only()
+    @owner_only()
+    async def zerar(self, interaction: discord.Interaction, membro: discord.Member,
+                    o_que: app_commands.Choice[str], confirmar: bool):
+        if not confirmar:
+            return await interaction.response.send_message("Nada foi apagado (confirmar = False).", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        gid, uid, tipo = str(interaction.guild_id), str(membro.id), o_que.value
+        if tipo in ("xp", "tudo"):
+            await self.db.upsert_user_level(gid, uid, {"exp": 0, "level": 0, "weekly_exp": 0, "season_base": 0})
+        if tipo in ("moedas", "tudo"):
+            economia = EconomyService(self.bot)
+            if await economia.add_balance(uid, gid, -await economia.get_balance(uid, gid), tipo="admin") is None:
+                raise RuntimeError("o banco recusou zerar o saldo")
+
+        def _q():
+            for nome, (tabela, coluna) in _APAGAVEIS.items():
+                if tipo in (nome, "tudo"):
+                    self.bot.supabase.table(tabela).delete().eq("guild_id", gid).eq(coluna, uid).execute()
+
+        await asyncio.to_thread(_q)
+        await self._feito(interaction, f"Apagado de {membro.mention}: **{o_que.name}**.")
+
+    @group.command(name="simular", description="[Dev] Testa boas-vindas e automações sem precisar do evento real.")
+    @app_commands.describe(membro="Quem simula o evento (vazio = você)")
+    @app_commands.choices(evento=[app_commands.Choice(name=n, value=v) for n, v in (
+        ("Entrada no servidor", "entrou"), ("Saída do servidor", "saida"), ("Boost", "boost"),
+        ("Subir de nível (10)", "nivel"), ("Entrar em call", "voz"))])
+    @app_commands.guild_only()
+    @owner_only()
+    async def simular(self, interaction: discord.Interaction, evento: app_commands.Choice[str],
+                      membro: discord.Member | None = None):
+        alvo, tipo = membro or interaction.user, evento.value
+        await interaction.response.defer(ephemeral=True)
+        # chama só os módulos testados: um evento falso acordaria anti-raid, logs e contadores
+        boas_vindas = self.bot.get_cog("BoasVindasCog")
+        if tipo == "entrou" and boas_vindas:
+            await boas_vindas.on_member_join(alvo)
+        elif tipo == "saida" and boas_vindas:
+            await boas_vindas.on_member_remove(alvo)
+        automacoes = self.bot.get_cog("AutomacoesCog")
+        if tipo != "saida" and automacoes:
+            await automacoes._rodar(tipo, alvo, canal=interaction.channel, nivel=10 if tipo == "nivel" else 0)
+        await interaction.followup.send(
+            f"Simulei **{evento.name}** para {alvo.mention}. Ações ligadas rodaram de verdade "
+            "(mensagem, cargo, moedas, XP).", ephemeral=True)
+
+    @group.command(name="liberar", description="[Dev] Zera a espera do /rep e das automações de um membro aqui.")
+    @app_commands.guild_only()
+    @owner_only()
+    async def liberar(self, interaction: discord.Interaction, membro: discord.Member):
+        await interaction.response.defer(ephemeral=True)
+        gid, uid = str(interaction.guild_id), str(membro.id)
+        ontem = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat()
+
+        def _q():
+            # a reputação recebida fica; só a espera de quem deu é adiantada
+            self.bot.supabase.table("reputacao").update({"criado_em": ontem}) \
+                .eq("guild_id", gid).eq("de", uid).gt("criado_em", ontem).execute()
+            self.bot.supabase.table("automacao_uso").delete().eq("guild_id", gid).eq("user_id", uid).execute()
+
+        await asyncio.to_thread(_q)
+        if automacoes := self.bot.get_cog("AutomacoesCog"):
+            automacoes._recentes.clear()
+            automacoes._curtas.clear()
+        await interaction.followup.send(f"Esperas de {membro.mention} zeradas neste servidor.", ephemeral=True)
+
+    @group.command(name="status", description="[Dev] Latência, memória e módulos do bot.")
+    @owner_only()
+    async def status(self, interaction: discord.Interaction):
+        memoria = f"{psutil.Process().memory_info().rss / 1048576:.0f} MB"
+        await interaction.response.send_message(
+            f"**Latência:** {self.bot.latency * 1000:.0f} ms\n**Memória:** {memoria}\n"
+            f"**Servidores:** {len(self.bot.guilds)}\n**Módulos:** {len(self.bot.extensions)}\n"
+            f"**Ligado:** {discord.utils.format_dt(datetime.fromtimestamp(psutil.Process().create_time(), timezone.utc), 'R')}",
+            ephemeral=True)
 
     async def cog_app_command_error(
         self, interaction: discord.Interaction, error: app_commands.AppCommandError,

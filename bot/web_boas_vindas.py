@@ -11,6 +11,7 @@ from bot.web import (
     _flash_erro, _get_bot, _get_settings_cached, _run_async, _safe_hex_color, web_bp,
 )
 from cogs.config.boas_vindas import ESTILOS, PADRAO, cartao_de, montar, sem_premium
+from cogs.config.boas_vindas import FONTES, FORMAS, IMAGENS, NUMEROS, PREDEFINICOES, ler_arte
 from shared.cache import guild_cache
 from utils.imagem_url import checar_imagem_url, formato_valido
 
@@ -45,6 +46,7 @@ def _ler(form) -> dict:
             "layout": "esquerda" if form.get("layout") == "esquerda" else "centro",
             "titulo": campo("titulo", 80), "subtitulo": campo("subtitulo", 100),
             "cor": _safe_hex_color(form.get("cor"), PADRAO["cor"]), "fundo": campo("fundo", 500),
+            "arte": ler_arte({k[5:]: v for k, v in form.items() if k.startswith("arte_")}),
         },
         "saida": {**mensagem("saida"), "canal": campo("saida_canal", 25)},
         "dm": mensagem("dm"),
@@ -122,6 +124,15 @@ def dashboard_boas_vindas(guild_id: str):
                     raise ErroFormulario("Fundo próprio na imagem é do Premium.")
             if fundo and (erro := checar_imagem_url(fundo)):
                 raise ErroFormulario(erro)
+            salva = ((_get_settings_cached(guild_id).get("boas_vindas") or {}).get("entrada") or {}).get("arte") or {}
+            for nome in IMAGENS:
+                url = cfg["entrada"].get("arte", {}).get(nome)
+                if not url:
+                    continue
+                if not _premium(ctx) and url != salva.get(nome) and not testar:
+                    raise ErroFormulario("Imagens próprias no cartão são do Premium.")
+                if erro := checar_imagem_url(url):
+                    raise ErroFormulario(erro)
             if testar:
                 erro = _run_async(_testar(_membro(guild_id), cfg))
                 return jsonify(erro="Não foi possível confirmar o envio." if erro is None else erro)
@@ -152,6 +163,8 @@ def dashboard_boas_vindas(guild_id: str):
     return render_template(
         "dashboard/welcome.html", avatar=(session.get("discord_user") or {}).get("avatar_url") or "", settings=settings, cfg=settings.get("boas_vindas") or {}, padrao=PADRAO,
         canais=list(guild.text_channels) if guild else [], premium=_premium(ctx),
+        membros=getattr(guild, "member_count", None) or 0,
+        fontes=FONTES, formas=FORMAS, numeros=NUMEROS, imagens=IMAGENS, modelos=PREDEFINICOES,
         roles=[{"id": str(r.id), "name": r.name} for r in guild.roles
                if not r.is_default() and not r.managed] if guild else [],
         **ctx,
