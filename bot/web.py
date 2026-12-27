@@ -1474,6 +1474,19 @@ def _premium_do_painel(bot, guild_id: str) -> dict:
     return info
 
 
+def _info_servidor(bot, guild_id: str) -> dict:
+    """Números do cartão no menu do painel. Vazio se o Poin não está no servidor."""
+    g = bot.get_guild(int(guild_id))
+    if g is None:
+        return {}
+    entrou = getattr(g.me, "joined_at", None)
+    return {
+        "membros": f"{g.member_count or 0:,}".replace(",", "."),
+        "criado": g.created_at.strftime("%m/%Y"),
+        "dias_poin": (discord.utils.utcnow() - entrou).days if entrou else None,
+    }
+
+
 def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, **extra):
     bot = _get_bot()
     if not bot:
@@ -1493,6 +1506,7 @@ def _dashboard_ctx(guild_id: str, active_page: str, title: str, page_icon: str, 
     ctx = {
         "guild": guild, "premium_info": premium_info,
         "active_page": active_page, "title": title, "page_icon": page_icon,
+        "server_info": _info_servidor(bot, guild_id),
     }
     ctx.update(extra)
     return ctx, None

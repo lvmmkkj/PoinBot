@@ -919,7 +919,9 @@ def api_guild_insights(guild_id: str):
                 .eq("guild_id", guild_id).eq("type", tipo).limit(1).execute().count or 0
 
         hoje = datetime.now(timezone.utc).date()
-        dias = [(hoje - timedelta(days=i)) for i in range(6, -1, -1)]
+        periodo = request.args.get("dias", "")
+        periodo = int(periodo) if periodo in ("1", "7", "14", "30") else 7
+        dias = [(hoje - timedelta(days=i)) for i in range(periodo - 1, -1, -1)]
         chart_labels = [d.strftime("%d/%m") for d in dias]
 
         # consultas independentes vão juntas: o gráfico não espera uma de cada vez
@@ -929,7 +931,7 @@ def api_guild_insights(guild_id: str):
                                 .eq("guild_id", guild_id).order("balance", desc=True).limit(5).execute())
             f_mod = [pool.submit(_contar, t) for t in ("BAN", "KICK", "WARN")]
             f_an = pool.submit(lambda: sb.table("guild_analytics").select("*")
-                               .eq("guild_id", guild_id).order("date", desc=True).limit(7).execute())
+                               .eq("guild_id", guild_id).order("date", desc=True).limit(periodo).execute())
 
         total_coins, top_coins = 0, []
         try:

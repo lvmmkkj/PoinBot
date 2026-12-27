@@ -49,16 +49,22 @@
 <div class="dx">
   <aside class="dx-side">
     <a class="dx-server" href="/meus-servidores" title="Trocar servidor">
+      <i data-lucide="chevrons-up-down"></i>
       {% if guild.icon_url %}
-        <img src="{{ guild.icon_url }}" alt="" width="42" height="42">
+        <img src="{{ guild.icon_url }}" alt="" width="72" height="72">
       {% else %}
         <span class="dx-server-letra">{{ guild.name[0] | upper }}</span>
       {% endif %}
       <span class="dx-server-info">
         <strong>{{ guild.name }}</strong>
-        <small>{% if _premium %}Premium · {% endif %}Trocar servidor</small>
+        {% if _premium %}<em>Premium</em>{% endif %}
+        {% if server_info %}
+          <small>{{ server_info.membros }} membros · desde {{ server_info.criado }}</small>
+          {% if server_info.dias_poin is not none %}
+            <small>{% if server_info.dias_poin == 0 %}Poin chegou hoje{% else %}Poin aqui há {{ server_info.dias_poin }} dia{{ 's' if server_info.dias_poin > 1 }}{% endif %}</small>
+          {% endif %}
+        {% endif %}
       </span>
-      <i data-lucide="chevrons-up-down"></i>
     </a>
 
     <nav class="dx-nav" aria-label="Painel">

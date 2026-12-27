@@ -8,14 +8,21 @@
 .dx-side {
   position: sticky; top: 68px; align-self: start; height: calc(100vh - 68px);
   display: flex; flex-direction: column; gap: 14px; padding: 16px 12px;
-  background: var(--bg-2); border-right: 1px solid var(--border); overflow-y: auto; scrollbar-width: thin;
+  background: var(--bg-2); border-right: 1px solid var(--border); overflow-y: auto;
 }
-.dx-server { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+.dx-server { position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; gap: 10px; padding: 18px 10px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); color: var(--text); text-align: center; }
 .dx-server:hover { border-color: var(--primary); text-decoration: none; }
-.dx-server img, .dx-server-letra { width: 42px; height: 42px; border-radius: 14px; flex-shrink: 0; }
-.dx-server-letra { display: grid; place-items: center; background: var(--primary); color: #fff; font-weight: 800; font-size: 1.2rem; }
-.dx-server-info { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.35; }
-.dx-server-info strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-server img, .dx-server-letra { width: 72px; height: 72px; border-radius: 18px; flex-shrink: 0; }
+.dx-server-letra { display: grid; place-items: center; background: var(--primary); color: #fff; font-weight: 800; font-size: 2rem; }
+.dx-server-info { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; gap: 3px; line-height: 1.35; }
+.dx-server-info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: .95rem; }
+.dx-server-info em { font-style: normal; font-size: .68rem; font-weight: 800; color: var(--primary); border: 1px solid var(--primary); border-radius: 99px; padding: 0 8px; }
+.dx-server-info small { color: var(--muted); font-size: .72rem; }
+.dx-server > svg { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; color: var(--muted); }
+.dx-side::-webkit-scrollbar { width: 6px; }
+.dx-side::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+.dx-side:hover::-webkit-scrollbar-thumb { background: var(--primary); }
+@supports not selector(::-webkit-scrollbar) { .dx-side { scrollbar-width: thin; scrollbar-color: var(--border) transparent; } }
 .dx-server-info small { color: var(--muted); font-size: .75rem; }
 .dx-server > svg { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
 
@@ -115,7 +122,7 @@
 
 /* Visual plano */
 .dx-server, .dx-link, .dx-promo, .dx-alert, .dx-hero, .dx-main .card, .dx-main .control-card, .dx-main .am-section, .dx-main .btn, .lontra-chat { border-radius: 8px; box-shadow: none; }
-.dx-server img, .dx-server-letra { border-radius: 8px; }
+.dx-server img, .dx-server-letra { border-radius: 14px; }
 .dx-link.active { background: var(--card-2); color: var(--text); box-shadow: inset 3px 0 0 var(--primary); }
 .dx-promo { background: var(--card); border: 1px solid var(--border); }
 .dx-hero { background: var(--card); border-color: var(--border); }
@@ -194,3 +201,11 @@
 .dx-abas button:hover { color: var(--text); }
 .dx-abas button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
 .dx-abas svg { width: 16px; height: 16px; }
+
+.dx-periodo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 24px 0 12px; }
+.dx-periodo .dx-title { margin: 0; }
+.dx-periodo [role=group] { display: flex; gap: 6px; flex-wrap: wrap; }
+.dx-periodo button { padding: 6px 12px; font: inherit; font-size: .8rem; font-weight: 700; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.dx-periodo button:hover { color: var(--text); border-color: var(--primary); }
+.dx-periodo button[aria-pressed="true"] { color: #fff; background: var(--primary); border-color: var(--primary); }
+#insights-charts + .dx-check { margin-top: 24px; }

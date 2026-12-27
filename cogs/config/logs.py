@@ -311,20 +311,15 @@ class LoggingCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild):
+        channel = None
         log_id_raw = (os.getenv("GLOBAL_LOG_CHANNEL_ID") or "").strip()
-        if not log_id_raw:
-            return
-        try:
-            log_channel_id = int(log_id_raw)
-        except ValueError:
-            return
-
-        channel = self.bot.get_channel(log_channel_id)
-        if not channel:
+        if log_id_raw.isdigit():
             try:
-                channel = await self.bot.fetch_channel(log_channel_id)
-            except discord.HTTPException:
-                return
+                channel = self.bot.get_channel(int(log_id_raw)) or await self.bot.fetch_channel(int(log_id_raw))
+            except discord.HTTPException as e:
+                logger.warning("[entrada] canal GLOBAL_LOG_CHANNEL_ID inacessível: %s", e)
+        else:
+            logger.warning("[entrada] GLOBAL_LOG_CHANNEL_ID não definido no .env")
 
         owner_str = guild.owner.mention if guild.owner else f"<@{guild.owner_id}>"
         emb = discord.Embed(
@@ -339,7 +334,14 @@ class LoggingCog(commands.Cog):
         emb.add_field(name="<:y_usuario:1585488784206594089> Membros", value=f"`{guild.member_count}`", inline=True)
         emb.add_field(name="🆔 ID do Servidor", value=f"`{guild.id}`", inline=True)
         emb.set_footer(text="Poin · Global Logger")
-        await rate_limiter.send(channel, embed=emb)
+        if channel and await rate_limiter.send(channel, embed=emb):
+            return
+        try:  # sem canal (ou sem permissão): o aviso vai para a DM do dono do bot
+            dono = (os.getenv("BOT_OWNER_ID") or "").strip()
+            alvo = int(dono) if dono.isdigit() else (await self.bot.application_info()).owner.id
+            await (self.bot.get_user(alvo) or await self.bot.fetch_user(alvo)).send(embed=emb)
+        except discord.HTTPException as e:
+            logger.warning("[entrada] aviso de servidor novo (%s) não entregue: %s", guild.id, e)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
