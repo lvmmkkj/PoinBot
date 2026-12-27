@@ -1431,6 +1431,7 @@ def dashboard(guild_id):
         guild=guild_data,
         settings=settings,
         premium_info=premium_info,
+        server_info=_info_servidor(bot, guild_id),
         text_channels=text_channels,
         roles=roles,
         role_dict=role_dict,
