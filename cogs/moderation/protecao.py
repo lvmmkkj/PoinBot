@@ -224,6 +224,15 @@ class Protecao(commands.Cog):
                     await canal.get_partial_message(botao.msg).delete()
                 except discord.NotFound:
                     return await recusar("A mensagem já não existe.")
+                # a denúncia segue aberta (dá para punir), mas fica marcada
+                emb = relatorio.embeds[0]
+                emb.add_field(name=f"{trocar('🗑️')} Mensagem apagada por", value=mod.mention, inline=False)
+                view = ui.View(timeout=None)
+                for acao in BotaoDenuncia.ACOES:
+                    if acao != "apagar":
+                        view.add_item(BotaoDenuncia(acao, botao.canal, botao.msg, botao.autor))
+                with texto_original():
+                    await interaction.edit_original_response(embed=emb, view=view)
                 return await interaction.followup.send(embed=embeds.success("Mensagem apagada."), ephemeral=True)
 
             if botao.acao != "ignorar":

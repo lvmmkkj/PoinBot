@@ -128,7 +128,7 @@ class LeaderboardCog(commands.Cog):
 
     @app_commands.command(
         name="ranking",
-        description="[Todos] Exibe o ranking de XP do servidor (Top 10).",
+        description="[Todos] Placar do servidor: os 10 com mais XP.",
     )
     @app_commands.guild_only()
     @app_commands.describe(tipo="Escolha o tipo de ranking (Chat, Voz, Semanal, Temporada, Global)")

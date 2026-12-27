@@ -389,9 +389,6 @@ Reporta um bug direto para a equipe de desenvolvimento.
 
 ### 💬 Assistente na DM
 Mande uma mensagem no privado do Poin para **enviar uma sugestão**, **reportar um bug** ou pegar o convite do servidor de suporte, o link para adicionar o bot e o site.
-
-### /config testar-entrada
-**[Admin]** Simula a mensagem de boas-vindas no canal atual para você testar como ela fica.
         """,
     },
     "diversao": {

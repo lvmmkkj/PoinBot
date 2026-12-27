@@ -87,6 +87,7 @@ class AutoMod(commands.Cog):
 
     def __init__(self, bot):
         self._disjuntor = Disjuntor()
+        self._pausa_avisada = TTLCache(ttl=600, max_size=10_000)
         self.bot = bot
         self.db = bot.db
         # Chave (guild_id, user_id): spam em um servidor não conta em outro
@@ -126,6 +127,22 @@ class AutoMod(commands.Cog):
             return True
         logger.warning("[AutoMod] disjuntor: expulsões/bans pausados em %s", member.guild.id)
         return False
+
+    async def _avisar_pausa(self, member: discord.Member, config: dict) -> None:
+        """A equipe precisa saber que o freio segurou a punição (um aviso a cada 10 min)."""
+        guild = member.guild
+        canal = guild.get_channel(_safe_int(config.get("alert_channel_id") or config.get("log_channel_id"), 0))
+        if not canal or self._pausa_avisada.get(str(guild.id)) is not None:
+            return
+        self._pausa_avisada.set(str(guild.id), True)
+        try:
+            await canal.send(embed=embeds.warn(
+                "Muitas expulsões e banimentos em 1 minuto: pausei as próximas do AutoMod por segurança. "
+                f"{member.mention} **não** foi removido(a). Confira se há um ataque ou uma regra agressiva demais.",
+                title="AutoMod em pausa",
+            ), allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException as e:
+            logger.warning("[AutoMod] aviso de pausa %s: %s", guild.id, e)
 
     def _check_ignored(
         self, config: dict, mod_config: dict,
@@ -215,7 +232,8 @@ class AutoMod(commands.Cog):
                     logger.warning("[AutoMod] Erro timeout escalonamento: %s", e)
 
             elif action in ("kick", "ban") and not self._pode_remover(member):
-                pass
+                if not e_da_equipe(member):
+                    await self._avisar_pausa(member, config)
 
             elif action == "kick":
                 try:
@@ -258,6 +276,8 @@ class AutoMod(commands.Cog):
         actions = mod_config.get("actions", [])
         if {"kick", "ban"} & set(actions) and not self._pode_remover(member):
             actions = [a for a in actions if a not in ("kick", "ban")]
+            if not e_da_equipe(member):
+                await self._avisar_pausa(member, config)
 
         if "delete" in actions:
             try:

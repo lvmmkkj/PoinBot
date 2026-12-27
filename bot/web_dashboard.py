@@ -8,7 +8,8 @@ import logging
 import re
 from datetime import datetime, timezone, timedelta
 from flask import flash
-from shared.protecoes import canal_publico, riscos_automod
+from shared.emoji import emoji_valido
+from shared.protecoes import EMOJIS_COMUNS, canal_publico, riscos_automod
 from shared.cache import guild_cache
 import discord
 from flask import jsonify, redirect, render_template, request, session
@@ -480,6 +481,48 @@ def dashboard_automod(guild_id: str):
 # ============================================================
 # Dashboard — Moderação
 # ============================================================
+def _eh_dono(guild_id: str) -> bool:
+    guild = _get_bot().get_guild(int(guild_id))
+    return bool(guild) and int((session.get("discord_user") or {}).get("id") or 0) == guild.owner_id
+
+
+def _salvar_protecao(guild_id: str, form) -> list[str]:
+    """Denúncias (administrador) e anti-nuke (só o dono). Devolve avisos para a tela."""
+    bot, secao = _get_bot(), form.get("acao")
+    if secao == "antinuke":
+        if not _eh_dono(guild_id):
+            raise ErroFormulario("Só o dono do servidor pode mudar o anti-nuke.")
+    else:
+        _exigir_admin(guild_id)
+
+    res = bot.supabase.table("guild_settings").select("protecao").eq("guild_id", guild_id).execute()
+    protecao = dict((res.data[0].get("protecao") if res.data else None) or {})
+    canal, ligado, avisos = (form.get("canal") or "").strip(), form.get("on") == "1", []
+    if ligado:
+        _exigir_canal(guild_id, canal)
+
+    if secao == "denuncias":
+        emoji = (form.get("emoji") or "🚩").strip()
+        if ligado:
+            if not emoji_valido(emoji):
+                raise ErroFormulario("Use um único emoji, como 🚩 ou 🚨.")
+            if emoji.replace("\ufe0f", "") in EMOJIS_COMUNS:
+                raise ErroFormulario(f"{emoji} é usado no dia a dia: cada reação viraria denúncia. Escolha outro.")
+            guild = bot.get_guild(int(guild_id))
+            if canal_publico(guild.get_channel(int(canal))):
+                avisos.append("Todo mundo vê esse canal. Deixe as denúncias só para a equipe.")
+        protecao["denuncias"] = {"canal": canal, "emoji": emoji} if ligado else {}
+    else:
+        atual = dict(protecao.get("antinuke") or {})  # mantém confiáveis e quem está em quarentena
+        limite = _num(form.get("limite"), 5, 2, 30, "Limite")
+        protecao["antinuke"] = {**atual, "on": ligado, "canal": canal or atual.get("canal"), "limite": limite}
+
+    bot.supabase.table("guild_settings").upsert(
+        {"guild_id": guild_id, "protecao": protecao}, on_conflict="guild_id",
+    ).execute()
+    return avisos
+
+
 @web_bp.route("/dashboard/<guild_id>/moderation", methods=["GET", "POST"])
 def dashboard_moderation(guild_id: str):
     ctx, err = _dashboard_ctx(guild_id, "moderation", "Moderação", "gavel")
@@ -491,6 +534,16 @@ def dashboard_moderation(guild_id: str):
     if request.method == "POST":
         if not _check_csrf():
             flash("Sessão expirada.", "error")
+            return redirect(f"/dashboard/{guild_id}/moderation")
+        if request.form.get("acao") in ("denuncias", "antinuke"):
+            try:
+                for aviso in _salvar_protecao(guild_id, request.form):
+                    flash(aviso, "warning")
+                flash("Proteção salva!", "success")
+            except Exception as e:
+                logger.exception("[Dashboard/protecao] erro guild=%s: %s", guild_id, e)
+                _flash_erro(e)
+            guild_cache.invalidate(f"settings:{guild_id}")
             return redirect(f"/dashboard/{guild_id}/moderation")
         raw = (request.form.get("poinmod_role_id") or "").strip()
         poinmod_role_id = int(raw) if raw.isdigit() else None
@@ -530,7 +583,13 @@ def dashboard_moderation(guild_id: str):
 
     settings = _get_settings_cached(guild_id)
 
-    return render_template("dashboard/moderation.html", infractions=infractions, user_cache=user_cache, roles=roles, settings=settings, **ctx)
+    canais = [{"id": str(c.id), "name": c.name} for c in guild_obj.text_channels] if guild_obj else []
+    protecao = settings.get("protecao") or {}
+    return render_template(
+        "dashboard/moderation.html", infractions=infractions, user_cache=user_cache, roles=roles, settings=settings,
+        canais=canais, denuncias=protecao.get("denuncias") or {}, antinuke=protecao.get("antinuke") or {},
+        eh_dono=_eh_dono(guild_id), **ctx,
+    )
 
 
 # ============================================================

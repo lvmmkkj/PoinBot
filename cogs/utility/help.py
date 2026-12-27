@@ -126,7 +126,6 @@ COMANDOS = {
         ("votar", "[Todos] Ajude o bot votando nas plataformas", "❤️"),
         ("afk", "[Todos] Define o seu status como ausente", "💤"),
         ("bug", "[Todos] Reporta um bug diretamente à equipe", "🐛"),
-        ("config testar-entrada", "[Dev] Simula mensagem de boas-vindas", "🧪"),
     ],
     "fun": [
         ("sorteio criar", "[Admin] Sorteio com prévia, regras e chance extra por cargo", "🎉"),

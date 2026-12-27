@@ -928,7 +928,7 @@ class ProfileCog(commands.Cog):
 
     @profile_group.command(
         name="ver",
-        description=locale_str("[Todos] Nível, posição, sequência e insígnias de alguém.", en="[Everyone] Shows the full profile."),
+        description=locale_str("[Todos] Perfil completo: insígnias, sequência e posição global.", en="[Everyone] Shows the full profile."),
     )
     @app_commands.guild_only()
     @app_commands.describe(membro=locale_str("Membro (padrão: você)", en="Member (default: you)"))
@@ -1059,7 +1059,7 @@ class ProfileCog(commands.Cog):
 
     @profile_group.command(
         name="rank",
-        description=locale_str("[Todos] Mostra o card visual de rank.", en="[Everyone] Shows the visual rank card."),
+        description=locale_str("[Todos] Seu card em imagem: nível, XP e posição.", en="[Everyone] Shows the visual rank card."),
     )
     @app_commands.guild_only()
     @app_commands.describe(membro=locale_str("Membro (padrão: você)", en="Member (default: you)"))

@@ -114,7 +114,7 @@ class ModeracaoCog(commands.Cog):
                 }).execute()
             )
             if res.data:
-                infracao_id = res.data[0].get("id")
+                infracao_id = res.data[0].get("numero")  # caso deste servidor, dado pelo banco
         except Exception as e:
             logger.exception(
                 "ModeracaoCog._registrar_infracao (Guild: %s, User: %s, Tipo: %s): %s",
@@ -485,9 +485,9 @@ class ModeracaoCog(commands.Cog):
             ("📝", "Motivo", _fmt_reason(it.get("reason"))[:1000]),
         ]), ephemeral=True)
 
-    @app_commands.command(name="remover-infracao", description="[Mod] Remove uma infração pelo ID.")
+    @app_commands.command(name="remover-infracao", description="[Mod] Remove uma infração pelo número do caso.")
     @app_commands.guild_only()
-    @app_commands.describe(id_infracao="ID da infração (veja em /advertencias)")
+    @app_commands.describe(id_infracao="Número do caso (veja em /advertencias)")
     @app_commands.default_permissions(manage_messages=True)
     @app_commands.checks.has_permissions(manage_messages=True)
     async def rm_infraction(
@@ -503,7 +503,7 @@ class ModeracaoCog(commands.Cog):
         # servidor poderia apagar infrações de outros servidores pelo ID.
         res = await self.db._run(
             lambda: self.bot.supabase.table("user_infractions")
-            .delete().eq("id", id_infracao).eq("guild_id", gid).execute()
+            .delete().eq("numero", id_infracao).eq("guild_id", gid).execute()
         )
         if not res.data:
             return await interaction.followup.send(
@@ -543,7 +543,7 @@ class ModeracaoCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         res = await self.db._run(
             lambda: self.bot.supabase.table("user_infractions")
-            .select("id, reason, created_at, moderator_id")
+            .select("numero, reason, created_at, moderator_id")
             .eq("guild_id", str(interaction.guild.id))
             .eq("user_id", str(alvo.id)).eq("type", "WARN")
             .order("created_at", desc=True).limit(50).execute()
@@ -559,7 +559,7 @@ class ModeracaoCog(commands.Cog):
         tamanho = 0
         for it in res.data:
             linha = (
-                f"`#{it['id']}` · {_fmt_reason(it.get('reason'))[:120]} · "
+                f"`#{it['numero']}` · {_fmt_reason(it.get('reason'))[:120]} · "
                 f"{_fmt_date(it.get('created_at'))}"
             )
             if tamanho + len(linha) > 3800:
@@ -723,7 +723,7 @@ class ModeracaoCog(commands.Cog):
 
         res = await self.db._run(
             lambda: self.bot.supabase.table("user_infractions")
-            .select("id, type, user_id, reason, created_at", count="exact")
+            .select("numero, type, user_id, reason, created_at", count="exact")
             .eq("guild_id", gid)
             .eq("moderator_id", str(staff.id))
             .order("created_at", desc=True).limit(15).execute()
@@ -737,7 +737,7 @@ class ModeracaoCog(commands.Cog):
 
         total = res.count or len(res.data)
         linhas = "\n".join(
-            f"`#{it['id']}` · **{it.get('type', '?')}** · "
+            f"`#{it['numero']}` · **{it.get('type', '?')}** · "
             f"<@{it.get('user_id', '?')}> · {_fmt_reason(it.get('reason'))[:60]} · "
             f"{_fmt_date(it.get('created_at'))}"
             for it in res.data

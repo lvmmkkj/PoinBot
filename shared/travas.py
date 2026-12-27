@@ -48,7 +48,8 @@ NOMES_ANTIGOS: Dict[str, tuple] = {
 RENOMEADOS: Dict[str, str] = {
     **{f"niveis {c}": f"config {c}" for c in ("xp", "anuncio", "multiplicador", "voz")},
     **{f"boost {c}": f"config boost {c}" for c in ("cargo", "canal")},
-    **{c: f"config {c}" for c in ("autorole", "logs", "listanegra", "travas", "tribunal", "testar-entrada")},
+    **{c: f"config {c}" for c in ("autorole", "logs", "listanegra", "travas", "tribunal")},
+    "testar-entrada": "dev testar-entrada",
     **{f"{g} {c}": c for g, cs in (("perfil", ("rank",)), ("info", ("avatar", "emoji", "votar")),
                                    ("jogo", ("quiz", "forca", "adivinhar"))) for c in cs},
     "info bot": "botinfo", "info usuario": "usuario", "info servidor": "servidor",
