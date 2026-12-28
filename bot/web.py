@@ -16,6 +16,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from flask import flash, url_for, send_from_directory
+
+from shared import badges
 from markupsafe import Markup
 import time as _time
 from shared.cache import TTLCache, guild_cache
@@ -330,13 +332,21 @@ BADGE_ARTES = {"Staff": "badge_mod", "Bug": "badge_bug", "Beta": "badge_beta", "
 
 @web_bp.app_template_global()
 def badge_img(nome):
-    arte = BADGE_ARTES.get((nome or "").strip())
+    nome = (nome or "").strip()
+    arte = BADGE_ARTES.get(nome)
+    if not arte and nome in badges.EXTRAS:
+        return badges.EXTRAS[nome]["url"]
     return static_url(f"img/icones/{arte}.webp" if arte else "img/favicon.png")
 
 
 @web_bp.app_template_global()
+def badge_desc(nome):
+    return badges.EXTRAS.get(nome, {}).get("desc", "")
+
+
+@web_bp.app_template_global()
 def badge_imgs():
-    return {nome: badge_img(nome) for nome in BADGE_ARTES}
+    return {nome: badge_img(nome) for nome in (*BADGE_ARTES, *badges.EXTRAS)}
 
 
 DISCORD_INVITE = "https://discord.gg/snGDwy79Rs"

@@ -165,7 +165,10 @@
     @keyframes pg-fadeIn { from { opacity: 0 } } @keyframes pg-slideUp { from { opacity: 0; transform: translateY(20px) } }
     @keyframes pg-pulse { 50% { transform: scale(1.02) } } @keyframes pg-float { 50% { transform: translateY(-8px) } }
   </style>
-  <p class="px-fraco" style="margin:0 0 8px; font-weight:700; text-transform:uppercase">Pré-visualização do seu perfil público</p>
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px">
+    <p class="px-fraco" style="margin:0; font-weight:700; text-transform:uppercase">Pré-visualização do seu perfil público</p>
+    <a class="btn btn-primary" href="/perfil/{{ perfil.get('custom_slug') or user.id }}" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Ver meu perfil</a>
+  </div>
   <div class="pg-tela">
     <div class="pg-fundo" id="pg-fundo"></div>
     <div class="pg-card" id="pg-card">

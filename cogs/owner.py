@@ -11,7 +11,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.organizar import organizar
-from shared import reputacao
+from shared import badges, reputacao
 from shared.constants import level_from_exp, xp_acumulado
 from shared.travas import GLOBAL
 from shared.economy_service import EconomyService
@@ -20,20 +20,9 @@ from utils import embeds
 
 logger = logging.getLogger(__name__)
 
-BADGES_VALIDAS = {"Staff", "Bug", "Beta", "Premium", "Dev", "Apoiador",
-                 "Campeão de Evento", "Artista", "Parceiro"}
-
-_BADGE_CHOICES = [
-    app_commands.Choice(name="🛡️ Staff", value="Staff"),
-    app_commands.Choice(name="🐛 Bug", value="Bug"),
-    app_commands.Choice(name="🧪 Beta", value="Beta"),
-    app_commands.Choice(name="💎 Premium", value="Premium"),
-    app_commands.Choice(name="👨‍💻 Dev", value="Dev"),
-    app_commands.Choice(name="⭐ Apoiador", value="Apoiador"),
-    app_commands.Choice(name="🏆 Campeão de Evento", value="Campeão de Evento"),
-    app_commands.Choice(name="🎨 Artista", value="Artista"),
-    app_commands.Choice(name="🤝 Parceiro", value="Parceiro"),
-]
+async def _auto_badge(interaction: discord.Interaction, atual: str):
+    nomes = [n for n in (*badges.FIXAS, *badges.EXTRAS) if atual.lower() in n.lower()]
+    return [app_commands.Choice(name=n, value=n) for n in nomes[:25]]
 
 
 def expiracao(tempo: str) -> str | None:
@@ -126,6 +115,9 @@ class OwnerSlash(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.db
+
+    async def cog_load(self):
+        await asyncio.to_thread(badges.carregar, self.bot.supabase)
 
     group = app_commands.Group(
         name="dev",
@@ -371,6 +363,33 @@ class OwnerSlash(commands.Cog):
                 f"<:negative:1566274395603738634> Ocorreu um erro: {e}", ephemeral=True,
             )
 
+    @group.command(name="insignia", description="[Dev] Cria ou apaga uma insígnia.")
+    @app_commands.describe(acao="Criar ou apagar", nome="Nome da insígnia",
+                           descricao="Texto curto (ao criar)", imagem="PNG, JPG ou WEBP até 1 MB (ao criar)")
+    @app_commands.choices(acao=[app_commands.Choice(name="criar", value="criar"),
+                                app_commands.Choice(name="apagar", value="apagar")])
+    @app_commands.autocomplete(nome=_auto_badge)
+    @owner_only()
+    async def insignia(self, interaction, acao: app_commands.Choice[str], nome: str,
+                       descricao: str = "", imagem: discord.Attachment | None = None):
+        await interaction.response.defer(ephemeral=True)
+        try:
+            if acao.value == "apagar":
+                await asyncio.to_thread(badges.apagar, self.bot.supabase, nome)
+                texto = f"<:positive:1566274397466009691> Insígnia **{nome}** apagada."
+            else:
+                if imagem is None or imagem.size > 1024 * 1024:
+                    raise ValueError("Anexe uma imagem de até 1 MB.")
+                nome = await asyncio.to_thread(
+                    badges.criar, self.bot.supabase, nome, descricao, await imagem.read())
+                texto = f"<:positive:1566274397466009691> Insígnia **{nome}** criada. Entregue com /dev darbadge."
+        except ValueError as e:
+            texto = f"<:negative:1566274395603738634> {e}"
+        except Exception as e:
+            logger.exception("OwnerSlash.insignia falhou %s %s: %s", acao.value, nome, e)
+            texto = f"<:negative:1566274395603738634> Ocorreu um erro: {e}"
+        await interaction.followup.send(texto, ephemeral=True)
+
     @group.command(
         name="darbadge",
         description="[Dev] Concede badge a um usuário.",
@@ -379,14 +398,14 @@ class OwnerSlash(commands.Cog):
         membro="Membro",
         badge="Nome da badge (Staff, Bug, Apoiador, Evento, Artista...)",
     )
-    @app_commands.choices(badge=_BADGE_CHOICES)
+    @app_commands.autocomplete(badge=_auto_badge)
     @owner_only()
     async def give_badge(
         self, interaction, membro: discord.Member,
-        badge: app_commands.Choice[str],
+        badge: str,
     ):
-        nome = badge.value
-        if nome not in BADGES_VALIDAS:
+        nome = badge
+        if nome not in badges.FIXAS and nome not in badges.EXTRAS:
             return await interaction.response.send_message(
                 f"<:negative:1566274395603738634> Badge inválida: {nome}", ephemeral=True,
             )
@@ -401,7 +420,7 @@ class OwnerSlash(commands.Cog):
             "Apoiador": getattr(self.bot, "badge_apoiador", ""),
             "Campeão de Evento": "🏆", "Artista": "🎨", "Parceiro": "🤝",
         }
-        emoji = emojis.get(nome, "")
+        emoji = emojis.get(nome, "🏅")
 
         try:
             check = await self.db._run(
@@ -437,14 +456,14 @@ class OwnerSlash(commands.Cog):
         description="[Dev] Remove badge de um usuário.",
     )
     @app_commands.describe(membro="Membro", badge="Nome da badge")
-    @app_commands.choices(badge=_BADGE_CHOICES)
+    @app_commands.autocomplete(badge=_auto_badge)
     @owner_only()
     async def rm_badge(
         self, interaction, membro: discord.Member,
-        badge: app_commands.Choice[str],
+        badge: str,
     ):
-        nome = badge.value
-        if nome not in BADGES_VALIDAS:
+        nome = badge
+        if nome not in badges.FIXAS and nome not in badges.EXTRAS:
             return await interaction.response.send_message(
                 f"<:negative:1566274395603738634> Badge inválida: {nome}", ephemeral=True,
             )

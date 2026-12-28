@@ -16,6 +16,7 @@ from discord.ext import commands
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 
 from shared import reputacao
+from shared import badges as badges_extras
 from shared.cache import emoji_image_cache, rank_card_cache
 from shared.constants import xp_no_nivel
 from shared.supabase_client import pode_personalizar
@@ -139,7 +140,8 @@ class BadgeSelectView(discord.ui.View):
             **{n: discord.SelectOption(label=n, value=n, emoji=_BADGE_EMOJIS[n])
                for n in ("Campeão de Evento", "Artista", "Parceiro")},
         }
-        opcoes = [all_badges[b] for b in allowed if b in all_badges]
+        all_badges.update({n: discord.SelectOption(label=n, value=n, emoji="🏅") for n in badges_extras.EXTRAS})
+        opcoes = [all_badges[b] for b in allowed if b in all_badges][:25]
         if not opcoes:
             opcoes = [discord.SelectOption(label="Nenhuma", value="none", emoji="<:negative:1566274395603738634>")]
 
@@ -778,6 +780,11 @@ class ProfileCog(commands.Cog):
                 arte = _PROJECT_ROOT / "assets" / "emojis" / f"{_BADGE_ARTES.get(b.strip(), '')}.png"
                 if arte.is_file():
                     emoji_imgs[b] = io.BytesIO(arte.read_bytes())
+                    continue
+                extra = badges_extras.EXTRAS.get(b.strip())
+                if extra:
+                    async with session.get(extra["url"]) as resp:
+                        emoji_imgs[b] = io.BytesIO(await resp.read()) if resp.status == 200 else None
                     continue
                 emoji_str = self.badge_emojis.get(b, "")
                 emoji_imgs[b] = await self._baixar_emoji(session, emoji_str)
