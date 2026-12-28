@@ -233,7 +233,7 @@ Abre um menu com tudo o que dá para mudar:
 - Links para editar o card e a página pública pelo site.
 
 > Toda mudança visual mostra uma **prévia do card** com os botões **Salvar** e **Cancelar**: nada muda até você confirmar.
-> O **perfil global** (página pública com links, URL personalizada, fonte, animação e cursor) é editado só pelo site.
+> O **perfil global** (página pública com links, URL personalizada, fonte e animação) é editado só pelo site.
 
 ---
 

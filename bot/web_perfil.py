@@ -5,8 +5,6 @@ Importado no fim de bot/web.py (usa o mesmo blueprint e os helpers de lá).
 from __future__ import annotations
 
 import logging
-import os
-from datetime import datetime
 from typing import Any
 from flask import flash, url_for
 from flask import redirect, render_template, request, session
@@ -15,8 +13,6 @@ from bot.web import (
     _ALLOWED_ANIMS,
     _ALLOWED_DECOS,
     _ALLOWED_FONTS,
-    _CURSOR_DIR,
-    _apagar_cursor,
     _check_csrf,
     _get_bot,
     _run_async,
@@ -107,13 +103,13 @@ def meu_perfil():
             flash("Apenas quem comprou o Premium para este servidor pode customizar o perfil.", "error")
             return redirect(url_for("web.meu_perfil", guild_id=guild_id))
 
-        # Perfil salvo: base para não revalidar o que não mudou (fundo, cursor)
+        # Perfil salvo: base para não revalidar o que não mudou (fundo)
         try:
             _salvo_res = bot.supabase.table("user_profiles") \
-                .select("background_url, profile_cursor") \
+                .select("background_url") \
                 .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute()
             perfil_salvo = _salvo_res.data[0] if _salvo_res.data else {}
-        except Exception as e:  # sem o perfil salvo, o cursor atual seria apagado
+        except Exception as e:  # sem o perfil salvo não dá para validar o que mudou
             logger.exception("[meu-perfil] perfil salvo: %s", e)
             flash("Não foi possível salvar o perfil agora. Tente de novo em instantes.", "error")
             return redirect(url_for("web.meu_perfil", guild_id=guild_id))
@@ -131,7 +127,6 @@ def meu_perfil():
                 opacity = rascunho["opacity"]
                 deco_raw = request.form.get("avatar_decoration", "none")
                 deco = deco_raw if deco_raw in _ALLOWED_DECOS else None
-                cursor_a_apagar = None
 
                 # Só aceita insígnias que o usuário realmente possui
                 res_own = bot.supabase.table("user_badges").select("badge_name").eq("user_id", str(user_id)).execute()
@@ -163,29 +158,11 @@ def meu_perfil():
                     payload["custom_slug"] = rascunho["custom_slug"]
                     payload["social_links"] = rascunho["social_links"]
 
-                    if is_user_premium:
-                        cursor_img = rascunho.get("_cursor_img")
-                        antigo = perfil_salvo.get("profile_cursor")
-                        if request.form.get("remove_cursor") == "true":
-                            payload["profile_cursor"] = "default"
-                            cursor_a_apagar = antigo
-                        elif cursor_img is not None:
-                            os.makedirs(_CURSOR_DIR, exist_ok=True)
-                            filename = f"{user_id}_cursor_{int(datetime.now().timestamp())}.png"
-                            cursor_img.save(_CURSOR_DIR / filename, format="PNG")
-                            payload["profile_cursor"] = f"/uploads/cursors/{filename}"
-                            cursor_a_apagar = antigo
-                        else:
-                            payload["profile_cursor"] = antigo or "default"
-                    else:
-                        payload["profile_cursor"] = "default"
                 else:
                     font = request.form.get("font", "Segoe UI Gras 700.ttf")
                     payload["font_style"] = font if font in _ALLOWED_FONTS else "Segoe UI Gras 700.ttf"
 
                 bot.supabase.table("user_profiles").upsert(payload, on_conflict="guild_id,user_id").execute()
-                if cursor_a_apagar:
-                    _apagar_cursor(cursor_a_apagar)
                 flash("Perfil salvo com sucesso!", "success")
                 return redirect(url_for("web.meu_perfil", guild_id=guild_id))
             except Exception as e:

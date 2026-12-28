@@ -73,24 +73,6 @@
     el.addEventListener('input', () => { if (el.getAttribute('aria-invalid') === 'true') validar(el); });
   });
 
-  // Arquivo de cursor
-  const cursor = document.getElementById('cursor_file');
-  if (cursor) {
-    cursor.addEventListener('change', () => {
-      const f = cursor.files && cursor.files[0];
-      let msg = '';
-      if (f) {
-        const ext = (f.name.split('.').pop() || '').toLowerCase();
-        if (!['png', 'cur', 'ico'].includes(ext)) msg = 'Formato não aceito. Envie um arquivo .png, .cur ou .ico.';
-        else if (f.size > 1024 * 1024) msg = 'Arquivo grande demais (' + Math.round(f.size / 1024) + ' KB). O máximo é 1 MB.';
-      }
-      const box = document.getElementById('err-cursor_file');
-      if (box) { box.textContent = msg; box.hidden = !msg; }
-      if (msg) cursor.value = '';
-      atualizarEstado();
-    });
-  }
-
   // Limite de 3 insígnias com mensagem no lugar do alert
   form.querySelectorAll('.badge-toggle').forEach(cb => {
     cb.addEventListener('change', () => {
@@ -134,7 +116,6 @@
 
   function sujo() {
     if (comErro) return true;
-    if (cursor && cursor.files && cursor.files.length) return true;
     for (const [el, v] of inicial) if (atual(el) !== v) return true;
     return false;
   }
@@ -161,7 +142,6 @@
     for (const [el, v] of valores) {
       if (el.type === 'checkbox' || el.type === 'radio') el.checked = v; else el.value = v;
     }
-    if (cursor) { cursor.value = ''; disparar(cursor); }
     for (const [el] of valores) disparar(el);
     // Alguns handlers copiam valores entre campos: reaplica e redesenha a prévia
     for (const [el, v] of valores) {
@@ -194,7 +174,6 @@
       if (el.type === 'checkbox') el.checked = v; else el.value = v;
       disparar(el);
     }
-    if (cursor) cursor.value = '';
     atualizarEstado();
   });
 

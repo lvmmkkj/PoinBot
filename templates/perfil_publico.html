@@ -5,7 +5,6 @@
 {% set custom_color = perfil.get('color') or '#3498DB' %}
 {% set selected_font = perfil.get('profile_font', 'Poppins') %}
 {% set animation = perfil.get('profile_animation', 'none') %}
-{% set cursor_url = perfil.get('profile_cursor') %}
 
 {# Mapeamento dos nomes amigáveis para os arquivos .ttf reais #}
 {% set font_map = {
@@ -77,16 +76,7 @@
     overflow-y: auto !important; 
     background-color: #120b08; 
     font-family: 'CustomProfileFont', sans-serif !important;
-    {% if cursor_url and cursor_url != 'default' %}
-    cursor: url('{{ cursor_url }}'), auto !important;
-    {% endif %}
   }
-
-  {% if cursor_url and cursor_url != 'default' %}
-  a, button, select, input, .social-btn {
-    cursor: url('{{ cursor_url }}'), pointer !important;
-  }
-  {% endif %}
 
   .bio-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; position: relative; z-index: 1; }
   

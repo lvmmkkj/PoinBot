@@ -140,3 +140,100 @@
   })();
 </script>
 {% endmacro %}
+
+{# prévia ao vivo do perfil público (/u/...) no editor global #}
+{% macro previa_global(user, perfil, stats) %}
+<section class="pg" data-aba="basico badges moldura estilo links visibilidade" aria-label="Pré-visualização do perfil público">
+  <style>
+    .pg { max-width: 800px; width: 100%; margin: 0 auto 24px; }
+    .pg-tela { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid var(--border); background: #120b08; padding: 24px 16px; }
+    .pg-fundo { position: absolute; inset: 0; background: radial-gradient(circle at 50% 0%, #2a1a10, #120b08); background-size: cover; background-position: center; }
+    .pg-card { position: relative; max-width: 320px; margin: 0 auto; text-align: center; color: #fff; background: rgba(25,25,30,.75); border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 24px 20px; backdrop-filter: blur(15px); --cor: #3498DB; }
+    .pg-avatar { position: relative; width: 80px; height: 80px; margin: 0 auto 14px; padding: 3px; border-radius: 50%; border: 3px solid var(--cor); }
+    .pg-avatar > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .pg-avatar > img.pg-moldura { position: absolute; width: 140%; height: 140%; top: -20%; left: -20%; border-radius: 0; object-fit: contain; }
+    .pg-nome { font-size: 1.4rem; font-weight: 800; }
+    .pg-badges { display: flex; justify-content: center; gap: 8px; margin: 8px 0; } .pg-badges img { width: 26px; height: 26px; }
+    .pg-xp { display: inline-block; margin: 6px 0; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--cor); color: var(--cor); font-size: .8rem; font-weight: 700; }
+    .pg-bio { margin: 10px 0; font-size: .9rem; overflow-wrap: anywhere; }
+    .pg-links div { margin-top: 8px; padding: 9px 12px; text-align: left; font-size: .85rem; font-weight: 700; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+    .pg-views { margin-top: 14px; font-size: .75rem; color: rgba(255,255,255,.5); }
+    @keyframes pg-fadeIn { from { opacity: 0 } } @keyframes pg-slideUp { from { opacity: 0; transform: translateY(20px) } }
+    @keyframes pg-pulse { 50% { transform: scale(1.02) } } @keyframes pg-float { 50% { transform: translateY(-8px) } }
+  </style>
+  <p class="px-fraco" style="margin:0 0 8px; font-weight:700; text-transform:uppercase">Pré-visualização do seu perfil público</p>
+  <div class="pg-tela">
+    <div class="pg-fundo" id="pg-fundo"></div>
+    <div class="pg-card" id="pg-card">
+      <div class="pg-avatar"><img src="{{ user.avatar_url }}" alt=""><img class="pg-moldura" id="pg-moldura" alt="" hidden></div>
+      <div class="pg-nome">{{ user.global_name or user.username }}</div>
+      <div class="pg-badges" id="pg-badges"></div>
+      <span class="pg-xp">⚡ {{ '{:,}'.format(stats.exp or 0).replace(',', '.') }} XP Global</span>
+      <div class="pg-bio" id="pg-bio"></div>
+      <div class="pg-links" id="pg-links"></div>
+      <div class="pg-views" id="pg-views">👁 {{ perfil.get('views') or 0 }} visualizações no perfil</div>
+    </div>
+  </div>
+</section>
+<script>
+  (() => {
+    const form = () => document.getElementById('profile-form');
+    const $ = id => document.getElementById(id);
+    const val = (id, padrao = '') => ($(id) && $(id).value) || padrao;
+    const fontes = { 'Poppins': 'Poppins-Bold', 'Orbitron': 'Orbitron-Black', 'Fredoka': 'Fredoka-Medium', 'Montserrat': 'Montserrat-Medium', 'Playfair Display': 'PlayfairDisplay-Bold', 'JetBrains Mono': 'JetBrainsMono-Bold' };
+    const carregadas = new Set();
+    let animacao = null;
+    function desenhar() {
+      const f = form();
+      if (!f) return;
+      const card = $('pg-card'), cor = val('input-color', '#3498DB');
+      card.style.setProperty('--cor', cor);
+      $('pg-bio').textContent = '"' + val('input-bio', 'Nenhuma bio definida.') + '"';
+
+      const deco = val('avatar-decoration-select', 'none'), moldura = $('pg-moldura');
+      moldura.hidden = deco === 'none';
+      if (deco !== 'none') moldura.src = '/deco/' + deco + '.png';
+
+      $('pg-badges').replaceChildren(...[...f.querySelectorAll('.badge-toggle:checked')].map(c => {
+        const img = c.closest('label').querySelector('img').cloneNode();
+        img.removeAttribute('style');
+        return img;
+      }));
+
+      const fonte = val('input-profile-font', 'Poppins'), familia = 'pg-' + fonte.replace(/ /g, '');
+      if (fontes[fonte] && !carregadas.has(fonte)) {
+        carregadas.add(fonte);
+        new FontFace(familia, `url("/fonts/${fontes[fonte]}.ttf")`).load().then(x => document.fonts.add(x)).catch(() => {});
+      }
+      card.style.fontFamily = `"${familia}", sans-serif`;
+
+      const anim = val('input-profile-animation', 'none');
+      if (anim !== animacao) {  // só troca quando muda, senão a animação recomeça a cada tecla
+        animacao = anim;
+        const tipos = { fadeIn: 'pg-fadeIn .6s ease-out', slideUp: 'pg-slideUp .6s ease-out', pulse: 'pg-pulse 2s infinite', float: 'pg-float 3s infinite' };
+        card.style.animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : (tipos[anim] || '');
+      }
+
+      const fundo = $('pg-fundo'), url = val('input-bg-url');
+      fundo.style.backgroundImage = url ? `url("${encodeURI(url)}")` : '';
+      fundo.style.filter = url ? `blur(${val('input-blur', 0)}px)` : '';
+      fundo.style.opacity = url ? val('input-opacity', 100) / 100 : 1;
+
+      const nomes = { site: 'Website', twitter: 'Twitter / X', github: 'GitHub', youtube: 'YouTube', twitch: 'Twitch', instagram: 'Instagram' };
+      $('pg-links').replaceChildren(...Object.entries(nomes).filter(([k]) => val('input-social-' + k)).map(([, n]) => {
+        const d = document.createElement('div'); d.textContent = n; return d;
+      }));
+
+      const contador = f.elements.show_view_counter;
+      $('pg-views').hidden = !!contador && !contador.checked;
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const f = form();
+      if (!f) return;
+      // os botões de desfazer e a galeria mudam valores sem digitar: redesenha depois do clique também
+      ['input', 'change', 'click'].forEach(t => f.addEventListener(t, () => setTimeout(desenhar)));
+      desenhar();
+    });
+  })();
+</script>
+{% endmacro %}

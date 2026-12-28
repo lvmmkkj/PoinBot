@@ -44,7 +44,7 @@ def _int_env(name: str, default: int = 0) -> int:
 
 VOTE_CHANNEL_ID = _int_env("VOTE_CHANNEL_ID", 0)
 
-# Maior formulário é o do cursor (1 MB) mais os textos do painel e do blog
+# Folga para os textos do painel e do blog
 MAX_CORPO = 4 * 1024 * 1024
 
 # Rate limit in-memory para webhooks (por IP + por evento).

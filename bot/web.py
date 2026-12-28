@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 from flask import flash, url_for, send_from_directory
 from markupsafe import Markup
-from PIL import Image
 import time as _time
 from shared.cache import TTLCache, guild_cache
 from shared.supabase_client import premium_ativo
@@ -112,29 +111,11 @@ web_bp = Blueprint(
     static_url_path="/static",
 )
 
-# Cursores enviados ficam em data/ (preservado entre deploys), não em static/
-_CURSOR_DIR = BASE_DIR / "data" / "uploads" / "cursors"
-_CURSOR_RE = re.compile(r"^/uploads/cursors/(\d+_cursor_\d+\.png)$")
 _FUNDOS_PADRAO_RE = re.compile(r"^(?:https://(?:(?:www\.)?poinbot\.xyz|poin\.yngs\.dev))?/static/img/backgrounds/default_[1-5]\.jpg$")
 _SOCIAL_NOMES = {
     "twitter": "Twitter / X", "github": "GitHub", "youtube": "YouTube", "twitch": "Twitch",
     "tiktok": "TikTok", "instagram": "Instagram", "site": "Website",
 }
-
-
-@web_bp.route("/uploads/cursors/<path:filename>")
-def serve_cursor(filename):
-    return send_from_directory(str(_CURSOR_DIR), filename, max_age=86400)
-
-
-def _apagar_cursor(caminho: str | None) -> None:
-    m = _CURSOR_RE.match(caminho or "")
-    if not m:
-        return
-    try:
-        (_CURSOR_DIR / m.group(1)).unlink(missing_ok=True)
-    except OSError:
-        pass
 
 
 def _validar_form_perfil(form, guild_id: str, perfil_salvo: dict) -> tuple[dict, dict]:
@@ -211,28 +192,6 @@ def _validar_form_perfil(form, guild_id: str, perfil_salvo: dict) -> tuple[dict,
                 erros[f"social_{p}"] = f"Link do {nome} inválido. Cole o endereço completo, começando com https://."
         v["social_links"] = links
         exibir["social_links"] = links_exibir
-
-        arquivo = request.files.get("cursor_file")
-        if arquivo and arquivo.filename and form.get("remove_cursor") != "true":
-            arquivo.seek(0, os.SEEK_END)
-            tamanho = arquivo.tell()
-            arquivo.seek(0)
-            ext = os.path.splitext(arquivo.filename)[1].lower()
-            if ext not in (".png", ".cur", ".ico"):
-                erros["cursor_file"] = "Formato não aceito. Envie um arquivo .png, .cur ou .ico."
-            elif tamanho > 1024 * 1024:
-                erros["cursor_file"] = f"Arquivo grande demais ({tamanho // 1024} KB). O máximo é 1 MB."
-            else:
-                try:
-                    with Image.open(arquivo) as src:
-                        if src.width * src.height > 4096 * 4096:
-                            raise ValueError("imagem grande demais")
-                        img = src.convert("RGBA")
-                    if img.width > 32 or img.height > 32:
-                        img.thumbnail((32, 32), Image.Resampling.LANCZOS)
-                    v["_cursor_img"] = img
-                except Exception:
-                    erros["cursor_file"] = "Não consegui ler essa imagem. Tente outro arquivo."
 
     v["_exibir"] = exibir
     return erros, v
