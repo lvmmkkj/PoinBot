@@ -53,6 +53,8 @@ def evolucao(sb, guild, guild_id: str, user_id: str) -> dict | None:
     try:
         res = sb.table("user_levels").select("level, exp") \
             .eq("user_id", str(user_id)).eq("guild_id", str(guild_id)).execute().data
+        acima = sb.table("user_levels").select("user_id", count="exact").eq("guild_id", str(guild_id)) \
+            .gt("exp", int(res[0].get("exp") or 0)).limit(1).execute().count if res else None
         premios = sb.table("level_rewards").select("level_required, role_id") \
             .eq("guild_id", str(guild_id)).order("level_required").execute().data or []
     except Exception as e:
@@ -67,7 +69,8 @@ def evolucao(sb, guild, guild_id: str, user_id: str) -> dict | None:
             proximo = {"nivel": int(p["level_required"]), "cargo": cargo.name}
             break
     return {"nivel": nivel, "xp": dentro, "precisa": precisa, "falta": max(0, precisa - dentro),
-            "pct": min(100, dentro * 100 // precisa) if precisa else 0, "proximo": proximo}
+            "pct": min(100, dentro * 100 // precisa) if precisa else 0, "proximo": proximo,
+            "rank": None if acima is None else acima + 1}
 
 
 def montar_album(ganhas: set[str], linhas: list[dict]) -> list[dict]:

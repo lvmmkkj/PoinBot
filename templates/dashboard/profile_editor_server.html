@@ -107,10 +107,13 @@
 
   {% import "dashboard/_perfil_extra.html" as px with context %}
   {{ px.estilos() }}
-  {{ px.servidor(mochila, evolucao) }}
+  {% set editor = [('basico','user','Básico'), ('badges','award','Badges'), ('visual','palette','Visual')] if can_edit_profile else [('basico','user','Personalizar')] %}
+  {{ px.abas([('resumo','backpack','Resumo')] + editor) }}
+  <div data-aba="resumo">{{ px.servidor(mochila, evolucao) }}</div>
 
 
   {% if not can_edit_profile %}
+    <div data-aba="basico">
     <div style="background: radial-gradient(circle at center, rgba(240, 135, 66, 0.15) 0%, var(--card) 70%); border: 1px solid var(--primary-border); border-radius: 16px; padding: 60px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 40px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">
       <div style="width: 80px; height: 80px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; border: 1px solid var(--primary-border); box-shadow: 0 0 20px var(--primary-glow); margin-bottom: 20px;"><i data-lucide="gem"></i></div>
       {% set _titulo, _texto = {
@@ -128,8 +131,9 @@
       <a href="/meus-servidores" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="arrow-left"></i> Meus servidores</a>
       {% endif %}
     </div>
+    </div>
   {% else %}
-    <form method="POST" action="/meu-perfil?guild_id={{ guild.id }}" id="profile-form" novalidate data-tem-erro="{{ 1 if erros else 0 }}">
+    <form method="POST" action="/meu-perfil?guild_id={{ guild.id }}" id="profile-form" data-aba="basico badges visual" novalidate data-tem-erro="{{ 1 if erros else 0 }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <div class="profile-layout-server">
@@ -160,18 +164,18 @@
                   </div>
                   <div class="rc-bio" id="preview-bio"></div>
                   <div class="rc-stats">
-                    <div class="rc-stat"><span class="rc-stat-label">RANK ATUAL</span><span class="rc-stat-value" id="preview-rank-now">#1</span></div>
-                    <div class="rc-stat"><span class="rc-stat-label">RANK SEMANAL</span><span class="rc-stat-value">#3</span></div>
-                    <div class="rc-stat"><span class="rc-stat-label">OFENSIVA</span><span class="rc-stat-value">7 dias</span></div>
+                    <div class="rc-stat"><span class="rc-stat-label">RANK ATUAL</span><span class="rc-stat-value" id="preview-rank-now">{{ '#' ~ evolucao.rank if evolucao and evolucao.rank else '–' }}</span></div>
+                    <div class="rc-stat"><span class="rc-stat-label">RANK SEMANAL</span><span class="rc-stat-value">–</span></div>
+                    <div class="rc-stat"><span class="rc-stat-label">OFENSIVA</span><span class="rc-stat-value">{{ stats.streak }} {{ 'dia' if stats.streak == 1 else 'dias' }}</span></div>
                   </div>
                 </div>
               </div>
               <div class="rc-panel-right">
-                <div class="rc-box"><span class="rc-box-label">NÍVEL</span><span class="rc-box-value rc-box-value-large" id="preview-level">15</span></div>
-                <div class="rc-box"><span class="rc-box-label">EXP</span><span class="rc-box-value" id="preview-exp">1,250 / 2,000</span></div>
+                <div class="rc-box"><span class="rc-box-label">NÍVEL</span><span class="rc-box-value rc-box-value-large" id="preview-level">{{ stats.level }}</span></div>
+                <div class="rc-box"><span class="rc-box-label">EXP</span><span class="rc-box-value" id="preview-exp">{{ evolucao.xp if evolucao else 0 }} / {{ evolucao.precisa if evolucao else 0 }}</span></div>
               </div>
             </div>
-            <div class="rc-progress-bar"><div class="rc-progress-fill" id="preview-bar" data-width="62.5" style="width: 62.5%;"></div></div>
+            <div class="rc-progress-bar"><div class="rc-progress-fill" id="preview-bar" data-width="{{ evolucao.pct if evolucao else 0 }}" style="width: {{ evolucao.pct if evolucao else 0 }}%;"></div></div>
           </div>
         </div>
 
@@ -179,7 +183,7 @@
         <div class="profile-col-right">
           
           <!-- Informações Básicas -->
-          <div class="control-card">
+          <div data-aba="basico" class="control-card">
             <div class="control-header"><h3><i data-lucide="user"></i> Informações Básicas</h3></div>
             <div class="control-body">
               <div>
@@ -195,7 +199,7 @@
           </div>
 
           <!-- Badges do Perfil -->
-          <div class="control-card">
+          <div data-aba="badges" class="control-card">
             <div class="control-header">
               <h3><i data-lucide="award"></i> Badges do Perfil</h3>
               <span style="font-size: 0.65rem; font-weight: bold; color: var(--honey); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); padding: 2px 8px; border-radius: 20px;">MÁX 3</span>
@@ -221,7 +225,7 @@
           </div>
 
           <!-- Customização Visual -->
-          <div class="control-card" style="border-color: var(--primary-border);">
+          <div data-aba="visual" class="control-card" style="border-color: var(--primary-border);">
             <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
               <h3><i data-lucide="sparkles"></i> Customização Visual</h3>
               <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PRO</span>
@@ -369,6 +373,7 @@
       </div>
     </form>
   {% endif %}
+  {{ px.abas_script() }}
 </div>
 {% endblock %}
 

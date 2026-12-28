@@ -1,14 +1,25 @@
 {% macro estilos() %}
 <style>
   #album button:disabled, #save-bar button[type="submit"]:disabled { opacity: .45; cursor: not-allowed !important; box-shadow: none; }
-  .px-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; max-width: 800px; width: 100%; margin: 0 auto 24px; }
+  .dx-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 auto 24px; max-width: 800px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .dx-abas button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: .92rem; cursor: pointer; white-space: nowrap; }
+  .dx-abas button:hover { color: var(--text); }
+  .dx-abas button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
+  .dx-abas svg { width: 16px; height: 16px; }
+  [data-aba][hidden] { display: none !important; }
+  [data-aba="badges"] .control-body { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  [data-aba="badges"] input[type="checkbox"] { flex-shrink: 0; }
   .px-caixa { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; min-width: 0; }
   .px-caixa h3 { margin: 0 0 12px; color: var(--primary); font-size: 1.05rem; }
-  .px-nums { display: flex; gap: 24px; margin-bottom: 12px; }
-  .px-nums b { display: block; font-size: 1.4rem; color: var(--text); }
+  .px-resumo { max-width: 800px; width: 100%; box-sizing: border-box; margin: 0 auto 24px; }
+  .px-resumo h3 { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .px-blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .px-blocos div { background: var(--bg-2); border-radius: 10px; padding: 10px 14px; }
+  .px-blocos b { display: block; font-size: 1.25rem; color: var(--text); }
+  .px-linha { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
   .px-fraco { color: var(--muted); font-size: .8rem; }
   .px-itens { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; }
-  .px-itens li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: .9rem; color: var(--text); }
+  .px-itens li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: .9rem; color: var(--text); }
   .px-barra { display: block; height: 8px; border-radius: 8px; background: var(--bg-2); overflow: hidden; margin: 6px 0; }
   .px-barra i { display: block; height: 100%; background: var(--primary); }
   .px-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -30,37 +41,36 @@
 
 {% macro servidor(mochila, evolucao) %}
 {% if mochila or evolucao %}
-<div class="px-grade">
-  {% if mochila %}
-  <section class="px-caixa">
-    <h3>🎒 Mochila</h3>
-    <div class="px-nums">
-      <div><b>{{ '{:,}'.format(mochila.saldo).replace(',', '.') }} {{ mochila.moeda }}</b><span class="px-fraco">saldo</span></div>
-      <div><b>{{ mochila.sequencia }} 🔥</b><span class="px-fraco">dias seguidos de /daily</span></div>
-    </div>
-    <ul class="px-itens">
-      {% for i in mochila.itens %}
-      <li><span>{{ i.nome }}</span><span class="px-fraco"{% if i.vence %} data-vence="{{ i.vence }}"{% endif %}>{{ 'temporário' if i.vence else 'permanente' }}</span></li>
-      {% else %}
-      <li class="px-fraco">Nenhum item. Veja a /loja no servidor.</li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-  {% if evolucao %}
-  <section class="px-caixa">
-    <h3>📈 Sua evolução</h3>
-    <div class="px-nums"><div><b>Nível {{ evolucao.nivel }}</b><span class="px-fraco">atual</span></div></div>
-    <span class="px-barra" role="progressbar" aria-valuenow="{{ evolucao.pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width: {{ evolucao.pct }}%"></i></span>
-    <p class="px-fraco">{{ evolucao.xp }} / {{ evolucao.precisa }} XP · faltam {{ evolucao.falta }} para o nível {{ evolucao.nivel + 1 }}</p>
-    {% if evolucao.proximo %}
-    <p style="color: var(--text); margin: 14px 0 0;">Próximo cargo: <b>@{{ evolucao.proximo.cargo }}</b> no nível {{ evolucao.proximo.nivel }}</p>
-    {% else %}
-    <p class="px-fraco">Nenhum cargo novo pela frente neste servidor.</p>
+<section class="px-caixa px-resumo">
+  <div class="px-blocos">
+    {% if evolucao %}
+    <div><span class="px-fraco">Nível</span><b>{{ evolucao.nivel }}</b></div>
     {% endif %}
-  </section>
+    {% if mochila %}
+    <div><span class="px-fraco">Saldo</span><b>{{ '{:,}'.format(mochila.saldo).replace(',', '.') }} {{ mochila.moeda }}</b></div>
+    <div><span class="px-fraco">/daily seguidos</span><b>🔥 {{ mochila.sequencia }} {{ 'dia' if mochila.sequencia == 1 else 'dias' }}</b></div>
+    {% endif %}
+  </div>
+  {% if evolucao %}
+  <span class="px-barra" role="progressbar" aria-label="XP até o próximo nível" aria-valuenow="{{ evolucao.pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width: {{ evolucao.pct }}%"></i></span>
+  <div class="px-linha px-fraco">
+    <span>{{ evolucao.xp }} / {{ evolucao.precisa }} XP · faltam {{ evolucao.falta }} para o nível {{ evolucao.nivel + 1 }}</span>
+    {% if evolucao.proximo %}<span>Próximo cargo: <b>@{{ evolucao.proximo.cargo }}</b> (nível {{ evolucao.proximo.nivel }})</span>{% endif %}
+  </div>
   {% endif %}
-</div>
+  {% if mochila %}
+  <h3>🎒 Mochila</h3>
+  {% if mochila.itens %}
+  <ul class="px-itens">
+    {% for i in mochila.itens %}
+    <li><span>{{ i.nome }}</span><span class="px-fraco"{% if i.vence %} data-vence="{{ i.vence }}"{% endif %}>{{ 'temporário' if i.vence else 'permanente' }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="px-fraco" style="margin:0">Vazia. Compre algo na /loja do servidor.</p>
+  {% endif %}
+  {% endif %}
+</section>
 <script>
   document.querySelectorAll('[data-vence]').forEach(e =>
     e.textContent = 'vence em ' + new Date(e.dataset.vence * 1000).toLocaleDateString('pt-BR'));
@@ -100,4 +110,33 @@
   })();
 </script>
 {% endif %}
+{% endmacro %}
+
+{% macro abas(itens) %}
+<nav class="dx-abas" role="tablist">
+  {% for id, icone, nome in itens %}
+  <button type="button" role="tab" data-aba-ir="{{ id }}"><i data-lucide="{{ icone }}"></i> {{ nome }}</button>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# data-aba pode listar várias abas separadas por espaço #}
+{% macro abas_script() %}
+<script>
+  (() => {
+    const botoes = [...document.querySelectorAll('[data-aba-ir]')];
+    if (!botoes.length) return;
+    const chave = 'aba:' + location.pathname + location.search;
+    const abrir = nome => {
+      if (!botoes.some(b => b.dataset.abaIr === nome)) nome = botoes[0].dataset.abaIr;
+      botoes.forEach(b => b.setAttribute('aria-selected', String(b.dataset.abaIr === nome)));
+      document.querySelectorAll('[data-aba]').forEach(e => { e.hidden = !e.dataset.aba.split(' ').includes(nome); });
+      sessionStorage.setItem(chave, nome);
+    };
+    botoes.forEach(b => b.addEventListener('click', () => abrir(b.dataset.abaIr)));
+    // campo com erro numa aba escondida: o editor chama isto antes de focar
+    window.abrirAbaDe = el => { const parte = el.closest('[data-aba][hidden]'); if (parte) abrir(parte.dataset.aba.split(' ')[0]); };
+    abrir(location.hash === '#album' ? 'conquistas' : sessionStorage.getItem(chave));
+  })();
+</script>
 {% endmacro %}

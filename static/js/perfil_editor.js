@@ -206,6 +206,7 @@
     });
     if (primeiro) {
       e.preventDefault();
+      if (window.abrirAbaDe) window.abrirAbaDe(primeiro);
       primeiro.focus();
       primeiro.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -220,7 +221,7 @@
     snapshot();
     if (comErro) {
       const campo = form.querySelector('[aria-invalid="true"]');
-      if (campo) { campo.focus(); campo.scrollIntoView({ block: 'center' }); }
+      if (campo) { if (window.abrirAbaDe) window.abrirAbaDe(campo); campo.focus(); campo.scrollIntoView({ block: 'center' }); }
     }
     atualizarEstado();
   });

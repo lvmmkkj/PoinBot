@@ -93,23 +93,27 @@
 
   {% import "dashboard/_perfil_extra.html" as px with context %}
   {{ px.estilos() }}
-  {{ px.album(album, (perfil.get('destaques') or '').split(',')) }}
+  {% set editor = [('basico','user','Básico'), ('badges','award','Badges'), ('moldura','frame','Moldura'), ('estilo','palette','Estilo'), ('links','link','Links'), ('visibilidade','eye','Visibilidade')] if can_edit_profile else [('basico','user','Editar perfil')] %}
+  {{ px.abas(editor + [('conquistas','trophy','Conquistas')]) }}
+  <div data-aba="conquistas">{{ px.album(album, (perfil.get('destaques') or '').split(',')) }}</div>
 
 
   {% if not can_edit_profile %}
+    <div data-aba="basico">
     <div class="paywall-box">
       <div class="paywall-icon"><i data-lucide="gem"></i></div>
       <h2>Acesso Restrito</h2>
       <p>Este recurso é exclusivo para quem comprou o <strong>Poin Premium</strong> para o servidor.</p>
       <a href="/premium" class="btn btn-primary" style="padding: 12px 30px; font-size: 1.1rem;"><i data-lucide="sparkles"></i> Ativar Premium</a>
     </div>
+    </div>
   {% else %}
-    <form method="POST" action="/meu-perfil?guild_id=global" id="profile-form" enctype="multipart/form-data" novalidate data-tem-erro="{{ 1 if erros else 0 }}">
+    <form method="POST" action="/meu-perfil?guild_id=global" id="profile-form" data-aba="basico badges moldura estilo links visibilidade" enctype="multipart/form-data" novalidate data-tem-erro="{{ 1 if erros else 0 }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <div class="profile-layout">
         
-        <div class="control-card">
+        <div data-aba="basico" class="control-card">
           <div class="control-header"><h3><i data-lucide="user"></i> Informações Básicas</h3></div>
           <div class="control-body">
             <div>
@@ -124,7 +128,7 @@
           </div>
         </div>
 
-        <div class="control-card">
+        <div data-aba="badges" class="control-card">
           <div class="control-header">
             <h3><i data-lucide="award"></i> Badges do Perfil</h3>
             <span style="font-size: 0.65rem; font-weight: bold; color: var(--honey); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); padding: 2px 8px; border-radius: 20px;">MÁX 3</span>
@@ -149,7 +153,7 @@
           </div>
         </div>
 
-        <div class="control-card" style="border-color: var(--primary-border);">
+        <div data-aba="moldura" class="control-card" style="border-color: var(--primary-border);">
           <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
             <h3><i data-lucide="frame"></i> Moldura do Avatar</h3>
             <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PREMIUM</span>
@@ -211,7 +215,7 @@
           </div>
         </div>
 
-        <div class="control-card" style="border-color: var(--primary-border);">
+        <div data-aba="estilo" class="control-card" style="border-color: var(--primary-border);">
           <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
             <h3><i data-lucide="sparkles"></i> Estilo e Efeitos</h3>
             <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">PREMIUM</span>
@@ -268,7 +272,7 @@
           </div>
         </div>
 
-        <div class="control-card" style="border-color: var(--primary-border);">
+        <div data-aba="estilo" class="control-card" style="border-color: var(--primary-border);">
           <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
             <h3><i data-lucide="palette"></i> Cores e Fundo</h3>
           </div>
@@ -310,7 +314,7 @@
           </div>
         </div>
 
-        <div class="control-card" style="border-color: var(--primary); box-shadow: 0 4px 15px rgba(240,135,66,0.1);">
+        <div data-aba="links" class="control-card" style="border-color: var(--primary); box-shadow: 0 4px 15px rgba(240,135,66,0.1);">
           <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.15), transparent);">
             <h3><i data-lucide="link"></i> Links do Perfil</h3>
             <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">GLOBAL</span>
@@ -366,7 +370,7 @@
           </div>
         </div>
 
-        <div class="control-card" style="border-color: var(--primary-border);">
+        <div data-aba="visibilidade" class="control-card" style="border-color: var(--primary-border);">
           <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
             <h3><i data-lucide="eye"></i> Visibilidade do Perfil</h3>
             <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">GLOBAL</span>
@@ -400,6 +404,7 @@
       </div>
     </form>
   {% endif %}
+  {{ px.abas_script() }}
 </div>
 {% endblock %}
 
