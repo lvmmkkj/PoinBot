@@ -400,7 +400,7 @@
       document.querySelectorAll('.badge-toggle:checked').forEach(cb => {
         if (count >= 3) return;
         const img = document.createElement('img');
-        img.src = badgeImages[cb.value] || {{ static_url('img/favicon.png')|tojson }};
+        img.src = badgeImages[cb.value] || {{ static_url('img/favicon-64.png')|tojson }};
         img.className = 'rc-badge-img';
         img.alt = cb.value;
         container.appendChild(img);

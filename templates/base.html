@@ -17,7 +17,7 @@
 {% if adsense_client %}<meta name="google-adsense-account" content="{{ adsense_client }}">{% endif %}
 
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="icon" type="image/png" href="{{ static_url('img/favicon.png') }}">
+<link rel="icon" type="image/png" href="{{ static_url('img/favicon-64.png') }}">
 <link rel="preload" href="/fonts/Baloo2-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
 <link rel="stylesheet" href="{{ static_url('css/site.css') }}">
@@ -38,7 +38,7 @@
 
 <header class="nav" id="siteNav">
   <a href="/" class="nav-logo" aria-label="Poin — início">
-    <img src="{{ static_url('img/otters/poin.png') }}" alt="" width="34" height="34" class="nav-logo-img">
+    <img src="{{ static_url('img/otters/poin.webp') }}" alt="" width="34" height="34" class="nav-logo-img">
     <span class="nav-logo-text">Poin</span>
   </a>
 
@@ -99,7 +99,7 @@
   <div class="footer-grid">
     <div>
       <div class="footer-brand">
-        <img src="{{ static_url('img/otters/poin.png') }}" alt="" width="28" height="28"> Poin
+        <img src="{{ static_url('img/otters/poin.webp') }}" alt="" width="28" height="28"> Poin
       </div>
       <p class="footer-desc">
         Níveis, economia, moderação e logs para Discord.<br>
@@ -141,7 +141,7 @@
   </div>
 </footer>
 
-<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
 <script src="{{ static_url('js/main.js') }}" defer></script>
 
 <script>

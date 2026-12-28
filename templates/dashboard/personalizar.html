@@ -21,7 +21,7 @@
   #pz-bio-ver { font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; color: #dbdee1; margin-top: 6px; }
 </style>
 
-{% set foto = avatar or static_url('img/otters/poin.png') %}
+{% set foto = avatar or static_url('img/otters/poin.webp') %}
 <form method="POST" enctype="multipart/form-data" data-savebar="off" id="pz-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if not premium %}<div class="dx-aviso"><i data-lucide="gem"></i><span><b>Personalizar o Poin é do Premium.</b></span><a href="/dashboard/{{ guild.id }}/premium">Conhecer</a></div>{% endif %}

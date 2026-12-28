@@ -82,7 +82,7 @@
     <div class="dx-side-foot">
       {% if not _premium %}
         <a class="dx-promo" href="{{ _base }}/premium">
-          <img src="{{ static_url('img/otters/premium.png') }}" alt="" width="52" height="52">
+          <img src="{{ static_url('img/otters/premium.webp') }}" alt="" width="52" height="52">
           <span><strong>Seja Premium</strong><small>XP por voz e boosters</small></span>
         </a>
       {% endif %}
@@ -94,7 +94,7 @@
 
   <div class="dx-main">
     <header class="dx-header">
-      <img src="{{ static_url('img/otters/' ~ _otter ~ '.png') }}" alt="" width="60" height="60" aria-hidden="true">
+      <img src="{{ static_url('img/otters/' ~ _otter ~ '.webp') }}" alt="" width="60" height="60" aria-hidden="true">
       <div>
         <h1>{{ title }}</h1>
         {% if _desc %}<p>{{ _desc }}</p>{% endif %}
@@ -127,7 +127,7 @@
      data-docs="/docs" data-support="{{ discord_invite }}">
   <section class="lontra-chat" id="lontraChat" role="dialog" aria-label="Ajudante lontrinha" hidden>
     <header>
-      <img src="{{ static_url('img/otters/poin.png') }}" alt="" width="40" height="40">
+      <img src="{{ static_url('img/otters/poin.webp') }}" alt="" width="40" height="40">
       <div><strong>Lontrinha ajudante</strong><small>Respostas rápidas do painel</small></div>
       <button type="button" id="lontraFechar" aria-label="Fechar ajuda">✕</button>
     </header>
@@ -140,7 +140,7 @@
   </section>
   <span class="lontra-balao" id="lontraBalao" hidden>Precisa de ajuda?</span>
   <button type="button" class="lontra-botao" id="lontraBotao" aria-label="Abrir ajuda da lontrinha" aria-expanded="false" aria-controls="lontraChat">
-    <img src="{{ static_url('img/otters/poin.png') }}" alt="" width="52" height="52">
+    <img src="{{ static_url('img/otters/poin.webp') }}" alt="" width="52" height="52">
   </button>
 </div>
 {% endblock %}

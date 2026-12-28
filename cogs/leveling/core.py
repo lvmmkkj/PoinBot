@@ -262,17 +262,19 @@ class LevelingCore(commands.Cog):
             except Exception as e:
                 logger.warning("[global_xp] erro chat user=%s: %s", user_id, e)
 
-        await asyncio.gather(_track_msg(), _track_activity(), _increment_global())
+        # ─── 3) Streak: a leitura vai junto com os registros acima ───
+        async def _ler_usuario():
+            try:
+                return await self.db.get_user_level(guild_id, user_id)
+            except Exception as e:
+                logger.exception(
+                    "get_user_level falhou (Guild: %s, User: %s): %s",
+                    guild_id, user_id, e,
+                )
 
-        # ─── 3) Streak (SELECT + UPDATE condicional) ───
-        user_data = None
-        try:
-            user_data = await self.db.get_user_level(guild_id, user_id)
-        except Exception as e:
-            logger.exception(
-                "get_user_level falhou (Guild: %s, User: %s): %s",
-                guild_id, user_id, e,
-            )
+        *_, user_data = await asyncio.gather(
+            _track_msg(), _track_activity(), _increment_global(), _ler_usuario(),
+        )
 
         if user_data:
             await self._update_streak(guild_id, user_id, user_data)

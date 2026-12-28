@@ -323,7 +323,7 @@
   previa();
 
   // prévia da mensagem, como aparece no Discord
-  const EU = { avatar: {{ avatar|tojson }} || {{ static_url('img/otters/poin.png')|tojson }}, nome: {{ (session.get('discord_user') or {}).get('username', 'você')|tojson }} };
+  const EU = { avatar: {{ avatar|tojson }} || {{ static_url('img/otters/poin.webp')|tojson }}, nome: {{ (session.get('discord_user') or {}).get('username', 'você')|tojson }} };
   const VARS = { display_name: EU.nome, username: EU.nome, name: EU.nome, server: {{ guild.name|tojson }}, membros: '{{ membros }}', level: '0', xp: '0' };
   const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const md = s => esc(s)
@@ -350,7 +350,7 @@
         + (v('e_titulo') ? `<b>${md(v('e_titulo'))}</b><br>` : '') + md(v('mensagem')) + `</div>${foto(link(v('miniatura')), 'mini')}</div>`
         + (campos ? `<div class="campos">${campos}</div>` : '') + foto(cartao || link(v('imagem')), 'grande') + rodape + '</div>';
     }
-    caixa.innerHTML = `${foto('{{ static_url('img/otters/poin.png') }}')}<div class="corpo"><b>Poin</b>\n${corpo}</div>`;
+    caixa.innerHTML = `${foto('{{ static_url('img/otters/poin.webp') }}')}<div class="corpo"><b>Poin</b>\n${corpo}</div>`;
   }
   const todas = () => ['entrada', 'saida', 'dm'].forEach(mensagem);
   form.addEventListener('input', todas);
