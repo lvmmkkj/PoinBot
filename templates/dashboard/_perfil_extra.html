@@ -143,7 +143,7 @@
 
 {# prévia ao vivo do perfil público (/u/...) no editor global #}
 {% macro previa_global(user, perfil, stats) %}
-<section class="pg" data-aba="basico badges moldura estilo links visibilidade" aria-label="Pré-visualização do perfil público">
+<section class="pg" data-aba="basico badges moldura estilo links visibilidade conquistas" aria-label="Pré-visualização do perfil público">
   <style>
     .pg { max-width: 800px; width: 100%; margin: 0 auto 24px; }
     .pg-tela { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid var(--border); background: #120b08; padding: 24px 16px; }
@@ -155,6 +155,10 @@
     .pg-nome { font-size: 1.4rem; font-weight: 800; }
     .pg-badges { display: flex; justify-content: center; gap: 8px; margin: 8px 0; } .pg-badges img { width: 26px; height: 26px; }
     .pg-xp { display: inline-block; margin: 6px 0; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--cor); color: var(--cor); font-size: .8rem; font-weight: 700; }
+    .pg-conq { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 8px; }
+    .pg-conq span { font-size: 1.1rem; background: rgba(255,255,255,.08); border-radius: 10px; padding: 3px 6px; }
+    .pg-conq span.destaque { font-size: 1.7rem; border: 1px solid var(--primary); }
+    .pg-conq small { width: 100%; font-size: .7rem; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,.5); }
     .pg-bio { margin: 10px 0; font-size: .9rem; overflow-wrap: anywhere; }
     .pg-links div { margin-top: 8px; padding: 9px 12px; text-align: left; font-size: .85rem; font-weight: 700; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
     .pg-views { margin-top: 14px; font-size: .75rem; color: rgba(255,255,255,.5); }
@@ -169,6 +173,7 @@
       <div class="pg-nome">{{ user.global_name or user.username }}</div>
       <div class="pg-badges" id="pg-badges"></div>
       <span class="pg-xp">⚡ {{ '{:,}'.format(stats.exp or 0).replace(',', '.') }} XP Global</span>
+      <div class="pg-conq" id="pg-conq"></div>
       <div class="pg-bio" id="pg-bio"></div>
       <div class="pg-links" id="pg-links"></div>
       <div class="pg-views" id="pg-views">👁 {{ perfil.get('views') or 0 }} visualizações no perfil</div>
@@ -227,7 +232,25 @@
       const contador = f.elements.show_view_counter;
       $('pg-views').hidden = !!contador && !contador.checked;
     }
+    // mesmo do perfil público: só as ganhas, com as destacadas primeiro
+    function conquistas() {
+      const ganhas = [...document.querySelectorAll('#album .px-conq.ganha')];
+      const marcada = c => c.querySelector('input').checked;
+      ganhas.sort((a, b) => marcada(b) - marcada(a));
+      const titulo = document.createElement('small');
+      titulo.textContent = ganhas.length ? `🏆 Conquistas (${ganhas.length})` : '🏆 Suas conquistas aparecem aqui';
+      $('pg-conq').replaceChildren(titulo, ...ganhas.map(c => {
+        const e = document.createElement('span');
+        e.textContent = c.querySelector('.px-emoji').textContent;
+        e.title = c.querySelector('b').textContent;
+        if (marcada(c)) e.className = 'destaque';
+        return e;
+      }));
+    }
     document.addEventListener('DOMContentLoaded', () => {
+      conquistas();
+      const album = document.getElementById('album');
+      if (album) album.addEventListener('change', conquistas);
       const f = form();
       if (!f) return;
       // os botões de desfazer e a galeria mudam valores sem digitar: redesenha depois do clique também
