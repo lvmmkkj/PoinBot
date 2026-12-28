@@ -36,7 +36,6 @@ begin
   if exists (select 1 from perfil_bloqueios b where b.user_id = new.user_id) then
     new.background_url := null;
     new.bio := '';
-    new.profile_cursor := 'default';
     new.social_links := '{}'::jsonb;
     new.custom_slug := null;
   end if;
