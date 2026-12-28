@@ -127,6 +127,7 @@
   const barra = document.getElementById('save-bar');
   const status = document.getElementById('save-status');
   const btnDesfazer = document.getElementById('btn-desfazer');
+  const btnSalvar = form.querySelector('button[type="submit"]');
   let enviando = false;
   // Página voltou com erro do servidor: mostra o que foi digitado, que ainda não está salvo
   const comErro = form.dataset.temErro === '1';
@@ -143,11 +144,14 @@
     if (barra) barra.classList.toggle('is-dirty', s);
     if (status) status.textContent = s ? '● Alterações não salvas' : '✓ Tudo salvo';
     if (btnDesfazer) btnDesfazer.disabled = !s;
+    if (btnSalvar) btnSalvar.disabled = !s;  // sem alteração não há o que enviar
     sincronizarGrade();
   }
 
   form.addEventListener('input', atualizarEstado);
   form.addEventListener('change', atualizarEstado);
+  // a galeria de fundos muda o campo oculto só com clique, sem evento de input
+  form.addEventListener('click', () => setTimeout(atualizarEstado));
   window.addEventListener('beforeunload', e => {
     if (!enviando && sujo()) { e.preventDefault(); e.returnValue = ''; }
   });

@@ -1,5 +1,6 @@
 {% macro estilos() %}
 <style>
+  #album button:disabled, #save-bar button[type="submit"]:disabled { opacity: .45; cursor: not-allowed !important; box-shadow: none; }
   .px-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; max-width: 800px; width: 100%; margin: 0 auto 24px; }
   .px-caixa { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; min-width: 0; }
   .px-caixa h3 { margin: 0 0 12px; color: var(--primary); font-size: 1.05rem; }
@@ -88,7 +89,12 @@
 <script>
   (() => {
     const caixas = [...document.querySelectorAll('#album input[name="destaques"]')];
-    const travar = () => { const cheio = caixas.filter(c => c.checked).length >= 3; caixas.forEach(c => c.disabled = cheio && !c.checked); };
+    const salvo = caixas.map(c => c.checked), botao = document.querySelector('#album button[type="submit"]');
+    const travar = () => {
+      const cheio = caixas.filter(c => c.checked).length >= 3;
+      caixas.forEach(c => c.disabled = cheio && !c.checked);
+      botao.disabled = caixas.every((c, i) => c.checked === salvo[i]);
+    };
     document.getElementById('album').addEventListener('change', travar);
     travar();
   })();

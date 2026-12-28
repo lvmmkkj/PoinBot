@@ -20,6 +20,7 @@ from flask import Flask, jsonify, request, session
 from bot.web import web_bp
 from bot.auth import auth_bp
 from cogs.leveling.core import vote_boost_cache
+from shared.voto import novo_fim
 from shared.supabase_client import _invalidate_guild, vitalicio
 from shared.webhook import enviar_webhook
 from utils import components as comp, embeds
@@ -349,6 +350,8 @@ def create_flask_app(bot) -> Flask:
     # Webhooks de Votação (Top.gg e DiscordBotList)
     # --------------------------------------------------------
 
+    trava_boost = asyncio.Lock()
+
     async def _processar_recompensa_voto(user_id: str, site: str):
         """Dá a badge, ativa o boost e notifica o usuário (canal + DM) — tudo com UI V2."""
         try:
@@ -356,29 +359,44 @@ def create_flask_app(bot) -> Flask:
                 logger.warning("[VOTE] bot.user None — pulando recompensa de %s", user_id)
                 return
 
-            # 1. DAR A BADGE "APOIADOR" (upsert — idempotente)
+            # 1. DAR A BADGE "APOIADOR" (só é anunciada na primeira vez)
+            badge_nova = False
             try:
-                await bot.db._run(
-                    lambda: bot.supabase.table("user_badges").upsert({
-                        "user_id": str(user_id),
-                        "badge_name": "Apoiador"
-                    }, on_conflict="user_id,badge_name").execute()
+                tem = await bot.db._run(
+                    lambda: bot.supabase.table("user_badges").select("badge_name")
+                    .eq("user_id", str(user_id)).eq("badge_name", "Apoiador").execute()
                 )
+                if not tem.data:
+                    await bot.db._run(
+                        lambda: bot.supabase.table("user_badges").upsert({
+                            "user_id": str(user_id),
+                            "badge_name": "Apoiador"
+                        }, on_conflict="user_id,badge_name").execute()
+                    )
+                    badge_nova = True
             except Exception as e:
                 logger.exception("[VOTE BADGE] Erro ao dar badge: %s", e)
 
-            # 2. ATIVAR O BOOST DE 1.5x POR 12 HORAS
-            expires_at = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+            # 2. SOMAR 12 HORAS AO BOOST DE 1.5x (teto de 24 horas)
+            agora = datetime.now(timezone.utc)
+            fim = novo_fim(None, agora)
             try:
-                await bot.db._run(
-                    lambda: bot.supabase.table("user_profiles").upsert({
-                        "user_id": str(user_id),
-                        "guild_id": "global",
-                        "vote_boost_until": expires_at
-                    }, on_conflict="user_id,guild_id").execute()
-                )
+                async with trava_boost:  # dois sites ao mesmo tempo não podem perder um voto
+                    atual = await bot.db._run(
+                        lambda: bot.supabase.table("user_profiles").select("vote_boost_until")
+                        .eq("user_id", str(user_id)).eq("guild_id", "global").execute()
+                    )
+                    fim = novo_fim(atual.data[0].get("vote_boost_until") if atual.data else None, agora)
+                    await bot.db._run(
+                        lambda: bot.supabase.table("user_profiles").upsert({
+                            "user_id": str(user_id),
+                            "guild_id": "global",
+                            "vote_boost_until": fim.isoformat()
+                        }, on_conflict="user_id,guild_id").execute()
+                    )
             except Exception as e:
                 logger.exception("[VOTE BOOST] Erro ao salvar boost: %s", e)
+            boost = f"**1.5x XP Global** até <t:{int(fim.timestamp())}:f>"
             vote_boost_cache.invalidate(str(user_id))
 
             logger.info("[VOTE] Recompensa de %s entregue para o usuário %s", site, user_id)
@@ -389,8 +407,8 @@ def create_flask_app(bot) -> Flask:
                 c.add_item(comp.section(
                     f"## <:poin_parceiro:1586860476606980267> Obrigado por votar!\n"  # webhook: só emoji do servidor, não do app
                     f"<@{user_id}> votou no **{site}** e recebeu:\n\n"
-                    f"<:poin_apoiador:1586860482600640636> Badge **Apoiador**\n"
-                    f"⚡ **1.5x XP Global** por 12 horas",
+                    + ("<:poin_apoiador:1586860482600640636> Badge **Apoiador**\n" if badge_nova else "")
+                    + f"⚡ {boost}",
                     accessory=comp.thumb(
                         bot.user.display_avatar.url
                         if bot.user and bot.user.display_avatar
@@ -421,8 +439,8 @@ def create_flask_app(bot) -> Flask:
                         f"## <:y_parceiro:1585486266441662474> Obrigado por votar!\n"
                         f"Você votou no Poin no **{site}**.\n\n"
                         f"<:y_presente:1585488794344493178> **Recompensas:**\n"
-                        f"• 🏅 Badge **Apoiador**\n"
-                        f"• ⚡ **1.5x XP Global** por 12 horas"
+                        + ("• 🏅 Badge **Apoiador**\n" if badge_nova else "")
+                        + f"• ⚡ {boost}"
                     ))
                     v = ui.LayoutView(timeout=None)
                     v.add_item(c)
