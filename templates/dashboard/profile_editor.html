@@ -91,6 +91,10 @@
 
   {{ pc.mensagens() }}
 
+  {% import "dashboard/_perfil_extra.html" as px with context %}
+  {{ px.estilos() }}
+  {{ px.album(album, (perfil.get('destaques') or '').split(',')) }}
+
 
   {% if not can_edit_profile %}
     <div class="paywall-box">
@@ -129,7 +133,7 @@
             {% if not available_badges %}
               <p style="color: var(--muted); font-size: 0.85rem; text-align: center;">Você ainda não possui nenhuma badge.</p>
             {% else %}
-              {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do Poin.', 'Dev': 'Desenvolvedor do Poin.', 'Apoiador': 'Vota no bot diariamente.'} %}
+              {% set badge_descs = {'Staff': 'Equipe de suporte/moderação.', 'Bug': 'Caçador de bugs oficial.', 'Beta': 'Membros antigos e Testadores.', 'Premium': 'Apoiador do Poin.', 'Dev': 'Desenvolvedor do Poin.', 'Apoiador': 'Vota no bot diariamente.', 'Campeão de Evento': 'Venceu um evento da comunidade.', 'Artista': 'Venceu concurso de arte ou tem arte no Poin.', 'Parceiro': 'Servidor ou criador parceiro.'} %}
               {% for badge in available_badges %}
                 <label class="badge-row">
                   <input type="checkbox" name="badges" value="{{ badge }}" class="badge-toggle" aria-describedby="err-badges" {% if badge in selected_badges %}checked{% endif %}>
@@ -364,7 +368,7 @@
 
         <div class="control-card" style="border-color: var(--primary-border);">
           <div class="control-header" style="background: linear-gradient(90deg, rgba(240,135,66,0.1), transparent);">
-            <h3><i data-lucide="eye"></i> Contador de Visitas</h3>
+            <h3><i data-lucide="eye"></i> Visibilidade do Perfil</h3>
             <span style="font-size: 0.65rem; font-weight: bold; color: white; background: var(--primary); padding: 2px 6px; border-radius: 4px;">GLOBAL</span>
           </div>
           <div class="control-body">

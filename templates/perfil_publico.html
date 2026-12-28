@@ -144,6 +144,7 @@
 
   .conquistas-box { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 auto 18px; width: 90%; }
   .conquista { font-size: 1.25rem; background: rgba(255,255,255,0.08); border-radius: 10px; padding: 4px 7px; cursor: default; }
+  .conquista.destaque { font-size: 1.9rem; border: 1px solid var(--primary); }
   .conquistas-titulo { font-size: 0.75rem; color: rgba(255,255,255,0.5); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; }
 
   .bio-text {
@@ -236,7 +237,7 @@
       <div class="conquistas-titulo">🏆 Conquistas ({{ conquistas|length }})</div>
       <div class="conquistas-box">
         {% for c in conquistas %}
-          <span class="conquista" title="{{ c.nome }} — {{ c.desc }}">{{ c.emoji }}</span>
+          <span class="conquista{{ ' destaque' if c.destaque }}" title="{{ c.nome }} — {{ c.desc }}">{{ c.emoji }}</span>
         {% endfor %}
       </div>
     {% endif %}

@@ -1,0 +1,97 @@
+{% macro estilos() %}
+<style>
+  .px-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; max-width: 800px; width: 100%; margin: 0 auto 24px; }
+  .px-caixa { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; min-width: 0; }
+  .px-caixa h3 { margin: 0 0 12px; color: var(--primary); font-size: 1.05rem; }
+  .px-nums { display: flex; gap: 24px; margin-bottom: 12px; }
+  .px-nums b { display: block; font-size: 1.4rem; color: var(--text); }
+  .px-fraco { color: var(--muted); font-size: .8rem; }
+  .px-itens { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; }
+  .px-itens li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: .9rem; color: var(--text); }
+  .px-barra { display: block; height: 8px; border-radius: 8px; background: var(--bg-2); overflow: hidden; margin: 6px 0; }
+  .px-barra i { display: block; height: 100%; background: var(--primary); }
+  .px-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .px-conq { border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; color: var(--text); }
+  .px-conq .px-emoji { font-size: 1.8rem; display: block; }
+  .px-conq.falta .px-emoji { filter: grayscale(1); opacity: .45; }
+  .px-conq.ganha { border-color: var(--primary); cursor: pointer; }
+  .px-conq { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .px-conq input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .px-estrela { margin-top: auto; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--primary); color: var(--primary); font-size: .8rem; font-weight: 700; transition: .2s; }
+  .px-estrela::before { content: "☆ Destacar"; }
+  .px-conq:hover .px-estrela { background: var(--primary-soft); }
+  .px-conq input:checked + .px-estrela { background: var(--primary); color: #fff; }
+  .px-conq input:checked + .px-estrela::before { content: "★ Em destaque"; }
+  .px-conq input:focus-visible + .px-estrela { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .px-conq input:disabled + .px-estrela { opacity: .35; }
+</style>
+{% endmacro %}
+
+{% macro servidor(mochila, evolucao) %}
+{% if mochila or evolucao %}
+<div class="px-grade">
+  {% if mochila %}
+  <section class="px-caixa">
+    <h3>🎒 Mochila</h3>
+    <div class="px-nums">
+      <div><b>{{ '{:,}'.format(mochila.saldo).replace(',', '.') }} {{ mochila.moeda }}</b><span class="px-fraco">saldo</span></div>
+      <div><b>{{ mochila.sequencia }} 🔥</b><span class="px-fraco">dias seguidos de /daily</span></div>
+    </div>
+    <ul class="px-itens">
+      {% for i in mochila.itens %}
+      <li><span>{{ i.nome }}</span><span class="px-fraco"{% if i.vence %} data-vence="{{ i.vence }}"{% endif %}>{{ 'temporário' if i.vence else 'permanente' }}</span></li>
+      {% else %}
+      <li class="px-fraco">Nenhum item. Veja a /loja no servidor.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if evolucao %}
+  <section class="px-caixa">
+    <h3>📈 Sua evolução</h3>
+    <div class="px-nums"><div><b>Nível {{ evolucao.nivel }}</b><span class="px-fraco">atual</span></div></div>
+    <span class="px-barra" role="progressbar" aria-valuenow="{{ evolucao.pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width: {{ evolucao.pct }}%"></i></span>
+    <p class="px-fraco">{{ evolucao.xp }} / {{ evolucao.precisa }} XP · faltam {{ evolucao.falta }} para o nível {{ evolucao.nivel + 1 }}</p>
+    {% if evolucao.proximo %}
+    <p style="color: var(--text); margin: 14px 0 0;">Próximo cargo: <b>@{{ evolucao.proximo.cargo }}</b> no nível {{ evolucao.proximo.nivel }}</p>
+    {% else %}
+    <p class="px-fraco">Nenhum cargo novo pela frente neste servidor.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+<script>
+  document.querySelectorAll('[data-vence]').forEach(e =>
+    e.textContent = 'vence em ' + new Date(e.dataset.vence * 1000).toLocaleDateString('pt-BR'));
+</script>
+{% endif %}
+{% endmacro %}
+
+{% macro album(itens, destaques) %}
+{% if itens %}
+<form method="POST" action="/meu-perfil/destaques" class="px-caixa" id="album" style="margin-bottom: 24px;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h3>🏆 Álbum de conquistas ({{ itens|selectattr('ganha')|list|length }}/{{ itens|length }})</h3>
+  <p class="px-fraco">Marque até 3 para destacar no seu perfil público.</p>
+  <div class="px-album">
+    {% for c in itens %}
+    <label class="px-conq {{ 'ganha' if c.ganha else 'falta' }}">
+      <span class="px-emoji">{{ c.emoji }}</span>
+      <b>{{ c.nome }}</b><span class="px-fraco">{{ c.desc }}</span>
+      {% if c.ganha %}<input type="checkbox" name="destaques" value="{{ c.id }}" {% if c.id in destaques %}checked{% endif %} aria-label="Destacar {{ c.nome }}"><span class="px-estrela" aria-hidden="true"></span>
+      {% else %}<span class="px-barra" style="width:100%; margin-top:auto"><i style="width: {{ c.pct }}%"></i></span><span class="px-fraco">{{ c.valor }} / {{ c.meta }}</span>{% endif %}
+    </label>
+    {% endfor %}
+  </div>
+  <button type="submit" class="btn btn-primary">Salvar destaques</button>
+</form>
+<script>
+  (() => {
+    const caixas = [...document.querySelectorAll('#album input[name="destaques"]')];
+    const travar = () => { const cheio = caixas.filter(c => c.checked).length >= 3; caixas.forEach(c => c.disabled = cheio && !c.checked); };
+    document.getElementById('album').addEventListener('change', travar);
+    travar();
+  })();
+</script>
+{% endif %}
+{% endmacro %}

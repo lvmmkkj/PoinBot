@@ -113,9 +113,46 @@
   </div>
 </div>
 <script>
+  // canal pelo nome: o select continua sendo o que vai no formulário
+  const limpo = t => t.trim().replace(/^#/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const sincronizar = [];
+  document.querySelectorAll('select.log-select:not([multiple])').forEach((s, i) => {
+    const campo = document.createElement('input'), lista = document.createElement('datalist'), nomes = new Map();
+    lista.id = 'log-canais-' + i;
+    Array.from(s.options).forEach(o => {
+      let nome = o.text, n = 2;
+      while (nomes.has(nome)) nome = o.text + ' (' + n++ + ')';  // canais com o mesmo nome
+      nomes.set(nome, o.value);
+      lista.appendChild(new Option('', nome));
+    });
+    campo.className = 'log-select';
+    campo.setAttribute('list', lista.id);
+    campo.placeholder = 'Digite o nome do canal';
+    campo.autocomplete = 'off';
+    const mostrar = () => {
+      campo.value = s.value === '-' ? '' : [...nomes].find(([, v]) => v === s.value)[0];
+      campo.setCustomValidity('');
+    };
+    campo.addEventListener('focus', () => campo.select());
+    campo.addEventListener('change', () => {
+      const t = limpo(campo.value);
+      let achados = [...nomes].filter(([nome]) => limpo(nome) === t);
+      if (!achados.length) achados = [...nomes].filter(([nome]) => limpo(nome).includes(t));
+      // vazio volta para a primeira opção (desativado); trecho ambíguo não escolhe sozinho
+      if (t && achados.length !== 1) return campo.setCustomValidity('Escolha um canal da lista.');
+      s.value = t ? achados[0][1] : s.options[0].value;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+      mostrar();
+    });
+    s.after(campo, lista);
+    s.hidden = true;
+    mostrar();
+    sincronizar.push(mostrar);
+  });
   document.getElementById('log-todos').addEventListener('change', e => {
     if (e.target.value === '-') return;
     document.querySelectorAll('select[name^="log_"]').forEach(s => s.value = e.target.value);
+    sincronizar.forEach(f => f());
   });
   // um clique marca e desmarca, sem precisar de Ctrl
   document.querySelectorAll('select[name^="ignore_"] option').forEach(o =>

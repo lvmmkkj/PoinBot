@@ -24,6 +24,7 @@ from bot.web import (
     web_bp,
 )
 
+from bot import web_perfil_extra as extra
 from shared.supabase_client import pode_personalizar
 from utils.artes import bloqueio, packs_publicados
 
@@ -243,8 +244,19 @@ def meu_perfil():
         else "dashboard/profile_editor_server.html"
     )
 
+    mochila = evolucao = None
+    album = []
+    if guild_id == "global":
+        album = extra.album(bot.supabase, user_id)
+    elif (guild_obj := bot.get_guild(int(guild_id))):
+        mochila = extra.mochila(bot.supabase, guild_id, user_id)
+        evolucao = extra.evolucao(bot.supabase, guild_obj, guild_id, user_id)
+
     return render_template(
         template,
+        mochila=mochila,
+        evolucao=evolucao,
+        album=album,
         perfil=perfil_data,
         stats=stats,
         user=user,

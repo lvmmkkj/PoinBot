@@ -131,6 +131,8 @@ def dashboard_levels(guild_id: str):
                 # o cargo de entrada agora é salvo em Boas-vindas; sem o campo, não apaga
                 if "join_role_id" in request.form:
                     payload["join_role_id"] = join_role_id
+                if request.form.get("stack_roles") in ("acumular", "substituir"):
+                    payload["stack_roles"] = request.form["stack_roles"]
                 # Página aberta antes desta versão não tem estes campos: não apaga o que está salvo
                 if not testar and "prestige_level" in request.form:
                     payload.update(_campos_engajamento(guild_id, request.form, atuais))

@@ -80,7 +80,8 @@ _DECO_NAMES = {
 
 # arte de cada badge no card (assets/emojis)
 _BADGE_ARTES = {"Staff": "badge_mod", "Bug": "badge_bug", "Beta": "badge_beta", "Premium": "badge_premium",
-                "Dev": "badge_dev", "Apoiador": "badge_apoiador"}
+                "Dev": "badge_dev", "Apoiador": "badge_apoiador",
+                "Campeão de Evento": "badge_evento", "Artista": "badge_artista", "Parceiro": "badge_parceiro"}
 
 _BADGE_EMOJIS = {
     "Staff": "<:staff:1566274391774601277>",
@@ -89,6 +90,9 @@ _BADGE_EMOJIS = {
     "Premium": "<:premium:1566274385025704088>",
     "Dev": "<:badge_dev:1585486283403436053>",
     "Apoiador": "<:y_apoiador:1585486245927059456>",
+    "Campeão de Evento": "🏆",
+    "Artista": "🎨",
+    "Parceiro": "🤝",
 }
 
 
@@ -107,7 +111,10 @@ class BadgeInfoView(discord.ui.View):
                 "<:beta_user:1566274386892427284> **Beta**: Membros antigos e testadores.\n"
                 "<:premium:1566274385025704088> **Premium**: Apoiadores do bot.\n"
                 "<:y_yngs_dev:1585486283403436053> **Dev**: Apenas o desenvolvedor.\n"
-                "<:y_apoiador:1585486245927059456> **Apoiador**: Quem vota diariamente.",
+                "<:y_apoiador:1585486245927059456> **Apoiador**: Quem vota diariamente.\n"
+                "🏆 **Campeão de Evento**: Venceu um evento da comunidade.\n"
+                "🎨 **Artista**: Venceu concurso de arte ou tem arte no Poin.\n"
+                "🤝 **Parceiro**: Servidores e criadores parceiros.",
                 color=embeds.PRIMARY,
             ),
             ephemeral=True,
@@ -129,6 +136,8 @@ class BadgeSelectView(discord.ui.View):
             "Premium": discord.SelectOption(label="Premium", value="Premium", emoji="<:premium:1566274385025704088>"),
             "Dev": discord.SelectOption(label="Dev", value="Dev", emoji="👨‍💻"),
             "Apoiador": discord.SelectOption(label="Apoiador", value="Apoiador", emoji="<:y_parceiro:1585486266441662474>"),
+            **{n: discord.SelectOption(label=n, value=n, emoji=_BADGE_EMOJIS[n])
+               for n in ("Campeão de Evento", "Artista", "Parceiro")},
         }
         opcoes = [all_badges[b] for b in allowed if b in all_badges]
         if not opcoes:

@@ -24,7 +24,7 @@
       <details style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
         <summary style="cursor:pointer; font-weight:600;">{{ nome }}</summary>
         {% if acao not in sem_dm %}
-          <label style="display:block; margin:12px 0;"><input type="checkbox" name="{{ acao }}_dm_on" value="1" {% if a.get('dm_on') != false %}checked{% endif %}> Avisar o membro por DM</label>
+          <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin:12px 0;"><span class="toggle-switch"><input type="checkbox" name="{{ acao }}_dm_on" value="1" {% if a.get('dm_on') != false %}checked{% endif %}><span class="slider"></span></span> Avisar o membro por DM</label>
           <label style="display:block;">Título da DM<input name="{{ acao }}_dm_titulo" maxlength="200" value="{{ a.get('dm_titulo', '') }}" style="{{ campo }}"></label>
           <label style="display:block;">Texto da DM<textarea name="{{ acao }}_dm_texto" rows="3" maxlength="2000" style="{{ campo }}" placeholder="Você recebeu {{ nome|lower }} em {servidor}. Motivo: {motivo}">{{ a.get('dm_texto', '') }}</textarea></label>
         {% endif %}
@@ -40,7 +40,7 @@
     <input type="hidden" name="secao" value="armadilha">
     <h3 style="margin-top:0; color: var(--primary);">🪤 Canal armadilha</h3>
     <p style="font-size:.85rem; color:var(--muted);">Quem escrever no canal é punido na hora. Dono e equipe ficam de fora. O cargo do Poin precisa ficar acima dos membros.</p>
-    <label style="display:block; margin-bottom:12px;"><input type="checkbox" name="on" value="1" {% if arm.get('on') %}checked{% endif %}> <strong>Armadilha ligada</strong></label>
+    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin-bottom:12px;"><span class="toggle-switch"><input type="checkbox" name="on" value="1" {% if arm.get('on') %}checked{% endif %}><span class="slider"></span></span> <strong>Armadilha ligada</strong></label>
     <label style="display:block;">Canal
       <select name="canal" style="{{ campo }}">
         <option value="">Escolha um canal</option>
@@ -55,7 +55,7 @@
     <label style="display:block;">Título do aviso<input name="arm_titulo" maxlength="200" value="{{ arm.get('titulo', '') }}" placeholder="🪤 Canal armadilha" style="{{ campo }}"></label>
     <label style="display:block;">Aviso no canal<textarea name="arm_aviso" rows="4" maxlength="2000" placeholder="{{ aviso_padrao }}" style="{{ campo }}">{{ arm.get('aviso', '') }}</textarea></label>
     <label style="display:block;">DM para quem cair (vazio = sem DM)<textarea name="arm_dm" rows="3" maxlength="2000" style="{{ campo }}">{{ arm.get('dm_texto', '') }}</textarea></label>
-    <label style="display:block; margin-bottom:12px;"><input type="checkbox" name="publicar" value="1"> Publicar o aviso no canal ao salvar</label>
+    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin-bottom:12px;"><span class="toggle-switch"><input type="checkbox" name="publicar" value="1"><span class="slider"></span></span> Publicar o aviso no canal ao salvar</label>
     <button type="submit" class="btn btn-primary">Salvar armadilha</button>
   </form>
 </div>

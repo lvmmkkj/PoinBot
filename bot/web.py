@@ -365,7 +365,8 @@ def static_url(filename):
 
 # Badge do perfil -> arte (a mesma usada nos emojis do bot e no card)
 BADGE_ARTES = {"Staff": "badge_mod", "Bug": "badge_bug", "Beta": "badge_beta", "Premium": "badge_premium",
-               "Dev": "badge_dev", "Apoiador": "badge_apoiador"}
+               "Dev": "badge_dev", "Apoiador": "badge_apoiador",
+               "Campeão de Evento": "badge_evento", "Artista": "badge_artista", "Parceiro": "badge_parceiro"}
 
 
 @web_bp.app_template_global()
@@ -1253,7 +1254,10 @@ def perfil_publico(param):
         from shared.conquistas import CONQUISTAS
         res_c = bot.supabase.table("user_achievements").select("ach_id").eq("user_id", user_id).execute()
         ids = {r["ach_id"] for r in (res_c.data or [])}
-        conquistas = [{"emoji": c[1], "nome": c[2], "desc": c[3]} for c in CONQUISTAS if c[0] in ids]
+        destaques = (perfil.get("destaques") or "").split(",")
+        conquistas = [{"emoji": c[1], "nome": c[2], "desc": c[3], "destaque": c[0] in destaques}
+                      for c in CONQUISTAS if c[0] in ids]
+        conquistas.sort(key=lambda c: not c["destaque"])
     except Exception as e:
         logger.warning("[perfil_publico] conquistas: %s", e)
 

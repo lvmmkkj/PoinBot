@@ -20,7 +20,8 @@ from utils import embeds
 
 logger = logging.getLogger(__name__)
 
-BADGES_VALIDAS = {"Staff", "Bug", "Beta", "Premium", "Dev", "Apoiador"}
+BADGES_VALIDAS = {"Staff", "Bug", "Beta", "Premium", "Dev", "Apoiador",
+                 "Campeão de Evento", "Artista", "Parceiro"}
 
 _BADGE_CHOICES = [
     app_commands.Choice(name="🛡️ Staff", value="Staff"),
@@ -29,6 +30,9 @@ _BADGE_CHOICES = [
     app_commands.Choice(name="💎 Premium", value="Premium"),
     app_commands.Choice(name="👨‍💻 Dev", value="Dev"),
     app_commands.Choice(name="⭐ Apoiador", value="Apoiador"),
+    app_commands.Choice(name="🏆 Campeão de Evento", value="Campeão de Evento"),
+    app_commands.Choice(name="🎨 Artista", value="Artista"),
+    app_commands.Choice(name="🤝 Parceiro", value="Parceiro"),
 ]
 
 
@@ -373,7 +377,7 @@ class OwnerSlash(commands.Cog):
     )
     @app_commands.describe(
         membro="Membro",
-        badge="Nome da badge (Staff, Bug, Beta, Premium, Dev, Apoiador)",
+        badge="Nome da badge (Staff, Bug, Apoiador, Evento, Artista...)",
     )
     @app_commands.choices(badge=_BADGE_CHOICES)
     @owner_only()
@@ -395,6 +399,7 @@ class OwnerSlash(commands.Cog):
             "Premium": getattr(self.bot, "badge_premium", ""),
             "Dev": getattr(self.bot, "badge_dev", ""),
             "Apoiador": getattr(self.bot, "badge_apoiador", ""),
+            "Campeão de Evento": "🏆", "Artista": "🎨", "Parceiro": "🤝",
         }
         emoji = emojis.get(nome, "")
 
