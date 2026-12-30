@@ -545,14 +545,18 @@ def ads_txt():
     return linha, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
+# Páginas que incluem templates/_anuncio.html (o resto do site mantém a CSP fechada).
+_COM_ANUNCIO = re.compile(r"/(dashboard/.*|blog(/.*)?|docs(/.*)?|comandos|faq|calculadora|ranking)?")
+
+
 @web_bp.after_app_request
 def _security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Permissions-Policy", "interest-cohort=()")
-    # O AdSense carrega de vários domínios que mudam; só o painel com anúncio libera https:.
-    ads = " https:" if all(_adsense()) and request.path.startswith("/dashboard/") else ""
+    # O AdSense carrega de vários domínios que mudam; só as páginas com anúncio liberam https:.
+    ads = " https:" if all(_adsense()) and _COM_ANUNCIO.fullmatch(request.path) else ""
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
