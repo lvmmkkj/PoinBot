@@ -518,7 +518,7 @@ def _adsense() -> tuple[str, str]:
     """(client, slot) do AdSense. Vazios = site sem anúncio."""
     # Os dois IDs são públicos (vão no HTML); o padrão dispensa mexer no .env da hospedagem.
     client = os.getenv("ADSENSE_CLIENT", "ca-pub-9060485262987336").strip()
-    slot = os.getenv("ADSENSE_SLOT", "3599144205").strip()
+    slot = (os.getenv("ADSENSE_SLOT") or "3599144205").strip()
     if not re.fullmatch(r"ca-pub-\d{10,20}", client):
         return "", ""
     return client, slot if slot.isdigit() else ""
