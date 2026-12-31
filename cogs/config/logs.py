@@ -242,6 +242,9 @@ def embed_auditoria(entry: discord.AuditLogEntry, autor=None) -> "tuple[discord.
 
 
 
+CANAL_ENTRADAS_ID = 1588338331165532211  # canal da equipe que recebe "Novo Servidor Adicionado"
+
+
 class BoundedMessageCache:
     def __init__(self, max_per_channel: int = 300):
         self.max_per_channel = max_per_channel
@@ -312,14 +315,10 @@ class LoggingCog(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild):
         channel = None
-        log_id_raw = (os.getenv("GLOBAL_LOG_CHANNEL_ID") or "").strip()
-        if log_id_raw.isdigit():
-            try:
-                channel = self.bot.get_channel(int(log_id_raw)) or await self.bot.fetch_channel(int(log_id_raw))
-            except discord.HTTPException as e:
-                logger.warning("[entrada] canal GLOBAL_LOG_CHANNEL_ID inacessível: %s", e)
-        else:
-            logger.warning("[entrada] GLOBAL_LOG_CHANNEL_ID não definido no .env")
+        try:
+            channel = self.bot.get_channel(CANAL_ENTRADAS_ID) or await self.bot.fetch_channel(CANAL_ENTRADAS_ID)
+        except discord.HTTPException as e:
+            logger.warning("[entrada] canal de entradas inacessível: %s", e)
 
         owner_str = guild.owner.mention if guild.owner else f"<@{guild.owner_id}>"
         emb = discord.Embed(
