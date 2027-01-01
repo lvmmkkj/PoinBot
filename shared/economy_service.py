@@ -1,6 +1,8 @@
 # shared/economy_service.py
 from __future__ import annotations
 
+from shared.mensagens import _trocar
+
 import logging
 import random
 
@@ -70,12 +72,12 @@ def valor_trabalho(cfg: dict) -> int:
     return random.randint(minimo, maximo)
 
 
-def frase_trabalho(cfg: dict, valor_txt: str) -> str:
+def frase_trabalho(cfg: dict, valor_txt: str, extras: dict | None = None) -> str:
     frases = [f for f in (cfg.get("work_messages") or []) if isinstance(f, str) and f.strip()]
     frase = random.choice(frases or FRASES_TRABALHO)
     if "{valor}" not in frase:
         frase = f"{frase} (+{valor_txt})"
-    return frase.replace("{valor}", valor_txt)
+    return _trocar(frase, (extras or {}) | {"valor": valor_txt})
 
 
 class EconomyService:

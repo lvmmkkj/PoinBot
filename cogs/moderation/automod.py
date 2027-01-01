@@ -327,7 +327,7 @@ class AutoMod(commands.Cog):
             try:
                 aviso = await msgs.texto(
                     self.bot.db, guild.id, "automod",
-                    usuario=member.mention, motivo=reason, servidor=guild.name,
+                    **msgs.comuns(member, guild), motivo=reason,
                 ) or (
                     f"<:warning:1566274393787731978> {member.mention}, sua mensagem "
                     f"{'foi removida' if 'delete' in actions else 'quebrou uma regra do servidor'}. "

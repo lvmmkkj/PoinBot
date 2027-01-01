@@ -114,7 +114,7 @@
 
 <form method="POST" id="bv-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <p class="bv-vars">Você pode usar: <code>{mention}</code> <code>{display_name}</code> <code>{username}</code> <code>{server}</code> <code>{membros}</code></p>
+  <p class="bv-vars">Você pode usar: {% for v, desc in variaveis_comuns.items() %}<code title="{{ desc }}">{{ '{' ~ v ~ '}' }}</code> {% endfor %}</p>
 
   <div data-aba="entrada">
     <div class="bv-card">
@@ -324,7 +324,7 @@
 
   // prévia da mensagem, como aparece no Discord
   const EU = { avatar: {{ avatar|tojson }} || {{ static_url('img/otters/poin.webp')|tojson }}, nome: {{ (session.get('discord_user') or {}).get('username', 'você')|tojson }} };
-  const VARS = { display_name: EU.nome, username: EU.nome, name: EU.nome, server: {{ guild.name|tojson }}, membros: '{{ membros }}', level: '0', xp: '0' };
+  const VARS = { display_name: EU.nome, username: EU.nome, name: EU.nome, server: {{ guild.name|tojson }}, membros: '{{ membros }}', level: '0', xp: '0', id: '123456789012345678', servidor_id: '987654321098765432', criado_em: '10/03/2021', entrou_em: '05/06/2024', data: new Date().toLocaleDateString('pt-BR') };
   const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const md = s => esc(s)
     .replace(/\{(mention|user)\}/g, '<span class="mencao">@' + esc(EU.nome) + '</span>')

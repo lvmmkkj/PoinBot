@@ -190,8 +190,7 @@ class ModeracaoCog(commands.Cog):
         if cfg.get("dm_on") is False:
             return None
         texto = f"**Servidor:** {guild.name}\n**Motivo:** {_fmt_reason(motivo)}{extra}"
-        valores |= {"usuario": membro.mention, "usuario_nome": str(membro),
-                    "servidor": guild.name, "motivo": _fmt_reason(motivo)}
+        valores |= msgs.comuns(membro, guild) | {"usuario_nome": str(membro), "motivo": _fmt_reason(motivo)}
         if cfg.get("dm_texto"):
             texto = msgs.preencher(cfg["dm_texto"], valores, 4000)
         if cfg.get("dm_titulo"):
@@ -215,9 +214,9 @@ class ModeracaoCog(commands.Cog):
         textos = msgs.da_acao(cfg, acao)
         view = padrao
         if textos.get("texto"):
-            valores = {
-                "usuario": alvo.mention, "usuario_nome": str(alvo), "moderador": interaction.user.mention,
-                "motivo": _fmt_reason(motivo), "servidor": interaction.guild.name,
+            valores = msgs.comuns(alvo, interaction.guild) | {
+                "usuario_nome": str(alvo), "moderador": interaction.user.mention,
+                "motivo": _fmt_reason(motivo),
                 "duracao": duracao, "caso": f"#{caso}" if caso else None,
             }
             titulo = msgs.preencher(textos.get("titulo") or msgs.ACOES[acao], valores, 200)

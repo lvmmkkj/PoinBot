@@ -7,6 +7,7 @@ import discord
 from discord import ui
 from discord.ext import commands
 
+from shared.mensagens import _trocar as preencher_comuns, comuns
 from shared.constants import xp_acumulado
 from shared.protecoes import permissoes_graves
 from utils import components as comp
@@ -26,7 +27,6 @@ DEFAULT_FOOTER = "Poin • Sistema de Níveis"
 
 _VALID_MODES = {"atual", "canal", "dm", "off", "desativado"}
 _VALID_TYPES = {"modern", "embed", "text"}
-_VARIAVEL_RE = re.compile(r"\{(mention|user|name|username|display_name|level|xp|server|membros|avatar)\}")
 
 # Limites do Discord (o texto puro e o Moderno têm folga para o trecho fixo e as variáveis)
 _MAX_TEXTO = 1900
@@ -54,20 +54,11 @@ def _format_template(
     """Substitui variáveis no template de anúncio."""
     if not template:
         return ""
-    valores = {
-        "mention": member.mention,
-        "user": member.mention,
-        "name": member.name,
-        "username": member.name,
-        "display_name": member.display_name,
-        "level": str(novo_nivel),
-        "xp": f"{xp_acumulado(novo_nivel):,}".replace(",", "."),
-        "server": guild.name,
-        "membros": str(guild.member_count or 0),
-        "avatar": member.display_avatar.url,
+    nivel = str(novo_nivel)
+    valores = comuns(member, guild) | {
+        "level": nivel, "nivel": nivel, "xp": f"{xp_acumulado(novo_nivel):,}".replace(",", "."),
     }
-    # Uma passada só: um membro chamado "{server}" não vira outra variável.
-    return _VARIAVEL_RE.sub(lambda m: valores[m.group(1)], str(template))
+    return preencher_comuns(str(template), valores)
 
 
 def _url_final(raw: str | None, member: discord.Member) -> str | None:

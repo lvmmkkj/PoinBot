@@ -108,7 +108,7 @@ class Represa(commands.Cog):
         )
         proprio = await msgs.texto(
             self.bot.db, gid, "represa_cheia" if r["done"] else "represa_vazia",
-            total=_n(r["total"]), meta=_n(r["goal"]), andar=r["level"], servidor=guild.name,
+            **msgs.comuns(guild=guild), total=_n(r["total"]), meta=_n(r["goal"]), andar=r["level"],
             **({"pessoas": _n(r["paid"]), "moedas": _n(r["prize"])} if r["done"] else {}),
         )
         if proprio:

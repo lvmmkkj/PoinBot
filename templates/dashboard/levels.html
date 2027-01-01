@@ -330,6 +330,9 @@
                 <span class="var-code" onclick="insertVar('{xp}')" title="XP total do nível alcançado">{xp}</span>
                 <span class="var-code" onclick="insertVar('{membros}')" title="Total de membros do servidor">{membros}</span>
                 <span class="var-code" onclick="insertVar('{server}')" title="Nome do servidor">{server}</span>
+                {% for v, desc in variaveis_comuns.items() if v not in ('mention', 'username', 'display_name', 'membros', 'server') %}
+                <span class="var-code" onclick="insertVar('{{ '{' ~ v ~ '}' }}')" title="{{ desc }}">{{ '{' ~ v ~ '}' }}</span>
+                {% endfor %}
               </div>
               <div style="font-size: 0.75rem; color: var(--muted); margin-top: 8px;">Nos campos de URL você pode usar <code>{avatar}</code> para o avatar de quem subiu de nível.</div>
             </div>
@@ -519,7 +522,7 @@
 
   const AVATAR_EXEMPLO = 'https://cdn.discordapp.com/embed/avatars/0.png';
   const VARS = { mention: '@Usuário', user: '@Usuário', name: 'usuario', username: 'usuario', display_name: 'Usuário',
-                 level: '10', xp: '16.000', server: 'Meu Servidor', membros: '250', avatar: AVATAR_EXEMPLO };
+                 level: '10', xp: '16.000', server: 'Meu Servidor', membros: '250', avatar: AVATAR_EXEMPLO, id: '123456789012345678', servidor_id: '987654321098765432', criado_em: '10/03/2021', entrou_em: '05/06/2024', data: new Date().toLocaleDateString('pt-BR') };
 
   function formatPlain(msg) {
     return clean(msg).replace(/{(\w+)}/g, (tudo, v) => VARS[v] ?? tudo);

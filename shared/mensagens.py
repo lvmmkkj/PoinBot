@@ -9,6 +9,9 @@ Formato no banco (guild_settings):
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta, timezone
+
+_BRASILIA = timezone(timedelta(hours=-3))  # sem horário de verão; o Windows não traz tzdata
 
 ACOES = {
     "WARN": "Advertência",
@@ -33,11 +36,46 @@ AVISO_PADRAO = (
 )
 
 
+# valem em qualquer mensagem editável: variável -> o que vira
+COMUNS = {
+    "mention": "marca a pessoa", "display_name": "apelido", "username": "nome de usuário", "id": "ID da pessoa",
+    "avatar": "link do avatar", "criado_em": "criação da conta", "entrou_em": "entrada no servidor",
+    "server": "nome do servidor", "servidor_id": "ID do servidor", "membros": "total de membros", "data": "data de hoje",
+}
+
+
+def _dia(quando) -> str:
+    return quando.strftime("%d/%m/%Y") if isinstance(quando, datetime) else "—"
+
+
+def comuns(membro=None, guild=None) -> dict[str, str]:
+    """Valores das variáveis comuns, com os apelidos em português. Sem membro, só as do servidor."""
+    v = {"data": _dia(datetime.now(_BRASILIA))}
+    # getattr: User (fora do servidor) e objetos parciais não têm todos os campos
+    if guild is not None:
+        v["server"] = v["servidor"] = getattr(guild, "name", "—")
+        v["servidor_id"] = str(getattr(guild, "id", "—"))
+        v["membros"] = str(getattr(guild, "member_count", 0) or 0)
+    if membro is not None:
+        v["mention"] = v["user"] = v["usuario"] = getattr(membro, "mention", "—")
+        v["username"] = v["name"] = v["usuario_nome"] = getattr(membro, "name", "—")
+        v["display_name"] = v["nome"] = getattr(membro, "display_name", v["username"])
+        v["id"] = v["usuario_id"] = str(getattr(membro, "id", "—"))
+        v["avatar"] = getattr(getattr(membro, "display_avatar", None), "url", "")
+        v["criado_em"] = _dia(getattr(membro, "created_at", None))
+        v["entrou_em"] = _dia(getattr(membro, "joined_at", None))
+    return v
+
+
+def _trocar(modelo: str, valores: dict) -> str:
+    # uma passada só: um valor com "{premio}" dentro não vira outra variável
+    return re.sub(r"\{(\w+)\}", lambda m: str(valores[m[1]]) if m[1] in valores else m[0], modelo)
+
+
 def preencher(modelo: str, valores: dict, limite: int = 2000) -> str:
     """Troca só as variáveis conhecidas; chaves soltas no texto ficam como estão."""
-    for nome in VARIAVEIS:
-        modelo = modelo.replace("{" + nome + "}", str(valores.get(nome) or "—"))
-    return modelo[:limite]
+    faltando = {nome: "—" for nome in VARIAVEIS}
+    return _trocar(modelo, faltando | {k: v for k, v in valores.items() if v})[:limite]
 
 
 def da_acao(cfg: dict | None, acao: str) -> dict:
@@ -71,8 +109,7 @@ async def texto(db, guild_id, chave: str, **valores) -> str | None:
     modelo = ((await carregar(db, guild_id)).get("textos") or {}).get(chave)
     if not modelo:
         return None
-    # uma passada só: um valor com "{premio}" dentro não vira outra variável
-    return re.sub(r"\{(\w+)\}", lambda m: str(valores[m[1]]) if m[1] in valores else m[0], modelo)[:2000]
+    return _trocar(modelo, valores)[:2000]
 
 
 async def carregar(db, guild_id, chave: str = "mensagens") -> dict:

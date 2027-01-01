@@ -134,8 +134,8 @@ class Missoes(commands.Cog):
         if canal is not None:
             emoji, texto, _ = TODAS[missao]
             proprio = await msgs.texto(
-                self.bot.db, gid, "missao", usuario=membro.mention, missao=texto,
-                moedas=f"{moedas:,}", xp=xp, servidor=membro.guild.name,
+                self.bot.db, gid, "missao", **msgs.comuns(membro, membro.guild), missao=texto,
+                moedas=f"{moedas:,}", xp=xp,
             )
             try:
                 await canal.send(

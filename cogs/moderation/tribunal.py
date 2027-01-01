@@ -401,8 +401,8 @@ class TribunalCog(commands.Cog):
                 corpo = f"**Servidor:** {guild.name}\n**Decisão da staff:** {_desc_acao(caso)}\n**Motivo:** {caso['reason_label']}"
                 titulo = "Decisão do tribunal"
                 valores = {
-                    "usuario": membro.mention, "usuario_nome": str(membro), "moderador": "Tribunal da staff",
-                    "motivo": caso["reason_label"], "servidor": guild.name, "caso": caso.get("id"),
+                    **msgs.comuns(membro, guild), "usuario_nome": str(membro), "moderador": "Tribunal da staff",
+                    "motivo": caso["reason_label"], "caso": caso.get("id"),
                     "duracao": _fmt_duracao(caso.get("duration_min") or 0) if acao == "timeout" else None,
                 }
                 if dm.get("dm_texto"):

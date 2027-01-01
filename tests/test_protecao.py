@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cogs.moderation.protecao import Protecao  # noqa: E402
-from shared.mensagens import texto  # noqa: E402
+from shared.mensagens import comuns, preencher, texto  # noqa: E402
 
 
 class AntiNuke(unittest.IsolatedAsyncioTestCase):
@@ -51,6 +51,13 @@ class TextosEditaveis(unittest.IsolatedAsyncioTestCase):
         db.get_guild_settings = AsyncMock(return_value={"mensagens": {"textos": {"sorteio": "{ganhadores}: {premio} {x}"}}})
         self.assertEqual(await texto(db, 1, "sorteio", ganhadores="{premio}", premio="Nitro"), "{premio}: Nitro {x}")
         self.assertIsNone(await texto(db, 1, "loja"))
+
+
+class VariaveisComuns(unittest.TestCase):
+    def test_id_em_toda_mensagem(self):
+        m = MagicMock(id=42, mention="<@42>", created_at=None, joined_at=None)
+        v = comuns(m, MagicMock(id=7, member_count=3))
+        self.assertEqual(preencher("{usuario} {id} {servidor_id} {caso}", v), "<@42> 42 7 —")
 
 
 if __name__ == "__main__":

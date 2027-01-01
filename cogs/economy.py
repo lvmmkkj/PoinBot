@@ -7,6 +7,7 @@ import discord
 from discord import app_commands, ui
 from discord.ext import commands, tasks
 
+from shared.mensagens import comuns
 from shared.economy_service import (
     EconomyService, frase_trabalho, multiplicador, taxa_pagamento,
 )
@@ -198,7 +199,7 @@ class EconomyCog(commands.Cog):
             self.bot.dispatch("poin_work", interaction.user, interaction.channel)
             valor = int(res.get("amount", 0))
             mult = float(res.get("mult") or 1)
-            frase = frase_trabalho(cfg, f"**{valor:,}** {sym}")
+            frase = frase_trabalho(cfg, f"**{valor:,}** {sym}", comuns(interaction.user, interaction.guild))
             texto = frase
             if mult > 1:
                 texto += f"\n> ⚡ Multiplicador do seu cargo: **{_fmt_mult(mult)}**"

@@ -201,8 +201,8 @@ class ShopCog(commands.Cog):
         new_balance = int(res.get("new_balance", 0))
         preco = int(res.get("price") or 0)
         frase = await msgs.texto(
-            self.bot.db, inter.guild.id, "loja", usuario=inter.user.mention,
-            item=item.get("name") or "Item", preco=f"{preco:,} {sym}", servidor=inter.guild.name,
+            self.bot.db, inter.guild.id, "loja", **msgs.comuns(inter.user, inter.guild),
+            item=item.get("name") or "Item", preco=f"{preco:,} {sym}",
         ) or f"Você comprou **{item.get('name') or 'Item'}** por **{preco:,}** {sym}."
         c = comp.container(accent=embeds.SUCCESS)
         c.add_item(comp.text("## <:positive:1566274397466009691> Compra Realizada!"))

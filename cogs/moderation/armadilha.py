@@ -62,7 +62,7 @@ class ArmadilhaCog(commands.Cog):
 
         if cfg.get("dm_texto"):  # antes de banir: depois não há servidor em comum
             texto = msgs.preencher(cfg["dm_texto"], {
-                "usuario": membro.mention, "usuario_nome": str(membro), "servidor": guild.name, "motivo": motivo,
+                **msgs.comuns(membro, guild), "usuario_nome": str(membro), "motivo": motivo,
             }, 4000)
             try:
                 await membro.send(embed=embeds.warn(texto, title=cfg.get("titulo") or "🪤 Canal armadilha"))

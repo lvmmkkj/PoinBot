@@ -18,6 +18,7 @@ from typing import Any
 from flask import flash, url_for, send_from_directory
 
 from shared import badges
+from shared.mensagens import COMUNS
 from markupsafe import Markup
 import time as _time
 from shared.cache import TTLCache, guild_cache
@@ -605,6 +606,7 @@ def _inject_globals():
         "site_name": "Poin",
         "csrf_token": session.get("csrf_token", ""),
         "bot_avatar_url": bot_avatar,
+        "variaveis_comuns": COMUNS,
         "is_site_owner": _is_owner(),
         "adsense_client": _adsense()[0],
         "adsense_slot": _adsense()[1],

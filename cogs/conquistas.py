@@ -98,8 +98,8 @@ class Conquistas(commands.Cog):
             return
         linhas = "\n".join(f"{c[1]} **{c[2]}** — {c[3]}" for c in novas)
         linhas = await msgs.texto(
-            self.bot.db, membro.guild.id, "conquista", usuario=membro.mention,
-            conquista=", ".join(f"**{c[2]}**" for c in novas), servidor=membro.guild.name,
+            self.bot.db, membro.guild.id, "conquista", **msgs.comuns(membro, membro.guild),
+            conquista=", ".join(f"**{c[2]}**" for c in novas),
         ) or linhas
         try:
             await canal.send(

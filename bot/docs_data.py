@@ -303,7 +303,7 @@ A forma mais moderna e visual de configurar o bot! Acesse o site para gerenciar 
 O painel interativo no Discord. Ele abre um menu com botões onde você pode alterar as configurações básicas de XP, cooldowns, cargos de nível, multiplicadores e sistema de voz.
 
 ### /setup
-Cria automaticamente cargos padrão, canais de logs e configurações base para o seu servidor. Ideal para quem está começando.
+Mostra tudo o que vai criar antes de aplicar, e você liga ou desliga cada item: cargos de nível, cargo PoinMod, canais de level up e logs, XP e recompensas. Boas-vindas, AutoMod, canal armadilha e Tribunal vêm desligados. O que já está configurado nesses quatro não é alterado.
 
 ### /config logs
 Configure os canais de auditoria do servidor. Você pode separar os logs por categoria:
@@ -313,7 +313,7 @@ Configure os canais de auditoria do servidor. Você pode separar os logs por cat
 `minimo:` `maximo:` `cooldown:` — XP por mensagem e o tempo de espera entre elas. Mude só o que quiser; sem nada, mostra os valores atuais.
 
 ### /config anuncio
-Abre o painel do aviso de level up: canal, estilo (Moderno, Embed ou Texto), cor, imagem, avatar, título, mensagem, autor, rodapé e campos. Variáveis: `{mention}`, `{username}`, `{display_name}`, `{level}`, `{xp}`, `{server}`, `{membros}`, `{avatar}`. O botão **Testar Anúncio** mostra como fica.
+Abre o painel do aviso de level up: canal, estilo (Moderno, Embed ou Texto), cor, imagem, avatar, título, mensagem, autor, rodapé e campos. Variáveis: `{mention}`, `{username}`, `{display_name}`, `{level}`, `{xp}`, `{server}`, `{membros}`, `{avatar}`, `{id}`, `{servidor_id}`, `{criado_em}`, `{entrou_em}` e `{data}`. O botão **Testar Anúncio** mostra como fica.
 
 ### /config autorole
 Define o cargo automático que todos ganham ao entrar.
@@ -433,7 +433,7 @@ O texto digitado em `/f`, `/sorte` (Bola 8 e Escolher) respeita as palavras proi
 ### Boas-vindas
 No painel, abra **Boas-vindas**: ligue a mensagem de entrada, saída ou privada, escolha o canal e monte o texto ou o embed. A prévia mostra o resultado antes de salvar. Na aba **Cargo automático**, escolha o cargo de quem chega.
 
-Variáveis: `{mention}`, `{display_name}`, `{username}`, `{server}` e `{membros}`.
+Variáveis (valem em todas as mensagens editáveis): `{mention}`, `{display_name}`, `{username}`, `{id}`, `{avatar}`, `{criado_em}`, `{entrou_em}`, `{server}`, `{servidor_id}`, `{membros}` e `{data}`.
 
 ### /rep
 Dá um ponto de reputação a um membro, uma vez a cada 24 horas. Sem escolher ninguém, mostra o ranking do servidor. A reputação também aparece no `/perfil`.

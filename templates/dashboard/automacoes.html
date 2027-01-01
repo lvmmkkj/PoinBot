@@ -39,7 +39,7 @@
   Escolha <b>quando</b> algo acontece, <b>se</b> quais condições valem e o <b>então</b> que o Poin faz sozinho.
   <details>
     <summary>Variáveis e limites</summary>
-    <p>Nas mensagens valem <code>{mention}</code> <code>{display_name}</code> <code>{server}</code> <code>{membros}</code> e <code>{level}</code> (ao subir de nível).</p>
+    <p>Nas mensagens valem {% for v, desc in variaveis_comuns.items() %}<code>{{ '{' ~ v ~ '}' }}</code> {{ desc }} · {% endfor %}<code>{level}</code> nível (ao subir de nível).</p>
     <p>Cada pessoa dispara a mesma automação no máximo uma vez a cada 10 s (60 s quando ela dá XP ou moedas). Limites: 5000 XP e 5000 moedas por membro ao dia, 30 execuções e 10 DMs por minuto no servidor. Uma automação não dispara outra.</p>
   </details>
 </div>
@@ -70,7 +70,7 @@
     const t = item.tipo;
     const sel = (l, v) => `<select class="au-in" data-k="valor">${opcoes(de(l), item.valor, v)}</select>`;
     const msg = `<textarea class="au-in" data-k="texto" maxlength="1500" rows="2" placeholder="Mensagem. Use {mention} para marcar a pessoa">${esc(item.texto)}</textarea>
-      <small class="au-vars">{mention} marca a pessoa · {display_name} nome · {server} servidor · {membros} total${quando === 'nivel' ? ' · {level} nível' : ''}</small>`;
+      <small class="au-vars">{mention} marca a pessoa · {display_name} nome · {server} servidor · {membros} total · {id} ID da pessoa${quando === 'nivel' ? ' · {level} nível' : ''}</small>`;
     if (t === 'canal') return sel(CANAIS, 'Escolha o canal');
     if (['tem_cargo', 'sem_cargo', 'dar_cargo', 'tirar_cargo'].includes(t)) return sel(CARGOS, 'Escolha o cargo');
     if (t === 'enviar') return `<div>${sel(CANAIS, 'Escolha o canal')}${msg}</div>`;

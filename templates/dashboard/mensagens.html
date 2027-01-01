@@ -52,6 +52,8 @@
         <h3>Mensagens de punição</h3>
         <p>Toque para editar. Campo vazio usa o texto padrão.</p>
         {{ chips(variaveis) }}
+        <p style="margin:12px 0 0;">Também valem em qualquer mensagem:</p>
+        {{ chips(variaveis_comuns) }}
         {% for acao, nome in acoes.items() %}
           {% set a = (cfg.get('acoes') or {}).get(acao) or {} %}
           <details class="ms-item">
@@ -76,6 +78,8 @@
       <div class="ms-card">
         <h3>Avisos do bot</h3>
         <p>Campo vazio usa o texto padrão. A DM do Tribunal usa o texto da aba Punições.</p>
+        {{ chips(variaveis_comuns) }}
+        <p>Nos avisos sem uma pessoa só (sorteio e represa) valem só as do servidor e a data.</p>
         {% for chave, (nome, exemplo, vars) in textos.items() %}
           {% set atual = (cfg.get('textos') or {}).get(chave, '') %}
           <details class="ms-item">

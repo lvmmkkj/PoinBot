@@ -10,6 +10,8 @@ from discord import app_commands, ui
 from discord.app_commands import locale_str
 from discord.ext import commands
 
+from cogs.config.boas_vindas import PADRAO
+from cogs.moderation.armadilha import publicar_aviso
 from utils import embeds
 from utils.checks import is_admin_or_poinmod
 
@@ -52,6 +54,21 @@ POINMOD_PERMS = discord.Permissions(
 )
 
 
+# opção -> (nome, o que cria e como). Aparece inteiro no painel antes de aplicar.
+COMPONENTES = {
+    "create_roles": ("Cargos de Nível", "Cria os cargos Nível 5, 10, 20, 30 e 50."),
+    "create_poinmod": ("Cargo PoinMod", "Cria o cargo PoinMod: apagar mensagens, castigar, expulsar, ver o registro de auditoria e mudar apelidos."),
+    "create_channels": ("Canais Padrão", "Cria #level-up (todos leem, só a equipe escreve) e #poin-logs (só a equipe vê)."),
+    "apply_settings": ("Configs de XP", "15 a 25 XP por mensagem a cada 60 s, aviso no #level-up e logs no #poin-logs. Substitui a configuração atual de XP."),
+    "apply_rewards": ("Recompensas", "Liga cada cargo de nível ao nível dele."),
+    "boas_vindas": ("Boas-vindas", "Cria #boas-vindas (todos leem, ninguém escreve) e liga a mensagem de entrada."),
+    "automod": ("AutoMod", "Liga links de golpe, convites e spam: apaga a mensagem e dá advertência. Avisos no #poin-logs."),
+    "armadilha": ("Armadilha", "Cria #nao-escreva-aqui com o aviso. ⚠️ Quem escrever lá é **expulso** e tem as mensagens apagadas (equipe fica de fora)."),
+    "tribunal": ("Tribunal", "Cria o fórum #tribunal (só a equipe) e liga. ⚠️ Punições diretas passam a ser só de administradores. Exige servidor Comunidade."),
+}
+EXTRAS = ("boas_vindas", "automod", "armadilha", "tribunal")  # começam desligados
+
+
 class SetupOptions:
     def __init__(self) -> None:
         self.create_roles: bool = True
@@ -59,6 +76,8 @@ class SetupOptions:
         self.create_channels: bool = True
         self.apply_settings: bool = True
         self.apply_rewards: bool = True
+        for extra in EXTRAS:
+            setattr(self, extra, False)
         self.management_role_id: Optional[int] = None
 
 
@@ -126,8 +145,9 @@ class ToggleButton(ui.Button):
     def _get_target_row(self) -> int:
         rows_map = {
             "create_roles": 0, "create_poinmod": 0,
-            "create_channels": 1, "apply_settings": 1,
-            "apply_rewards": 2,
+            "create_channels": 0, "apply_settings": 1,
+            "apply_rewards": 1,
+            "boas_vindas": 2, "automod": 2, "armadilha": 2, "tribunal": 2,
         }
         return rows_map.get(self.attr_name, 0)
 
@@ -151,16 +171,8 @@ class SetupView(ui.View):
         self.opts = SetupOptions()
         self.applying = False
 
-        self.btn_roles = ToggleButton("1. Cargos de Nível", "create_roles", self.opts.create_roles)
-        self.btn_poinmod = ToggleButton("2. Cargo PoinMod", "create_poinmod", self.opts.create_poinmod)
-        self.btn_channels = ToggleButton("3. Canais Padrão", "create_channels", self.opts.create_channels)
-        self.btn_settings = ToggleButton("4. Configs de XP", "apply_settings", self.opts.apply_settings)
-        self.btn_rewards = ToggleButton("5. Recompensas", "apply_rewards", self.opts.apply_rewards)
-
-        for btn in (
-            self.btn_roles, self.btn_poinmod, self.btn_channels,
-            self.btn_settings, self.btn_rewards,
-        ):
+        for n, (attr, (nome, _)) in enumerate(COMPONENTES.items(), 1):
+            btn = ToggleButton(f"{n}. {nome}", attr, getattr(self.opts, attr))
             btn.callback = self._make_toggle_callback(btn)
             self.add_item(btn)
 
@@ -216,8 +228,13 @@ class SetupView(ui.View):
         embed = discord.Embed(
             title="<:y_suporte:1585486277640200262> Assistente de Setup Automático",
             description=(
-                "Personalize abaixo quais componentes deseja criar e aplicar no servidor.\n"
-                "Ao finalizar, clique em **Aplicar Setup**."
+                "Ligue ou desligue cada item nos botões. **Nada é criado antes de clicar em Aplicar Setup.**\n"
+                "Cargos e canais com o mesmo nome são reaproveitados, e boas-vindas, AutoMod, armadilha e Tribunal "
+                "já configurados não são alterados.\n\n"
+                + "\n".join(
+                    f"{'✅' if getattr(self.opts, attr) else '⬛'} **{n}. {nome}**\n-# {texto}"
+                    for n, (attr, (nome, texto)) in enumerate(COMPONENTES.items(), 1)
+                )
             ),
             color=embeds.PRIMARY,
         )
@@ -228,17 +245,6 @@ class SetupView(ui.View):
         )
 
         embed.add_field(
-            name="📋 Opções Selecionadas",
-            value=(
-                f"• **Cargos de Nível:** {'`Sim`' if self.opts.create_roles else '`Não`'}\n"
-                f"• **Cargo PoinMod:** {'`Sim`' if self.opts.create_poinmod else '`Não`'}\n"
-                f"• **Canais (`level-up` & `poin-logs`):** {'`Sim`' if self.opts.create_channels else '`Não`'}\n"
-                f"• **Configurações Base de XP:** {'`Sim`' if self.opts.apply_settings else '`Não`'}\n"
-                f"• **Recompensas de Nível:** {'`Sim`' if self.opts.apply_rewards else '`Não`'}\n"
-            ),
-            inline=False,
-        )
-        embed.add_field(
             name="<:y_mod:1585486258589802517> Cargo de Moderação / Gestão",
             value=f"Cargo vinculado para permissões de log/canais: {mgmt_str}",
             inline=False,
@@ -247,9 +253,10 @@ class SetupView(ui.View):
         return embed
 
     async def _on_confirm(self, interaction: discord.Interaction):
-        if self.opts.create_channels and not self.opts.management_role_id:
+        precisa_equipe = any(getattr(self.opts, a) for a in ("create_channels", "automod", "armadilha", "tribunal"))
+        if precisa_equipe and not self.opts.management_role_id:
             return await interaction.response.send_message(
-                "<:negative:1566274395603738634> Selecione um **Cargo de Moderação / Gestão** antes de criar os canais.",
+                "<:negative:1566274395603738634> Selecione um **Cargo de Moderação / Gestão** antes de criar canais ou ligar a moderação.",
                 ephemeral=True,
             )
 
@@ -337,6 +344,8 @@ class SetupView(ui.View):
                 inline=False,
             )
 
+        if r.get("extras"):
+            embed.add_field(name="Extras", value="\n".join(r["extras"])[:1024], inline=False)
         embed.set_footer(text="Poin · Tudo pronto!")
         return embed
 
@@ -349,8 +358,8 @@ class SetupCog(commands.Cog):
     @app_commands.command(
         name="setup",
         description=locale_str(
-            "[Admin] Aplica a configuração padrão do servidor.",
-            en="[Admin] Applies the default server configuration.",
+            "[Admin] Cria cargos, canais e liga os sistemas que você escolher (mostra tudo antes).",
+            en="[Admin] Creates roles, channels and systems you pick (previews first).",
         ),
     )
     @app_commands.guild_only()  # ─── FIX ───
@@ -399,7 +408,7 @@ class SetupCog(commands.Cog):
             "poinmod_created": False, "poinmod_existing": False,
             "channels_created": 0, "channels_existing": 0,
             "rewards": 0, "settings_applied": False,
-            "levelup_mention": None, "logs_mention": None,
+            "levelup_mention": None, "logs_mention": None, "extras": [],
         }
         roles_map: Dict[str, discord.Role] = {}
         mgmt_role = (
@@ -515,7 +524,88 @@ class SetupCog(commands.Cog):
                     await self.db.upsert_level_reward(gid, lvl, str(role.id))
                     result["rewards"] += 1
 
+        await self._aplicar_extras(guild, opts, [r for r in (mgmt_role, poinmod_role) if r], result)
         return result
+
+    async def _aplicar_extras(self, guild: discord.Guild, opts: SetupOptions, equipe: list, result: dict) -> None:
+        """Boas-vindas, AutoMod, armadilha e Tribunal. Nunca mexe no que já está configurado."""
+        if not any(getattr(opts, a) for a in EXTRAS):
+            return
+        gid = str(guild.id)
+        atual = await self.db.get_guild_settings(gid, use_cache=False)
+        if opts.create_poinmod or opts.create_channels:
+            equipe = equipe or [r for r in guild.roles if r.name == "PoinMod"]
+        publico = lambda escreve: {
+            guild.default_role: discord.PermissionOverwrite(view_channel=True, send_messages=escreve),
+            guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, embed_links=True, manage_messages=True),
+        }
+        so_equipe = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_threads=True),
+            **{r: discord.PermissionOverwrite(view_channel=True, send_messages=True) for r in equipe},
+        }
+
+        async def um(attr: str, ja: bool, fazer) -> None:
+            if not getattr(opts, attr):
+                return
+            nome = COMPONENTES[attr][0]
+            if ja:
+                result["extras"].append(f"➖ {nome}: já estava configurado")
+                return
+            try:
+                result["extras"].append(f"✅ {nome}: {await fazer()}")
+            except Exception as e:  # um extra que falha não derruba os outros
+                logger.warning("[Setup] %s guild=%s: %s", attr, gid, e)
+                result["extras"].append(f"❌ {nome}: não consegui criar. Confira minhas permissões"
+                                        + (" e se o servidor é Comunidade." if attr == "tribunal" else "."))
+
+        async def canal(nome: str, topico: str, ow: dict) -> discord.TextChannel:
+            ch, _ = await _channel_or_create(guild, nome, topico, ow)
+            if ch is None:
+                raise RuntimeError("canal não criado")
+            return ch
+
+        async def boas_vindas() -> str:
+            ch = await canal("boas-vindas", "Quem chega no servidor", publico(False))
+            entrada = {"on": True, "canal": str(ch.id), "estilo": "texto", "mensagem": PADRAO["entrada"],
+                       "fora": "", "campos": []}
+            cfg = {**(atual.get("boas_vindas") or {}), "entrada": entrada}
+            await self.db.upsert_guild_settings(gid, {"boas_vindas": cfg})
+            return ch.mention
+
+        async def automod() -> str:
+            logs = discord.utils.get(guild.text_channels, name="poin-logs")
+            filtro = {"enabled": True, "actions": ["delete", "warn"], "ignore_roles": [], "ignore_channels": []}
+            await self.db.upsert_guild_settings(gid, {"automod_config": {
+                **(atual.get("automod_config") or {}), "enabled": True,
+                "log_channel_id": str(logs.id) if logs else None,
+                "modules": {"phishing": dict(filtro), "invite": {**filtro, "whitelist": ""},
+                            "spam": {**filtro, "threshold": 5, "timeframe": 3}},
+            }})
+            return "filtros de golpe, convites e spam ligados"
+
+        async def armadilha() -> str:
+            if not guild.me.guild_permissions.ban_members:
+                raise RuntimeError("sem banir membros")
+            ch = await canal("nao-escreva-aqui", "Canal armadilha: não escreva", publico(True))
+            cfg = {"on": True, "canal": str(ch.id), "acao": "softban"}
+            await publicar_aviso(ch, cfg)
+            await self.db.upsert_guild_settings(gid, {"armadilha": cfg})
+            return ch.mention
+
+        async def tribunal() -> str:
+            forum = discord.utils.get(guild.forums, name="tribunal") or await guild.create_forum(
+                "tribunal", overwrites=so_equipe, reason="Setup Automático Poin")
+            await self.db.upsert_guild_settings(gid, {"tribunal_config": {
+                **(atual.get("tribunal_config") or {}), "enabled": True, "forum_channel_id": str(forum.id),
+                "staff_role_ids": [str(r.id) for r in equipe],
+            }})
+            return forum.mention
+
+        await um("boas_vindas", bool(((atual.get("boas_vindas") or {}).get("entrada") or {}).get("on")), boas_vindas)
+        await um("automod", bool((atual.get("automod_config") or {}).get("enabled")), automod)
+        await um("armadilha", bool((atual.get("armadilha") or {}).get("on")), armadilha)
+        await um("tribunal", bool((atual.get("tribunal_config") or {}).get("enabled")), tribunal)
 
     async def cog_app_command_error(
         self, interaction: discord.Interaction, error: app_commands.AppCommandError,

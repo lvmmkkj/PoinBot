@@ -667,7 +667,7 @@ class Sorteios(commands.Cog):
         )
         if ganhadores:
             texto = await msgs.texto(
-                self.bot.db, canal.guild.id, "sorteio", servidor=canal.guild.name,
+                self.bot.db, canal.guild.id, "sorteio", **msgs.comuns(guild=canal.guild),
                 ganhadores=" ".join(f"<@{g}>" for g in ganhadores), premio=s["prize"],
             ) or texto
         resposta = discord.MessageReference(

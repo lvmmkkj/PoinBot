@@ -1,0 +1,12 @@
+titulo: 🚀 /setup completo e novas variáveis
+---
+Olá a todos!
+
+### 🛠️ O /setup mostra tudo antes
+- Cada item explica o que vai criar e como, e nada é criado antes de você aplicar.
+- Agora dá para ligar também boas-vindas, AutoMod, canal armadilha e Tribunal.
+
+### ✏️ Variáveis em todas as mensagens
+- Novas: {id}, {avatar}, {criado_em}, {entrou_em}, {servidor_id} e {data}.
+
+Até a próxima! 🦦🤎
