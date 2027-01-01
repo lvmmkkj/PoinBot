@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import bleach
 import markdown
@@ -16,6 +16,7 @@ from flask import abort, jsonify, redirect, render_template, request, session
 from bot.web import _check_csrf, _get_bot, _is_owner, _run_async, _safe_url, web_bp, parse_emojis
 
 logger = logging.getLogger(__name__)
+_BRASILIA = timezone(timedelta(hours=-3))  # o banco guarda em UTC
 
 
 def _can_post():
@@ -221,7 +222,7 @@ def blog():
     for p in posts:
         try:
             dt = datetime.fromisoformat(p["created_at"].replace("Z", "+00:00"))
-            p["data_fmt"] = dt.strftime("%d/%m/%Y")
+            p["data_fmt"] = dt.astimezone(_BRASILIA).strftime("%d/%m/%Y")
         except Exception:
             p["data_fmt"] = "Data Indefinida"
 
@@ -255,7 +256,7 @@ def api_blog_latest():
 
         try:
             dt = datetime.fromisoformat(post["created_at"].replace("Z", "+00:00"))
-            post["data_fmt"] = dt.strftime("%d/%m/%Y")
+            post["data_fmt"] = dt.astimezone(_BRASILIA).strftime("%d/%m/%Y")
         except Exception:
             post["data_fmt"] = "Data Indefinida"
 
@@ -294,7 +295,7 @@ def ver_post(slug):
 
     try:
         dt = datetime.fromisoformat(post["created_at"].replace("Z", "+00:00"))
-        post["data_fmt"] = dt.strftime("%d/%m/%Y")
+        post["data_fmt"] = dt.astimezone(_BRASILIA).strftime("%d/%m/%Y")
     except Exception:
         post["data_fmt"] = "Data Indefinida"
 
