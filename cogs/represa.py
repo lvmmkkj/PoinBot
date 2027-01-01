@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from shared import mensagens as msgs
 from shared.supabase_client import buscar_tudo
 from utils import embeds
 
@@ -105,6 +106,13 @@ class Represa(commands.Cog):
             f"\n\nMeta desta semana: **{_n(meta(r['level']))}** de XP.",
             title="🌊 A represa não encheu",
         )
+        proprio = await msgs.texto(
+            self.bot.db, gid, "represa_cheia" if r["done"] else "represa_vazia",
+            total=_n(r["total"]), meta=_n(r["goal"]), andar=r["level"], servidor=guild.name,
+            **({"pessoas": _n(r["paid"]), "moedas": _n(r["prize"])} if r["done"] else {}),
+        )
+        if proprio:
+            emb.description = proprio
         try:
             await canal.send(embed=emb)
         except discord.HTTPException as e:

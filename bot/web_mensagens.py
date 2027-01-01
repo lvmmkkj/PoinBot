@@ -35,6 +35,7 @@ def _ler_mensagens(form) -> dict:
         "resposta": modo if modo in msgs.MODOS else "publica",
         "segundos": _num(form.get("segundos"), 10, 3, 300, "Segundos"),
         "acoes": acoes,
+        "textos": {k: v for k in msgs.TEXTOS if (v := _texto(form, f"tx_{k}", 1500))},
     }
 
 
@@ -90,7 +91,7 @@ def dashboard_mensagens(guild_id: str):
     return render_template(
         "dashboard/mensagens.html", canais=canais, cfg=settings.get("mensagens") or {},
         arm=settings.get("armadilha") or {}, acoes=msgs.ACOES, sem_dm=msgs.SEM_DM, modos=msgs.MODOS,
-        acoes_armadilha=msgs.ACOES_ARMADILHA, variaveis=msgs.VARIAVEIS, aviso_padrao=msgs.AVISO_PADRAO, **ctx,
+        textos=msgs.TEXTOS, acoes_armadilha=msgs.ACOES_ARMADILHA, variaveis=msgs.VARIAVEIS, aviso_padrao=msgs.AVISO_PADRAO, **ctx,
     )
 
 

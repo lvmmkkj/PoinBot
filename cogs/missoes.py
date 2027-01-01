@@ -8,6 +8,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from shared import mensagens as msgs
 from shared.economy_service import EconomyService, multiplicador
 from utils import embeds
 
@@ -132,11 +133,15 @@ class Missoes(commands.Cog):
         xp = XP_POR_MISSAO * (PESO_SEMANAL if missao in SEMANAIS else 1)
         if canal is not None:
             emoji, texto, _ = TODAS[missao]
+            proprio = await msgs.texto(
+                self.bot.db, gid, "missao", usuario=membro.mention, missao=texto,
+                moedas=f"{moedas:,}", xp=xp, servidor=membro.guild.name,
+            )
             try:
                 await canal.send(
                     content=membro.mention,
                     embed=embeds.success(
-                        f"{emoji} {texto}\n**+{moedas:,}** {cfg.get('currency_symbol', '<:y_moeda:1585488807715803316>')} · **+{xp} XP**",
+                        proprio or f"{emoji} {texto}\n**+{moedas:,}** {cfg.get('currency_symbol', '<:y_moeda:1585488807715803316>')} · **+{xp} XP**",
                         title="🎯 Missão semanal concluída!" if missao in SEMANAIS else "🎯 Missão concluída!",
                     ),
                     allowed_mentions=discord.AllowedMentions(users=[membro]),

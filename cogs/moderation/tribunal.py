@@ -210,6 +210,13 @@ class TribunalCog(commands.Cog):
         provas: discord.Attachment | None = None,
         detalhes: app_commands.Range[str, 1, 900] | None = None,
     ):
+        await self.abrir_caso(interaction, membro, motivo, provas, detalhes)
+
+    async def abrir_caso(
+        self, interaction: discord.Interaction, membro: discord.Member, motivo: str,
+        provas: discord.Attachment | None = None, detalhes: str | None = None,
+    ) -> tuple[int, discord.Thread] | None:
+        """Usado pelo /denunciar e pelo relatório de denúncia por reação. None = não abriu."""
         assert interaction.guild is not None and isinstance(interaction.user, discord.Member)
         cfg = await self._cfg(interaction.guild.id)
 
@@ -282,6 +289,7 @@ class TribunalCog(commands.Cog):
             embed=embeds.success(f"Caso **#{caso['id']}** aberto em {criado.thread.mention}.", title="Caso aberto"),
             ephemeral=True,
         )
+        return caso["id"], criado.thread
 
     # ═══════════════════════════════════════════════════════
     # Votação (botões persistentes)
@@ -388,13 +396,21 @@ class TribunalCog(commands.Cog):
 
         try:
             acao_msg = {"ban": "BAN", "kick": "KICK", "warn": "WARN"}.get(acao, "TIMEOUT")
-            avisar = msgs.da_acao(await msgs.carregar(self.bot.db, guild.id), acao_msg).get("dm_on") is not False
-            if membro and avisar:
+            dm = msgs.da_acao(await msgs.carregar(self.bot.db, guild.id), acao_msg)
+            if membro and dm.get("dm_on") is not False:
+                corpo = f"**Servidor:** {guild.name}\n**Decisão da staff:** {_desc_acao(caso)}\n**Motivo:** {caso['reason_label']}"
+                titulo = "Decisão do tribunal"
+                valores = {
+                    "usuario": membro.mention, "usuario_nome": str(membro), "moderador": "Tribunal da staff",
+                    "motivo": caso["reason_label"], "servidor": guild.name, "caso": caso.get("id"),
+                    "duracao": _fmt_duracao(caso.get("duration_min") or 0) if acao == "timeout" else None,
+                }
+                if dm.get("dm_texto"):
+                    corpo = msgs.preencher(dm["dm_texto"], valores, 4000)
+                if dm.get("dm_titulo"):
+                    titulo = msgs.preencher(dm["dm_titulo"], valores, 256)
                 try:
-                    await membro.send(embed=embeds.warn(
-                        f"**Servidor:** {guild.name}\n**Decisão da staff:** {_desc_acao(caso)}\n**Motivo:** {caso['reason_label']}",
-                        title="Decisão do tribunal",
-                    ))
+                    await membro.send(embed=embeds.warn(corpo, title=titulo))
                 except discord.HTTPException:
                     pass
 

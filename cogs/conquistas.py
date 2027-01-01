@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from shared import mensagens as msgs
 from shared.conquistas import CONQUISTAS, POR_ID, atingidas, valor_campo
 from shared.supabase_client import buscar_tudo
 from utils import embeds
@@ -96,6 +97,10 @@ class Conquistas(commands.Cog):
         if not novas or canal is None:
             return
         linhas = "\n".join(f"{c[1]} **{c[2]}** — {c[3]}" for c in novas)
+        linhas = await msgs.texto(
+            self.bot.db, membro.guild.id, "conquista", usuario=membro.mention,
+            conquista=", ".join(f"**{c[2]}**" for c in novas), servidor=membro.guild.name,
+        ) or linhas
         try:
             await canal.send(
                 content=membro.mention,

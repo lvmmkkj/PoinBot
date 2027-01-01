@@ -8,6 +8,8 @@ Formato no banco (guild_settings):
 """
 from __future__ import annotations
 
+import re
+
 ACOES = {
     "WARN": "Advertência",
     "TIMEOUT": "Castigo",
@@ -51,6 +53,26 @@ def resposta(cfg: dict | None) -> tuple[str, int]:
     except (TypeError, ValueError):
         segundos = 10
     return modo, max(3, min(300, segundos))
+
+# outras mensagens editáveis (guild_settings.mensagens["textos"]): chave -> (nome, exemplo, variáveis)
+TEXTOS = {
+    "sorteio": ("Ganhador do sorteio", "Parabéns {ganhadores}! Prêmio: **{premio}**.", ("ganhadores", "premio", "servidor")),
+    "automod": ("Aviso do AutoMod no canal", "{usuario}, sua mensagem quebrou uma regra. Motivo: {motivo}", ("usuario", "motivo", "servidor")),
+    "conquista": ("Conquista desbloqueada", "{usuario} desbloqueou {conquista}!", ("usuario", "conquista", "servidor")),
+    "missao": ("Missão concluída", "{usuario} concluiu: {missao} (+{moedas} moedas, +{xp} XP)", ("usuario", "missao", "moedas", "xp", "servidor")),
+    "loja": ("Compra na loja", "{usuario} comprou **{item}** por {preco}.", ("usuario", "item", "preco", "servidor")),
+    "represa_cheia": ("Represa subiu de andar", "Juntaram {total} de {meta} XP: andar {andar}! {pessoas} pessoas ganharam {moedas} moedas.", ("total", "meta", "andar", "pessoas", "moedas", "servidor")),
+    "represa_vazia": ("Represa não encheu", "Juntaram {total} de {meta} XP. A represa voltou ao andar {andar}.", ("total", "meta", "andar", "servidor")),
+}
+
+
+async def texto(db, guild_id, chave: str, **valores) -> str | None:
+    """Texto que o servidor escreveu para essa mensagem, já preenchido. None = usar o padrão."""
+    modelo = ((await carregar(db, guild_id)).get("textos") or {}).get(chave)
+    if not modelo:
+        return None
+    # uma passada só: um valor com "{premio}" dentro não vira outra variável
+    return re.sub(r"\{(\w+)\}", lambda m: str(valores[m[1]]) if m[1] in valores else m[0], modelo)[:2000]
 
 
 async def carregar(db, guild_id, chave: str = "mensagens") -> dict:

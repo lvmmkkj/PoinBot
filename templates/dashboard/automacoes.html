@@ -29,6 +29,7 @@
   .au-rm:hover { color: #f87171; background: var(--bg-2); }
   .au-add { background: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 8px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: .85rem; }
   .au-add:hover { border-color: var(--primary); color: var(--primary); }
+  .au-vars { display: block; margin-top: 6px; color: var(--muted); font-size: .78rem; line-height: 1.5; }
   #au-nova { width: 100%; padding: 14px; border-radius: 16px; }
   .au-rodape { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; color: var(--muted); font-size: .85rem; }
 </style>
@@ -65,10 +66,11 @@
     + pares.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(atual) ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const de = l => l.map(x => [x.id, x.nome]);
 
-  function valor(item, parte) {
+  function valor(item, parte, quando) {
     const t = item.tipo;
     const sel = (l, v) => `<select class="au-in" data-k="valor">${opcoes(de(l), item.valor, v)}</select>`;
-    const msg = `<textarea class="au-in" data-k="texto" maxlength="1500" rows="2" placeholder="Mensagem">${esc(item.texto)}</textarea>`;
+    const msg = `<textarea class="au-in" data-k="texto" maxlength="1500" rows="2" placeholder="Mensagem. Use {mention} para marcar a pessoa">${esc(item.texto)}</textarea>
+      <small class="au-vars">{mention} marca a pessoa · {display_name} nome · {server} servidor · {membros} total${quando === 'nivel' ? ' · {level} nível' : ''}</small>`;
     if (t === 'canal') return sel(CANAIS, 'Escolha o canal');
     if (['tem_cargo', 'sem_cargo', 'dar_cargo', 'tirar_cargo'].includes(t)) return sel(CARGOS, 'Escolha o cargo');
     if (t === 'enviar') return `<div>${sel(CANAIS, 'Escolha o canal')}${msg}</div>`;
@@ -77,8 +79,12 @@
     return `<input class="au-in" data-k="valor" ${numero ? 'type="number" min="1"' : 'maxlength="100"'} value="${esc(item.valor)}" placeholder="${t === 'emoji' || t === 'reagir' ? 'Emoji' : ''}">`;
   }
 
-  const linha = (item, parte, tipos) => `<div class="au-linha" data-parte="${parte}">
-    <select class="au-in" data-k="tipo">${opcoes(Object.entries(tipos), item.tipo)}</select>${valor(item, parte)}
+  // responder e reagir só existem quando o gatilho é uma mensagem
+  const acoes = (quando, atual) => Object.entries(ENTAO)
+    .filter(([t]) => quando === 'mensagem' || !['responder', 'reagir'].includes(t) || t === atual)
+    .map(([t, n]) => [t, quando !== 'mensagem' && ['responder', 'reagir'].includes(t) ? `${n} (não funciona aqui)` : n]);
+  const linha = (item, parte, tipos, quando) => `<div class="au-linha" data-parte="${parte}">
+    <select class="au-in" data-k="tipo">${opcoes(tipos, item.tipo)}</select>${valor(item, parte, quando)}
     <button type="button" class="au-rm" aria-label="Remover">✕</button></div>`;
 
   function desenhar() {
@@ -94,9 +100,9 @@
         <div class="au-linha"><select class="au-in" data-r="quando">${opcoes(Object.entries(QUANDO), r.quando)}</select>
         ${r.quando === 'cargo' ? `<select class="au-in" data-r="cargo">${opcoes(de(CARGOS), r.cargo, 'Qual cargo?')}</select>` : ''}</div>
       </div>
-      <div class="au-passo" style="--cor:#38bdf8"><b>SE</b>${r.se.map(c => linha(c, 'se', SE)).join('')}
+      <div class="au-passo" style="--cor:#38bdf8"><b>SE</b>${r.se.map(c => linha(c, 'se', Object.entries(SE), r.quando)).join('')}
         <button type="button" class="au-add" data-add="se">+ Condição</button></div>
-      <div class="au-passo" style="--cor:#4ade80"><b>ENTÃO</b>${r.entao.map(a => linha(a, 'entao', ENTAO)).join('')}
+      <div class="au-passo" style="--cor:#4ade80"><b>ENTÃO</b>${r.entao.map(a => linha(a, 'entao', acoes(r.quando, a.tipo), r.quando)).join('')}
         <button type="button" class="au-add" data-add="entao">+ Ação</button></div>
       </div>
     </div>`).join('');

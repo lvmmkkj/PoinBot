@@ -8,6 +8,7 @@ from discord import app_commands, ui
 from discord.ext import commands, tasks
 
 from cogs.shop_telas import VitrineLoja, abrir_inventario
+from shared import mensagens as msgs
 from shared.shop_service import (
     ShopService, fmt_duracao, ler_data, preco_atual, promocao_ativa,
 )
@@ -199,10 +200,14 @@ class ShopCog(commands.Cog):
 
         new_balance = int(res.get("new_balance", 0))
         preco = int(res.get("price") or 0)
+        frase = await msgs.texto(
+            self.bot.db, inter.guild.id, "loja", usuario=inter.user.mention,
+            item=item.get("name") or "Item", preco=f"{preco:,} {sym}", servidor=inter.guild.name,
+        ) or f"Você comprou **{item.get('name') or 'Item'}** por **{preco:,}** {sym}."
         c = comp.container(accent=embeds.SUCCESS)
         c.add_item(comp.text("## <:positive:1566274397466009691> Compra Realizada!"))
         c.add_item(comp.section(
-            f"Você comprou **{item.get('name') or 'Item'}** por **{preco:,}** {sym}.{aviso_cargo}\n\n"
+            f"{frase}{aviso_cargo}\n\n"
             f"*Saldo atual:* **{new_balance:,}** {sym}",
             accessory=comp.thumb(inter.user.display_avatar.url),
         ))

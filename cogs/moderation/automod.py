@@ -9,6 +9,7 @@ import discord
 import regex
 from discord.ext import commands
 
+from shared import mensagens as msgs
 from shared.cache import TTLCache
 from shared.protecoes import Disjuntor, e_da_equipe
 from utils import embeds
@@ -324,11 +325,16 @@ class AutoMod(commands.Cog):
 
         if target_channel:
             try:
-                msg = await target_channel.send(
+                aviso = await msgs.texto(
+                    self.bot.db, guild.id, "automod",
+                    usuario=member.mention, motivo=reason, servidor=guild.name,
+                ) or (
                     f"<:warning:1566274393787731978> {member.mention}, sua mensagem "
                     f"{'foi removida' if 'delete' in actions else 'quebrou uma regra do servidor'}. "
                     f"Motivo: *{reason}*"
                 )
+                msg = await target_channel.send(aviso, allowed_mentions=discord.AllowedMentions(
+                    everyone=False, roles=False, users=[member]))
                 await msg.delete(delay=6)
             except discord.HTTPException:
                 pass

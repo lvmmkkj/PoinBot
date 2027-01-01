@@ -39,6 +39,8 @@ class BotaoDenuncia(ui.DynamicItem[ui.Button], template=r"denuncia:(?P<acao>\w+)
         "silenciar": ("Silenciar 1h", discord.ButtonStyle.danger, "moderate_members"),
         "advertir": ("Advertir", discord.ButtonStyle.primary, "manage_messages"),
         "ignorar": ("Ignorar", discord.ButtonStyle.secondary, "manage_messages"),
+        # quem pode é a staff do tribunal, não uma permissão do Discord
+        "tribunal": ("Abrir caso no Tribunal", discord.ButtonStyle.success, None),
     }
 
     def __init__(self, acao: str, canal: int, msg: int, autor: int) -> None:
@@ -193,19 +195,94 @@ class Protecao(commands.Cog):
         emb.description = emb.description[:4096]
         emb.add_field(name=f"{trocar('👥')} Reportado por", value=quem.mention, inline=False)
 
-        view = ui.View(timeout=None)
-        for acao in BotaoDenuncia.ACOES:
-            view.add_item(BotaoDenuncia(acao, origem.id, msg.id, autor.id))
+        view = await self._botoes_denuncia(guild.id, origem.id, msg.id, autor.id)
         try:
             relato["msg"] = await _enviar(destino, embed=emb, view=view)
         except discord.HTTPException as e:
             self._relatos.pop(msg.id, None)
             logger.warning("[protecao] relatório %s: %s", guild.id, e)
 
+    async def _botoes_denuncia(self, guild_id: int, canal: int, msg: int, autor: int, sem: str = "") -> ui.View:
+        tribunal = self.bot.get_cog("TribunalCog")
+        ligado = False
+        if tribunal:
+            try:
+                ligado = (await tribunal._cfg(guild_id))["enabled"]
+            except Exception as e:  # o relatório sai mesmo sem o banco
+                logger.warning("[protecao] tribunal %s: %s", guild_id, e)
+        view = ui.View(timeout=None)
+        for acao in BotaoDenuncia.ACOES:
+            if acao != sem and (acao != "tribunal" or ligado):
+                view.add_item(BotaoDenuncia(acao, canal, msg, autor))
+        return view
+
+    async def _escolher_motivo(self, interaction: discord.Interaction, botao: BotaoDenuncia) -> None:
+        async def recusar(texto: str):
+            await interaction.response.send_message(embed=embeds.error(texto), ephemeral=True)
+
+        tribunal = self.bot.get_cog("TribunalCog")
+        if not tribunal:
+            return await recusar("O Tribunal está indisponível agora.")
+        cfg = await tribunal._cfg(interaction.guild.id)
+        if not cfg["enabled"]:
+            return await recusar("O tribunal não está ativado neste servidor.")
+        if not tribunal._e_staff(interaction.user, cfg):
+            return await recusar("Apenas a staff pode abrir casos.")
+        relatorio = interaction.message
+        select = ui.Select(placeholder="Motivo do caso", options=[
+            discord.SelectOption(label=r["label"][:100], value=r["id"]) for r in cfg["reasons"][:25]
+        ])
+
+        async def escolhido(i: discord.Interaction):
+            await self._abrir_caso(i, botao, relatorio, select.values[0])
+
+        select.callback = escolhido
+        view = ui.View(timeout=120)
+        view.add_item(select)
+        await interaction.response.send_message("Qual o motivo?", view=view, ephemeral=True)
+
+    async def _abrir_caso(self, interaction: discord.Interaction, botao: BotaoDenuncia,
+                          relatorio: discord.Message, motivo: str) -> None:
+        async def recusar(texto: str):
+            await interaction.response.send_message(embed=embeds.error(texto), ephemeral=True)
+
+        if relatorio.id in self._resolvendo:
+            return await recusar("Outra pessoa já está resolvendo esta denúncia.")
+        self._resolvendo.add(relatorio.id)
+        try:
+            # o menu pode ter ficado aberto enquanto outra pessoa resolvia
+            relatorio = await relatorio.channel.fetch_message(relatorio.id)
+            if relatorio.embeds[0].title != _ABERTA:
+                return await recusar("Outra pessoa já resolveu esta denúncia.")
+            alvo = interaction.guild.get_member(botao.autor)
+            if not alvo:
+                return await recusar("Esse usuário não está mais no servidor.")
+            link = f"https://discord.com/channels/{interaction.guild.id}/{botao.canal}/{botao.msg}"
+            # o texto vai junto: a mensagem pode ser apagada antes da votação
+            detalhes = f"{link}\n{relatorio.embeds[0].description}"[:900]
+            aberto = await self.bot.get_cog("TribunalCog").abrir_caso(interaction, alvo, motivo, detalhes=detalhes)
+            if not aberto:
+                return
+            numero, topico = aberto
+            emb = relatorio.embeds[0]
+            emb.title = f"Denúncia Resolvida: Caso #{numero}"
+            emb.color = embeds.SUCCESS
+            emb.add_field(name="Tribunal", value=topico.mention, inline=False)
+            emb.set_footer(text=f"@{interaction.user.name}", icon_url=interaction.user.display_avatar.url)
+            with texto_original():
+                await relatorio.edit(embed=emb, view=None)
+            self._relatos.pop(botao.msg, None)
+        except discord.HTTPException as e:
+            logger.warning("[protecao] abrir caso %s: %s", interaction.guild.id, e)
+        finally:
+            self._resolvendo.discard(relatorio.id)
+
     async def resolver(self, interaction: discord.Interaction, botao: BotaoDenuncia) -> None:
         async def recusar(texto: str):
             await interaction.followup.send(embed=embeds.error(texto), ephemeral=True)
 
+        if botao.acao == "tribunal":
+            return await self._escolher_motivo(interaction, botao)
         await interaction.response.defer()
         guild, mod = interaction.guild, interaction.user
         rotulo, _, permissao = BotaoDenuncia.ACOES[botao.acao]
@@ -234,10 +311,7 @@ class Protecao(commands.Cog):
                 # a denúncia segue aberta (dá para punir), mas fica marcada
                 emb = relatorio.embeds[0]
                 emb.add_field(name=f"{trocar('🗑️')} Mensagem apagada por", value=mod.mention, inline=False)
-                view = ui.View(timeout=None)
-                for acao in BotaoDenuncia.ACOES:
-                    if acao != "apagar":
-                        view.add_item(BotaoDenuncia(acao, botao.canal, botao.msg, botao.autor))
+                view = await self._botoes_denuncia(guild.id, botao.canal, botao.msg, botao.autor, sem="apagar")
                 with texto_original():
                     await interaction.edit_original_response(embed=emb, view=view)
                 return await interaction.followup.send(embed=embeds.success("Mensagem apagada."), ephemeral=True)

@@ -1,62 +1,128 @@
 {% extends "_dashboard_base.html" %}
 
 {% block dash_content %}
-{% set campo = "width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; margin: 5px 0 12px; font: inherit;" %}
-<div style="max-width: 720px; display: grid; gap: 20px;">
-  <form method="POST" class="card" style="padding: 25px; border-radius: 16px;">
+<style>
+  .ms { max-width: 760px; }
+  .ms-abas { display: flex; gap: 6px; padding: 5px; margin-bottom: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+  .ms-abas button { flex: 1; padding: 10px 6px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
+  .ms-abas button[aria-selected=true] { background: var(--primary); color: #fff; }
+  .ms-card { padding: 20px; margin-bottom: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; }
+  .ms-card h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .ms-card > p { margin: 0 0 14px; color: var(--muted); font-size: .85rem; }
+  .ms-item { border: 1px solid var(--border); border-radius: 12px; margin-top: 8px; background: var(--bg-2); }
+  .ms-item summary { display: flex; align-items: center; gap: 10px; padding: 13px 14px; cursor: pointer; font-weight: 700; list-style: none; }
+  .ms-item summary::-webkit-details-marker { display: none; }
+  .ms-item summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.4rem; line-height: 1; transition: transform .2s; }
+  .ms-item[open] summary::after { transform: rotate(90deg); }
+  .ms-selo { font-size: .68rem; font-weight: 800; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); }
+  .ms-corpo { padding: 4px 14px 14px; border-top: 1px solid var(--border); }
+  .ms-campo { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; font-size: .82rem; font-weight: 700; color: var(--muted); }
+  .ms-campo input, .ms-campo select, .ms-campo textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; background: var(--bg-1); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: .92rem; font-weight: 400; }
+  .ms-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
+  .ms-sub { margin: 18px 0 0; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+  .ms-vars { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .ms-liga { display: flex; align-items: center; gap: 10px; margin-top: 12px; cursor: pointer; font-size: .9rem; }
+  .ms-salvar { display: flex; justify-content: flex-end; }
+</style>
+
+{% macro chips(vars) %}<div class="ms-vars">{% for v in vars %}<code>{{ '{' ~ v ~ '}' }}</code>{% endfor %}</div>{% endmacro %}
+
+<div class="ms">
+  <div class="ms-abas" role="tablist">
+    <button type="button" role="tab" data-aba="punicoes">Punições</button>
+    <button type="button" role="tab" data-aba="outras">Avisos do bot</button>
+    <button type="button" role="tab" data-aba="armadilha">Armadilha</button>
+  </div>
+
+  <form method="POST" id="ms-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="secao" value="mensagens">
-    <h3 style="margin-top:0; color: var(--primary);">Mensagens de punição</h3>
-    <p style="font-size:.85rem; color:var(--muted);">Deixe um campo vazio para usar o texto padrão. Variáveis:
-      {% for v in variaveis %}<code>{{ '{' ~ v ~ '}' }}</code> {% endfor %}</p>
 
-    <label style="display:block;">Confirmação no canal depois do comando
-      <select name="resposta" style="{{ campo }}">
-        {% for k, rotulo in modos.items() %}<option value="{{ k }}" {% if cfg.get('resposta') == k %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
-      </select>
-    </label>
-    <label style="display:block;">Apagar depois de quantos segundos (3 a 300)
-      <input type="number" name="segundos" min="3" max="300" value="{{ cfg.get('segundos') or 10 }}" style="{{ campo }}">
-    </label>
+    <div data-painel="punicoes">
+      <div class="ms-card">
+        <h3>Depois do comando</h3>
+        <div class="ms-duas">
+          <label class="ms-campo">Confirmação no canal
+            <select name="resposta">{% for k, rotulo in modos.items() %}<option value="{{ k }}" {% if cfg.get('resposta') == k %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></label>
+          <label class="ms-campo">Apagar depois de (3 a 300 s)
+            <input type="number" name="segundos" min="3" max="300" value="{{ cfg.get('segundos') or 10 }}"></label>
+        </div>
+      </div>
+      <div class="ms-card">
+        <h3>Mensagens de punição</h3>
+        <p>Toque para editar. Campo vazio usa o texto padrão.</p>
+        {{ chips(variaveis) }}
+        {% for acao, nome in acoes.items() %}
+          {% set a = (cfg.get('acoes') or {}).get(acao) or {} %}
+          <details class="ms-item">
+            <summary>{{ nome }}{% if a %}<span class="ms-selo">Personalizada</span>{% endif %}</summary>
+            <div class="ms-corpo">
+              {% if acao not in sem_dm %}
+                <p class="ms-sub">DM para o membro</p>
+                <label class="ms-liga"><span class="toggle-switch"><input type="checkbox" name="{{ acao }}_dm_on" value="1" {% if a.get('dm_on') != false %}checked{% endif %}><span class="slider"></span></span> Enviar DM</label>
+                <label class="ms-campo">Título<input name="{{ acao }}_dm_titulo" maxlength="200" value="{{ a.get('dm_titulo', '') }}"></label>
+                <label class="ms-campo">Texto<textarea name="{{ acao }}_dm_texto" rows="3" maxlength="2000" placeholder="Você recebeu {{ nome|lower }} em {servidor}. Motivo: {motivo}">{{ a.get('dm_texto', '') }}</textarea></label>
+              {% endif %}
+              <p class="ms-sub">Mensagem no canal</p>
+              <label class="ms-campo">Título<input name="{{ acao }}_titulo" maxlength="200" value="{{ a.get('titulo', '') }}"></label>
+              <label class="ms-campo">Texto (sem texto, o título também não muda)<textarea name="{{ acao }}_texto" rows="3" maxlength="2000" placeholder="{usuario} recebeu {{ nome|lower }} por {moderador}. Motivo: {motivo}">{{ a.get('texto', '') }}</textarea></label>
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    </div>
 
-    {% for acao, nome in acoes.items() %}
-      {% set a = (cfg.get('acoes') or {}).get(acao) or {} %}
-      <details style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
-        <summary style="cursor:pointer; font-weight:600;">{{ nome }}</summary>
-        {% if acao not in sem_dm %}
-          <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin:12px 0;"><span class="toggle-switch"><input type="checkbox" name="{{ acao }}_dm_on" value="1" {% if a.get('dm_on') != false %}checked{% endif %}><span class="slider"></span></span> Avisar o membro por DM</label>
-          <label style="display:block;">Título da DM<input name="{{ acao }}_dm_titulo" maxlength="200" value="{{ a.get('dm_titulo', '') }}" style="{{ campo }}"></label>
-          <label style="display:block;">Texto da DM<textarea name="{{ acao }}_dm_texto" rows="3" maxlength="2000" style="{{ campo }}" placeholder="Você recebeu {{ nome|lower }} em {servidor}. Motivo: {motivo}">{{ a.get('dm_texto', '') }}</textarea></label>
-        {% endif %}
-        <label style="display:block;">Título no canal<input name="{{ acao }}_titulo" maxlength="200" value="{{ a.get('titulo', '') }}" style="{{ campo }}"></label>
-        <label style="display:block;">Texto no canal (sem texto, o título também não muda)<textarea name="{{ acao }}_texto" rows="3" maxlength="2000" style="{{ campo }}" placeholder="{usuario} recebeu {{ nome|lower }} por {moderador}. Motivo: {motivo}">{{ a.get('texto', '') }}</textarea></label>
-      </details>
-    {% endfor %}
-    <button type="submit" class="btn btn-primary">Salvar mensagens</button>
+    <div data-painel="outras">
+      <div class="ms-card">
+        <h3>Avisos do bot</h3>
+        <p>Campo vazio usa o texto padrão. A DM do Tribunal usa o texto da aba Punições.</p>
+        {% for chave, (nome, exemplo, vars) in textos.items() %}
+          {% set atual = (cfg.get('textos') or {}).get(chave, '') %}
+          <details class="ms-item">
+            <summary>{{ nome }}{% if atual %}<span class="ms-selo">Personalizada</span>{% endif %}</summary>
+            <div class="ms-corpo">
+              <label class="ms-campo">Texto<textarea name="tx_{{ chave }}" rows="3" maxlength="1500" placeholder="{{ exemplo }}">{{ atual }}</textarea></label>
+              {{ chips(vars) }}
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="ms-salvar" data-painel="punicoes outras"><button type="submit" class="btn btn-primary">Salvar mensagens</button></div>
   </form>
 
-  <form method="POST" class="card" style="padding: 25px; border-radius: 16px;">
+  <form method="POST" class="ms-card" data-painel="armadilha">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="secao" value="armadilha">
-    <h3 style="margin-top:0; color: var(--primary);">🪤 Canal armadilha</h3>
-    <p style="font-size:.85rem; color:var(--muted);">Quem escrever no canal é punido na hora. Dono e equipe ficam de fora. O cargo do Poin precisa ficar acima dos membros.</p>
-    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin-bottom:12px;"><span class="toggle-switch"><input type="checkbox" name="on" value="1" {% if arm.get('on') %}checked{% endif %}><span class="slider"></span></span> <strong>Armadilha ligada</strong></label>
-    <label style="display:block;">Canal
-      <select name="canal" style="{{ campo }}">
-        <option value="">Escolha um canal</option>
-        {% for c in canais %}<option value="{{ c.id }}" {% if arm.get('canal') == c.id %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}
-      </select>
-    </label>
-    <label style="display:block;">Punição
-      <select name="acao_armadilha" style="{{ campo }}">
-        {% for k, rotulo in acoes_armadilha.items() %}<option value="{{ k }}" {% if arm.get('acao') == k %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
-      </select>
-    </label>
-    <label style="display:block;">Título do aviso<input name="arm_titulo" maxlength="200" value="{{ arm.get('titulo', '') }}" placeholder="🪤 Canal armadilha" style="{{ campo }}"></label>
-    <label style="display:block;">Aviso no canal<textarea name="arm_aviso" rows="4" maxlength="2000" placeholder="{{ aviso_padrao }}" style="{{ campo }}">{{ arm.get('aviso', '') }}</textarea></label>
-    <label style="display:block;">DM para quem cair (vazio = sem DM)<textarea name="arm_dm" rows="3" maxlength="2000" style="{{ campo }}">{{ arm.get('dm_texto', '') }}</textarea></label>
-    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin-bottom:12px;"><span class="toggle-switch"><input type="checkbox" name="publicar" value="1"><span class="slider"></span></span> Publicar o aviso no canal ao salvar</label>
-    <button type="submit" class="btn btn-primary">Salvar armadilha</button>
+    <h3>🪤 Canal armadilha</h3>
+    <p>Quem escrever no canal é punido na hora. Dono e equipe ficam de fora. O cargo do Poin precisa ficar acima dos membros.</p>
+    <label class="ms-liga"><span class="toggle-switch"><input type="checkbox" name="on" value="1" {% if arm.get('on') %}checked{% endif %}><span class="slider"></span></span> <strong>Armadilha ligada</strong></label>
+    <div class="ms-duas">
+      <label class="ms-campo">Canal
+        <select name="canal"><option value="">Escolha um canal</option>{% for c in canais %}<option value="{{ c.id }}" {% if arm.get('canal') == c.id %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}</select></label>
+      <label class="ms-campo">Punição
+        <select name="acao_armadilha">{% for k, rotulo in acoes_armadilha.items() %}<option value="{{ k }}" {% if arm.get('acao') == k %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="ms-campo">Título do aviso<input name="arm_titulo" maxlength="200" value="{{ arm.get('titulo', '') }}" placeholder="🪤 Canal armadilha"></label>
+    <label class="ms-campo">Aviso no canal<textarea name="arm_aviso" rows="4" maxlength="2000" placeholder="{{ aviso_padrao }}">{{ arm.get('aviso', '') }}</textarea></label>
+    <label class="ms-campo">DM para quem cair (vazio = sem DM)<textarea name="arm_dm" rows="3" maxlength="2000">{{ arm.get('dm_texto', '') }}</textarea></label>
+    <label class="ms-liga"><span class="toggle-switch"><input type="checkbox" name="publicar" value="1"><span class="slider"></span></span> Publicar o aviso no canal ao salvar</label>
+    <div class="ms-salvar"><button type="submit" class="btn btn-primary">Salvar armadilha</button></div>
   </form>
 </div>
+
+<script>
+(() => {
+  const abas = [...document.querySelectorAll('[data-aba]')];
+  function abrir(nome) {
+    if (!abas.some(b => b.dataset.aba === nome)) nome = 'punicoes';
+    abas.forEach(b => b.setAttribute('aria-selected', b.dataset.aba === nome));
+    document.querySelectorAll('[data-painel]').forEach(p => { p.hidden = !p.dataset.painel.split(' ').includes(nome); });
+    sessionStorage.setItem('ms-aba', nome);  // volta na mesma aba depois de salvar
+  }
+  abas.forEach(b => b.addEventListener('click', () => abrir(b.dataset.aba)));
+  abrir(sessionStorage.getItem('ms-aba'));
+})();
+</script>
 {% endblock %}

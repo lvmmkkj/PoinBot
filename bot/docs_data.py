@@ -138,6 +138,7 @@ Denúncias decididas no voto pela staff. Configure em **Painel → Tribunal**.
 
 - **/denunciar** `membro:` `motivo:` `provas:` `detalhes:` — Abre um tópico no fórum para a staff votar em Punir ou Absolver.
 - Ao atingir os votos do motivo, o Poin aplica a punição e fecha o tópico. Sem decisão no prazo, o caso expira.
+- Nas denúncias por reação (`/denuncias ativar`), o relatório ganha o botão **Abrir caso no Tribunal**: a staff escolhe o motivo e o caso já sai com o membro e a mensagem.
 - Com o tribunal ativo, `/banir`, `/expulsar`, `/silenciar`, `/advertir` e os comandos `-massa` de punição ficam liberados só para cargos superiores.
 
 ---

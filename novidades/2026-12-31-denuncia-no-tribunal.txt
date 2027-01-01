@@ -1,0 +1,20 @@
+titulo: ⚖️ Da denúncia direto para o Tribunal
+---
+Olá a todos!
+
+As denúncias por reação agora se ligam ao Tribunal.
+
+### 🚩 Um botão no relatório
+- Quando o Tribunal está ligado, o relatório da denúncia ganha o botão **Abrir caso no Tribunal**.
+- A staff escolhe o motivo e o caso já abre no fórum, com o membro e a mensagem denunciada.
+- O texto da mensagem vai junto, então a prova continua lá mesmo que ela seja apagada.
+
+### ⚙️ Automações mais claras
+- As variáveis, como {mention}, agora aparecem embaixo do campo de mensagem.
+- Responder e Reagir só aparecem quando o gatilho é uma mensagem.
+
+### ✏️ Mais mensagens do seu jeito
+- Em **Mensagens**, no painel, edite os avisos de sorteio, AutoMod, conquista, missão, loja e represa.
+- A DM de decisão do Tribunal agora usa o texto que você escreveu para cada punição.
+
+Até a próxima! 🦦🤎

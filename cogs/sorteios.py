@@ -9,6 +9,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from shared import mensagens as msgs
 from shared.supabase_client import buscar_tudo
 from utils import embeds
 from utils.checks import is_admin_or_poinmod
@@ -664,6 +665,11 @@ class Sorteios(commands.Cog):
             f"<:y_festa:1585488798400122950> Parabéns {' '.join(f'<@{g}>' for g in ganhadores)}! {'Ganhou' if len(ganhadores) == 1 else 'Ganharam'} **{s['prize']}**."
             if ganhadores else f"O sorteio de **{s['prize']}** terminou sem participantes."
         )
+        if ganhadores:
+            texto = await msgs.texto(
+                self.bot.db, canal.guild.id, "sorteio", servidor=canal.guild.name,
+                ganhadores=" ".join(f"<@{g}>" for g in ganhadores), premio=s["prize"],
+            ) or texto
         resposta = discord.MessageReference(
             message_id=int(s["message_id"]), channel_id=int(s["channel_id"]), fail_if_not_exists=False,
         ) if s["message_id"] else None
